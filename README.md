@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** Phase P0 (planning and repository setup). No application code yet.
+> **Status:** P0 complete (planning and repository). Next: Q&A batch 2 (tech stack). No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -213,7 +213,7 @@ Details TBD: token lifetimes and refresh, storage (httpOnly cookie vs Authorizat
 
 ## 11. Implementation phases and checklist
 
-- [ ] **P0: Planning and repository:** private repo, README plan, decisions log
+- [x] **P0: Planning and repository:** private repo, README plan, decisions log
 - [ ] **P1: Scaffold:** backend (FastAPI, ORM, migrations), frontend (Vite, RTL shell, fonts, tokens), Docker Compose dev environment, lint/test/CI
 - [ ] **P2: Auth and policies:** users, roles, JWT, password recovery, centralized RBAC and field-visibility policy module
 - [ ] **P3: Products:** CRUD, per-price Jalali dates, images, change history (role-filtered)
@@ -232,10 +232,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Inspected the reference project (miniProject) and summarized it ([§2](#2-reference-project-notes)).
 - Q&A batch 1 (scope, roles, field rules, data model, repo settings) answered and recorded ([§15](#15-decisions-log)).
 - Wrote the initial README with the full plan.
+- Created the private GitHub repo `MohammadGh-front/store-inventory-web` (MIT license) and pushed the README and `.gitignore` to `main`. The Git author is set for this repository only (not globally).
 
 ## 13. Pending tasks
 
-- Push this README to the private GitHub repo `MohammadGh-front/store-inventory-web` (MIT license, topics: inventory-management, fastapi, react, postgresql, rtl, persian).
+- Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
 - Q&A batch 2: tech stack details (ORM/migrations, frontend libraries, Jalali date picker, Python/Node versions).
 - Q&A batch 3: deployment (server OS, Docker, reverse proxy, domain/TLS, CI/CD).
 - Q&A batch 4: authentication details (JWT storage and lifetimes, password policy, recovery channel, MFA).
@@ -311,4 +312,4 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 ## License
 
-MIT. See `LICENSE` (added when the repository is created).
+MIT. See [LICENSE](LICENSE).

@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete (planning and repository). Next: Q&A batch 2 (tech stack). No application code yet.
+> **Status:** P0 complete. Tech stack decided (batch 2). Next: Q&A batch 3 (deployment). No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -103,21 +103,27 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Frontend | React + Vite (SPA), Persian RTL, local Vazirmatn font | Exact libraries (router, data fetching, UI kit, Jalali picker) TBD in the stack batch |
-| Backend | FastAPI (Python) | ORM and migrations TBD (planned: SQLAlchemy 2 + Alembic) |
-| Database | PostgreSQL | Single database, single store |
-| Auth | JWT | Token storage and refresh strategy TBD |
-| Background jobs | TBD | Needed for the Bale outbox and scheduled backups |
+| Frontend | React + Vite + **TypeScript** (SPA), Persian RTL, local Vazirmatn font | pnpm; ESLint + Prettier |
+| UI | **Tailwind CSS + shadcn/ui** (Radix) | Fallback: Headless UI. V2 tokens become the Tailwind theme |
+| Routing / data | **React Router**, **TanStack Query**, **Axios** | Axios interceptor attaches the JWT; role-guarded routes |
+| Jalali dates | **react-multi-date-picker** | Persian calendar, RTL |
+| Backend | **FastAPI** on Python 3.12 | uv; ruff; mypy |
+| ORM / migrations | **SQLAlchemy 2 + Alembic** | |
+| Database | **PostgreSQL 16** | Single database, single store |
+| Auth | JWT | Storage and refresh strategy TBD |
+| Background jobs | **APScheduler** (backups), FastAPI **BackgroundTasks** (Bale) | No Redis or Celery |
+| Testing | pytest + httpx · Vitest + RTL · Playwright | E2E includes RBAC and field-hiding checks |
+| Tooling | pre-commit (ruff, mypy) | |
 | Images | TBD | Local volume or object storage |
-| Deployment | TBD | Planned: Docker Compose, reverse proxy with TLS |
+| Deployment | TBD | Docker Compose planned |
 
-Planned structure (subject to confirmation):
+Monorepo structure:
 
 ```
-backend/        FastAPI app (api, services, policies, models, migrations, jobs)
-frontend/       React + Vite SPA
-deploy/         docker-compose, reverse-proxy config, backup scripts
-docs/           extra design or operations docs (if needed)
+backend/              FastAPI app (api, services, policies, models), Alembic, pyproject (uv)
+frontend/             React + Vite + TS app (pnpm)
+docker-compose.yml    Local dev / deployment services
+README.md             This plan
 ```
 
 **Design principle:** cross-cutting policies (field visibility, permissions, password/session rules, backup schedule and retention) live in **one dedicated, configurable module each**. They are not scattered through endpoints, so they can change without rewriting business logic.
@@ -234,10 +240,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Wrote the initial README with the full plan.
 - Created the private GitHub repo `MohammadGh-front/store-inventory-web` (MIT license) and pushed the README and `.gitignore` to `main`. The Git author is set for this repository only (not globally).
 
+- Q&A batch 2 (tech stack) answered and recorded (D29–D37).
+
 ## 13. Pending tasks
 
 - Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Q&A batch 2: tech stack details (ORM/migrations, frontend libraries, Jalali date picker, Python/Node versions).
 - Q&A batch 3: deployment (server OS, Docker, reverse proxy, domain/TLS, CI/CD).
 - Q&A batch 4: authentication details (JWT storage and lifetimes, password policy, recovery channel, MFA).
 - Q&A batch 5: backups (format, schedule, retention, offsite, restore flow).
@@ -257,6 +264,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 10. Bale message format: should the exact V2 template be reused?
 11. Precedence between environment variables and the Admin settings panel.
 12. Voice search fallback for unsupported browsers (e.g. Firefox).
+13. Bale retry: plain BackgroundTasks loses a message if Bale is down or the server restarts (V2 used an outbox with retries). Should we add a small PostgreSQL outbox table processed by APScheduler, which retries without Redis?
 
 ## 15. Decisions log
 
@@ -290,6 +298,15 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D26 | Admin **Incomplete Products** page: products with NULL/empty Code or Supplier. They leave the list automatically once completed. |
 | D27 | Staff may delete products. |
 | D28 | Authentication uses JWT (details pending). |
+| D29 | Backend: Python 3.12, SQLAlchemy 2 + Alembic. Package manager **uv** (fallback: pip + requirements.txt). Lint/format with **ruff**. Type-check with **mypy**. |
+| D30 | Runtime versions: Python 3.12, Node 22 LTS, PostgreSQL 16. |
+| D31 | Frontend: **TypeScript**, React + Vite. Package manager **pnpm**. **ESLint + Prettier**. |
+| D32 | Styling: **Tailwind CSS** + **shadcn/ui** (Radix). Fallback: Headless UI + Tailwind. No heavy component libraries (no MUI or Ant Design). Vazirmatn and V2 design tokens are mapped to the Tailwind theme. |
+| D33 | Routing: **React Router** (latest stable), with public (login) and protected routes guarded by role. Data: **TanStack Query** + **Axios** (interceptors attach the JWT; cache invalidation after mutations). |
+| D34 | Jalali date picker: **react-multi-date-picker** (Persian calendar, RTL, styled with Tailwind). |
+| D35 | Background jobs: **APScheduler** inside the FastAPI process for scheduled backups. Bale notifications are sent with FastAPI **BackgroundTasks** (no Redis). Retry approach pending (see open question 13). |
+| D36 | Testing: **pytest + httpx** (backend), **Vitest + React Testing Library** (frontend), **Playwright** E2E, including RBAC checks that Staff never receives Code or Supplier in the UI or network responses. |
+| D37 | Monorepo: `backend/` (FastAPI, Alembic), `frontend/` (React, Vite, package.json), root `docker-compose.yml` and `README.md`. **pre-commit** hooks run ruff and mypy. |
 
 ## 16. Instructions for the next agent
 
@@ -308,7 +325,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** ask Q&A batch 2 (tech stack details). See [§13](#13-pending-tasks).
+**Current next step:** ask Q&A batch 3 (deployment). See [§13](#13-pending-tasks).
 
 ## License
 

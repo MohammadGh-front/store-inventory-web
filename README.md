@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–5 answered; backup policy has two security/scope clarifications pending. No application code yet.
+> **Status:** P0 complete. Batches 1–5 answered. Next: Q&A batch 6 (product data, images, history, and export). No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -52,8 +52,8 @@ Reference: `C:\Project\store-inventory\miniProject` (local only; not part of thi
 | Auth | Single local manager vault (Argon2id), recovery key, offline Ed25519 activation, guest read-only | **JWT in secure httpOnly cookies**, Developer-managed accounts, Admin/Staff and public Guest catalog |
 | Products | name; buy/retail/wholesale price, each with its own Jalali date; image | Same, plus **code** and **supplier** (Admin-only) |
 | Import/export | Excel export, Excel/ZIP initial import, full ZIP backup/restore | **Excel export only** (ZIP removed) |
-| Backups | Excel/ZIP, signed archives, safety snapshot, Bale delivery | **Automated server-side DB backups**, Admin dashboard; nothing sent to Bale |
-| Bale | Notifications **and** backup/Excel delivery via outbox | **Notifications only** (product add/edit/delete) |
+| Backups | Excel/ZIP, signed archives, safety snapshot, Bale delivery | **Automated encrypted server-side database + image backups**, Admin dashboard and optional S3 offsite |
+| Bale | Notifications **and** backup/Excel delivery via outbox | Product add/edit/delete and critical failure/disk-space alerts; backup files are never sent |
 | UI | Persian RTL, Vazirmatn, tokens in `DESIGN.md` | Same identity, fully responsive and compact on mobile |
 
 Reusable ideas from the reference:
@@ -86,7 +86,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 7. **Voice search:** a microphone button uses the Web Speech API (`fa-IR`) to transcribe speech into the search box and run the search.
 8. **Excel export:** role-aware columns (see item 4).
 9. **Change history:** an audit trail of product changes (who, when, what), role-filtered.
-10. **Bale notifications:** on product add/edit/delete only, following the V2 rules. Admin-only configuration. If not configured, the app **skips silently** (no errors shown to users, no failed requests).
+10. **Bale notifications:** on product add/edit/delete and critical system alerts (scheduled backup failure or critically low backup disk). Admin-only configuration. If not configured, skip delivery gracefully; never send successful-backup notifications.
 11. **Server-side backups:** daily encrypted backup archives contain a compressed PostgreSQL dump and all product images. The Admin dashboard can list, trigger, and download backups, and configure schedule, retention, and optional S3-compatible offsite storage. Admin cannot delete or restore backups; restore is Developer CLI only.
 12. **Settings:** security configuration is Developer-only (environment variables/backend configuration). Admin UI settings are limited to Bale configuration, backup schedule/retention, S3-compatible offsite credentials, and optional catalog visibility. S3 credentials must be protected and never displayed in full after saving.
 13. **User accounts:** only the Developer can create/deactivate accounts, change roles, or reset passwords through a server-side CLI. Logged-in users can change their own password after entering the current password.
@@ -233,7 +233,7 @@ Rules:
   5. history filtering,
   6. Bale message templates (Code and Supplier are never included).
 - **Developer-only configuration:** password complexity, failed-login threshold and lockout duration, JWT secret, and database credentials are set through `.env`/backend configuration, never the App Admin UI.
-- **Admin operational settings:** Bale token/chat ID, backup schedule/retention, and optional catalog visibility are managed through the Admin UI and persisted in the database.
+- **Admin operational settings:** Bale token/chat ID, backup schedule/retention, optional S3 endpoint/bucket/access credentials, and optional catalog visibility are managed through the Admin UI and persisted in the database. S3 credentials are encrypted with Fernet using a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory and mask saved secrets in the UI.
 - **Transport:** use self-signed HTTPS by server IP until a domain is available; browsers will show a certificate warning. Never silently send authenticated traffic over plain HTTP. Once a domain exists, use a trusted certificate as described in [§4.2](#42-adding-a-domain-and-https-later); secure headers via Nginx; CORS restricted.
 - **Cookie security:** use `Secure`, `HttpOnly`, and appropriate `SameSite` attributes. Because cookies authenticate requests automatically, protect state-changing endpoints against CSRF (exact mechanism to be selected during implementation).
 - **Secrets:** never committed. A `.env.example` documents the variables.
@@ -253,17 +253,19 @@ Rules:
 - **When:** daily at **02:00 Asia/Tehran** by default. Admin can change the time and timezone in Settings. Admin can also trigger a backup immediately.
 - **Local storage:** encrypted archive in a configurable, secure host directory outside the web root. Record status, timestamp, size, and failure reason; show a paginated list in the Admin dashboard. Admin can view/list and download the encrypted file, but cannot manually delete or restore it.
 - **Encryption:** AES-256 using GnuPG or OpenSSL (exact tool to choose during implementation). Key/passphrase comes from Developer-managed `BACKUP_ENCRYPTION_KEY` in server `.env`; never commit it or show it in the UI. Do not store the decryption key beside the backup archives.
-- **Offsite:** optionally upload the encrypted archive to an S3-compatible provider (e.g. ArvanCloud or Parspack). Admin can configure endpoint, bucket, access key, and secret key. Skip upload gracefully if not configured. Apply the same retention window to offsite objects.
+- **Offsite:** optionally upload the encrypted archive to an S3-compatible provider (e.g. ArvanCloud or Parspack). Admin configures endpoint, bucket, access key, and secret key. Encrypt those credentials before storing them in the database with Fernet and a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory for upload, never log or write plaintext, and show only a masked value in the UI. Skip upload gracefully if not configured. Apply the same retention window to offsite objects.
+- **Async upload:** a local encrypted backup is marked successful without waiting for S3. Persist an upload job and process it asynchronously; track local backup status separately from offsite-upload status. The S3 upload retry policy remains to be specified.
 - **Retention:** keep backups for **30 days** by default, then automatically prune older local and S3 copies. Admin can change this value.
-- **Failure handling:** record the failed status and specific reason; show a prominent Admin dashboard alert. Retry up to **3 times**, with **15 minutes** between attempts; after the third failure, stop until the next scheduled run. Before starting, check available disk space; if free space is below **10%**, fail safely and alert rather than starting the backup. A backup failure must not stop the API service.
-- **Restore:** **Developer only**, through a documented server-side CLI command. The CLI decrypts the archive, validates/extracts it safely, restores the database and image directory, and reports errors. App Admin has no restore UI/action.
-- **Notifications:** a request to also send backup-failure alerts through Bale conflicts with the earlier explicit rule that Bale is only for product add/edit/delete events (D9). Do not implement Bale backup alerts until the owner resolves [open question 9](#14-open-questions).
+- **Failure handling:** record the failed status and specific reason; show a prominent Admin dashboard alert. Check available disk space on the backup destination before starting; if free space is below **10%**, fail safely and alert rather than starting the backup. Retry **3 attempts total**: first at schedule time, then two retries 15 minutes apart. If all fail, stop until the next scheduled run. A backup failure must not stop the API service.
+- **Failure alerts:** send a Bale critical-system alert to the Admin for backup failures and critically low disk space (e.g. “Scheduled backup failed at [date/time]. Reason: [error].”). Do not send Bale notifications for successful backups (avoid daily spam).
+- **Restore:** **Developer only**, through a documented server-side CLI command. Before restore, automatically create a fresh encrypted safety backup of the live database and images. Run restore in maintenance mode or stop the API to prevent concurrent reads/writes. The CLI decrypts the archive, validates/extracts it safely, restores the database and image directory, and reports errors. App Admin has no restore UI/action.
 - **Data versioning:** product change history (audit trail) in the database.
-- **Not done:** backups are **never** sent to Bale. There is no user-facing ZIP import/export.
+- **Not done:** backup files are never sent through Bale. There is no user-facing ZIP import/export.
 
 ## 9. Bale messenger notifications
 
-- Triggered **only** on product **add / edit / delete**, following V2 message rules.
+- Triggered on product **add / edit / delete**, following V2 message rules, and on critical system events: scheduled-backup failure or critically low backup-destination disk space.
+- Do not notify on backup success.
 - Message content **never** includes Code or Supplier.
 - Configuration (bot token, chat id, enable flag) is **Admin-only**.
 - If Bale is not configured or is disabled, notifications are **skipped silently**: no user-visible error and no failed product operation.
@@ -273,6 +275,7 @@ Rules:
   - An **APScheduler** job runs every **60 s**. It selects `pending` rows, plus `failed` rows with `retry_count < 5`, and sends them to Bale. On success it sets `sent`. On failure it increments `retry_count` and sets `failed`.
   - If Bale is not configured, the job skips sending (messages are not treated as errors). Whether to still queue rows while unconfigured is decided in P7.
   - **Admin dashboard widget** shows the number of `pending` and `failed` messages, so the Admin knows if Bale is disconnected.
+  - **System alerts** use Bale only for the critical backup/disk events above; the outbox records event type and delivery status.
 
 ## 10. Search and voice search
 
@@ -307,27 +310,25 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 2 (tech stack) answered and recorded (D29–D37).
 - Q&A batch 3 (deployment and Bale reliability) answered and recorded (D38–D47), including a deployment section and a guide for adding a domain later.
 - Q&A batch 4 (authentication and access control) answered and recorded (D48–D57).
-- Q&A batch 5 (backup policy) recorded (D58–D63); awaiting confirmation on the Bale-alert scope and S3 credential protection.
+- Q&A batch 5 (backup policy) answered and recorded (D58–D65), including clarification of Bale critical alerts and S3 credential protection.
 
 ## 13. Pending tasks
 
 - Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Resolve the two Q&A batch 5 follow-ups in §14 before proceeding.
 - Q&A batch 6: product, image, history, and export details.
 - Then phases P1–P10.
 
 ## 14. Open questions
 
 1. Price dates: automatically set to today when a price changes, or editable with a Jalali date picker (default today)?
-2. **Backups:** exact schedule (daily at 02:00 was an example), encryption, offsite copy, whether images are included, restore workflow, and who can restore. Default retention is 30 days.
+2. **Backups:** S3 upload retry/backoff policy and alert behavior after repeated offsite-upload failure.
 3. Images: storage location, maximum size, allowed formats, resizing or thumbnails.
 4. Change history: retention period and where it appears in the UI.
 5. Excel export: exact columns, order, Jalali/Persian digit formatting, and whether it respects current filters.
 6. Bale message format: should the exact V2 template be reused?
 7. Voice search fallback for unsupported browsers (e.g. Firefox).
-8. Bale outbox: retention or cleanup of `sent` rows; whether to queue messages while Bale is unconfigured; whether the Admin can manually retry or discard `failed` rows.
-9. **Conflict to resolve:** batch 5 requests Bale notifications for backup failures, but D9 (from the earlier explicit scope) limits Bale to product add/edit/delete notifications. Should backup failure alerts also go through Bale, or remain dashboard-only?
-10. **S3 secret protection:** how should the Admin-entered S3 access/secret keys be protected at rest? Recommended: encrypt them in the database with a separate Developer-managed environment key, and show only a masked value after saving.
+8. Bale outbox: retention or cleanup of `sent` rows; whether to queue rows when unconfigured; whether Admin can manually retry or discard failed events.
+9. How long to retain pre-restore safety backups and whether they follow regular retention.
 
 ## 15. Decisions log
 
@@ -341,7 +342,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D6 | Standard web authentication; password reset is Developer CLI only (D51). |
 | D7 | PostgreSQL replaces SQLite. |
 | D8 | Automated server-side backups contain the PostgreSQL database and all product images, encrypted and managed through the limited Admin dashboard actions in D59–D63. |
-| D9 | Bale is used only for product add/edit/delete notifications. Admin-only config. Silently skipped if unconfigured. |
+| D9 | Bale sends product add/edit/delete notifications and critical system alerts for backup failures or critically low backup-destination space. It does not send backup-success notifications or backup files. Admin-only config; skip gracefully if unconfigured. |
 | D10 | Single central store/warehouse; no branches. |
 | D11 | Initially, security policies and backup schedule were described as configurable through the settings panel and/or environment variables. Batch 4 refines this: security is Developer-only configuration; Admin settings are operational only (see D54). |
 | D12 | Persian-only UI (RTL, Jalali). |
@@ -393,9 +394,12 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D58 | Backup schedule defaults to daily at 02:00 Asia/Tehran; Admin can change the time and timezone. Admin can also trigger a manual backup. |
 | D59 | Each backup includes a gzipped PostgreSQL dump and the full product image directory, packaged as a timestamped `.tar.gz` archive and encrypted with AES-256 before local storage or offsite upload. File pattern: `backup_YYYY-MM-DD_HH-mm-ss.tar.gz.gpg`. |
 | D60 | Backup encryption key is Developer-managed in server `.env` (`BACKUP_ENCRYPTION_KEY`), never committed or shown in the Admin UI; keep it separate from backup files. |
-| D61 | Optional S3-compatible offsite storage (e.g. ArvanCloud/Parspack). Admin configures endpoint, bucket, access key, and secret key; if unconfigured, skip upload gracefully. Protect credentials and never display the saved secret in full. |
-| D62 | Admin may view a paginated backup list (date/time, size, status), trigger a backup, download the encrypted archive, and configure schedule/retention/S3. Admin cannot manually delete or restore. Restore is Developer-only CLI and restores both database and images after decrypting and safely validating/extracting the archive. |
-| D63 | Default retention: 30 days, then automatically delete older local and S3 archives. Admin can change retention. Check disk free space before backup; below 10% free, fail safely and alert. A backup failure is recorded with its reason, alerts the Admin dashboard, and retries up to 3 times at 15-minute intervals before waiting for the next daily run. |
+| D61 | Optional S3-compatible offsite storage (e.g. ArvanCloud/Parspack). Admin configures endpoint, bucket, access key, and secret key; if unconfigured, skip upload gracefully. Encrypt credentials at rest with Fernet and a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory and mask saved values in the UI. |
+| D62 | Admin may view a paginated backup list (date/time, size, status), trigger a backup, download the encrypted archive, and configure schedule/retention/S3. Admin cannot manually delete or restore. Restore is Developer-only CLI and restores both database and images after decrypting and safely validating/extracting the archive. Take an encrypted pre-restore safety backup and run restore in maintenance mode or stop the API. |
+| D63 | Default retention: 30 days, then automatically delete older local and S3 archives. Admin can change retention. Check destination free space before backup; below 10% free, fail safely and alert. Retry **3 attempts total** (initial + two retries 15 minutes apart). After final failure, alert Admin and wait until next schedule. |
+| D64 | Bale also sends critical alerts for backup failure and critically low backup-destination disk space. Never notify on backup success. No backup file is sent through Bale. |
+| D65 | Local encrypted backup success is recorded without waiting for S3; offsite upload runs asynchronously from a persisted queue. Local and S3 statuses are distinct. S3 upload retry policy remains open. |
+| D66 | Before Developer CLI restore, create a fresh encrypted safety backup of live DB and images. Restore in maintenance mode or stop the API to prevent concurrent access. Safety-backup retention remains open. |
 
 ## 16. Instructions for the next agent
 
@@ -414,7 +418,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** resolve the two backup-policy clarifications in [§14](#14-open-questions), then ask Q&A batch 6. See [§13](#13-pending-tasks).
+**Current next step:** ask Q&A batch 6 (product data, images, history, and export). See [§13](#13-pending-tasks).
 
 ## License
 

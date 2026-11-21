@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–6 answered. Next: Q&A batch 7 (background delivery and retry behavior). No application code yet.
+> **Status:** P0 complete. Batches 1–7 answered; queue delivery guarantee and failed-event retention need final clarification. No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -264,10 +264,11 @@ Rules:
 - **Local storage:** encrypted archive in a configurable, secure host directory outside the web root. Record status, timestamp, size, and failure reason; show a paginated list in the Admin dashboard. Admin can view/list and download the encrypted file, but cannot manually delete or restore it.
 - **Encryption:** AES-256 using GnuPG or OpenSSL (exact tool to choose during implementation). Key/passphrase comes from Developer-managed `BACKUP_ENCRYPTION_KEY` in server `.env`; never commit it or show it in the UI. Do not store the decryption key beside the backup archives.
 - **Offsite:** optionally upload the encrypted archive to an S3-compatible provider (e.g. ArvanCloud or Parspack). Admin configures endpoint, bucket, access key, and secret key. Encrypt those credentials before storing them in the database with Fernet and a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory for upload, never log or write plaintext, and show only a masked value in the UI. Skip upload gracefully if not configured. Apply the same retention window to offsite objects.
-- **Async upload:** a local encrypted backup is marked successful without waiting for S3. Persist an upload job and process it asynchronously; track local backup status separately from offsite-upload status. The S3 upload retry policy remains to be specified.
+- **Async upload:** a local encrypted backup is marked successful without waiting for S3. Persist an upload job in a prioritized `backup_upload_outbox` and process it asynchronously; track local backup status separately from offsite-upload status and show the S3 state in the Admin dashboard. Retry S3 upload for **3 attempts total**, 5 minutes apart. Admin can manually retry a failed upload; local encrypted backup is never invalidated or deleted by S3 failure.
 - **Retention:** keep backups for **30 days** by default, then automatically prune older local and S3 copies. Admin can change this value.
 - **Failure handling:** record the failed status and specific reason; show a prominent Admin dashboard alert. Check available disk space on the backup destination before starting; if free space is below **10%**, fail safely and alert rather than starting the backup. Retry **3 attempts total**: first at schedule time, then two retries 15 minutes apart. If all fail, stop until the next scheduled run. A backup failure must not stop the API service.
 - **Failure alerts:** send a Bale critical-system alert to the Admin for backup failures and critically low disk space (e.g. “Scheduled backup failed at [date/time]. Reason: [error].”). Do not send Bale notifications for successful backups (avoid daily spam).
+- **S3 failure alerts:** after all 3 upload attempts fail, show an Admin dashboard warning and send a Bale alert at most once every 7 days until a later upload succeeds. Reset the alert throttle on success; no recovery message by default unless approved.
 - **Restore:** **Developer only**, through a documented server-side CLI command. Before restore, automatically create a fresh encrypted safety backup of the live database and images. Run restore in maintenance mode or stop the API to prevent concurrent reads/writes. The CLI decrypts the archive, validates/extracts it safely, restores the database and image directory, and reports errors. App Admin has no restore UI/action.
 - **Data versioning:** product change history (audit trail) in the database.
 - **Not done:** backup files are never sent through Bale. There is no user-facing ZIP import/export.
@@ -278,14 +279,19 @@ Rules:
 - Do not notify on backup success.
 - Message content **never** includes Code or Supplier.
 - Configuration (bot token, chat id, enable flag) is **Admin-only**.
-- If Bale is not configured or is disabled, notifications are **skipped silently**: no user-visible error and no failed product operation.
+- If Bale is not configured or is disabled, notifications are **skipped silently**: do not queue new messages, and product operations always succeed independently. If already-queued messages exist and Bale is later unconfigured, mark them `ignored` rather than retrying indefinitely.
 - Delivered through a **PostgreSQL outbox** so that product saves never wait on Bale and no message is lost:
-  - Table `bale_outbox`: `id` (UUID), `payload` (JSONB), `status` (`pending` | `sent` | `failed`), `retry_count` (int, default 0), `created_at`.
-  - The outbox row is inserted **in the same database transaction** as the product add, edit, or delete.
-  - An **APScheduler** job runs every **60 s**. It selects `pending` rows, plus `failed` rows with `retry_count < 5`, and sends them to Bale. On success it sets `sent`. On failure it increments `retry_count` and sets `failed`.
-  - If Bale is not configured, the job skips sending (messages are not treated as errors). Whether to still queue rows while unconfigured is decided in P7.
-  - **Admin dashboard widget** shows the number of `pending` and `failed` messages, so the Admin knows if Bale is disconnected.
-  - **System alerts** use Bale only for the critical backup/disk events above; the outbox records event type and delivery status.
+  - Table `bale_outbox`: UUID, JSONB payload, event type, priority (`1` critical / `2` normal), status (`pending` | `processing` | `sent` | `failed` | `ignored`), retry count, and timestamps.
+  - For product changes, insert the outbox row in the **same database transaction** as the product mutation, but only when Bale is configured.
+  - One APScheduler worker runs every **60 seconds**. It marks a row `processing` before sending, then `sent` on success. A stale `processing` row older than **5 minutes** is reset to `pending`.
+  - Use a single scheduler/worker instance (e.g. PostgreSQL advisory lock) to prevent two replicas processing the same queue concurrently. Bale HTTP timeout: **10 seconds**.
+  - Critical system alerts (priority 1) are processed before product notifications (priority 2). Product messages follow the V2 template, excluding Code and Supplier.
+  - Retry a failed row until `retry_count` reaches **5**, then mark it `failed` and stop automatic retries.
+  - Admin has a **Bale Outbox** section to view pending/failed messages, manually retry a failed message (reset count and status), or delete a failed message.
+  - Keep `sent` rows **7 days**, then clean them automatically. Keep `failed` rows for Admin review; exact retention (indefinitely or 30 days) remains to be confirmed.
+  - A processing marker and stale reset provide at-least-once delivery, not a strict exactly-once guarantee. A crash after Bale accepts a message but before `sent` is persisted can still result in a duplicate unless Bale supports an idempotency key.
+
+- The S3 upload worker also uses a **10-second HTTP timeout**, prioritized persistent queue, and processing/stale-reset protection. S3 retries occur 3 attempts total, 5 minutes apart; Admin may manually retry after fixing settings.
 
 ## 10. Search and voice search
 
@@ -322,20 +328,21 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 4 (authentication and access control) answered and recorded (D48–D57).
 - Q&A batch 5 (backup policy) answered and recorded (D58–D65), including clarification of Bale critical alerts and S3 credential protection.
 - Q&A batch 6 (product dates, images, Guest catalog, history, and Excel export) answered and recorded (D67–D73).
+- Q&A batch 7 (Bale/S3 queues, retries, Admin actions, and timeouts) recorded (D74–D79); exact-once delivery and failed-event retention need final clarification.
 
 ## 13. Pending tasks
 
 - Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Q&A batch 7: background delivery/retry policies (Bale outbox, S3 upload queue, safety-backup retention, message template).
+- Resolve batch 7 follow-ups on queue delivery guarantee and failed-event retention.
+- Q&A batch 8: responsive UI behavior and remaining browser-specific details.
 - Then phases P1–P10.
 
 ## 14. Open questions
 
-1. Bale product-message format: reuse V2 template or customize?
-2. Bale outbox: retry/backoff limit, retention/cleanup of sent rows, behavior while unconfigured, and Admin manual retry/discard permissions.
-3. S3 upload outbox retry/backoff policy and status/alert after repeated offsite-upload failure.
-4. How long to retain pre-restore safety backups and whether they follow regular retention.
-5. Voice search fallback for unsupported browsers (e.g. Firefox).
+1. **Delivery guarantee:** marking `processing` before sending and resetting it after 5 minutes can still duplicate a notification if the provider accepts it but the worker crashes before recording success. If Bale has no idempotency-key support, choose at-least-once delivery (rare duplicates possible) or at-most-once delivery (messages may be lost).
+2. Retention for failed Bale outbox rows: indefinitely or 30 days.
+3. Retention for pre-restore safety backups.
+4. Voice search fallback for unsupported browsers (e.g. Firefox).
 
 ## 15. Decisions log
 
@@ -378,7 +385,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D35 | Background jobs: **APScheduler** inside the FastAPI process for scheduled backups and the Bale outbox. No Redis or Celery. |
 | D36 | Testing: **pytest + httpx** (backend), **Vitest + React Testing Library** (frontend), **Playwright** E2E, including RBAC checks that Staff and Guest never receive Code or Supplier in UI or network responses. |
 | D37 | Monorepo: `backend/` (FastAPI, Alembic), `frontend/` (React, Vite, package.json), root `docker-compose.yml` and `README.md`. **pre-commit** hooks run ruff and mypy. |
-| D38 | Bale delivery uses a **PostgreSQL outbox** (`bale_outbox`: UUID, JSONB payload, status, retry_count, created_at). The row is written in the same transaction as the product change. An APScheduler job every 60 s sends rows; failed rows are retried up to 5 times. The Admin dashboard shows pending and failed counts. |
+| D38 | Bale delivery uses a **PostgreSQL outbox** (`bale_outbox`: UUID, JSONB payload, priority, status, retry_count, timestamps). When configured, product event rows are written in the same transaction as product changes. An APScheduler job every 60 s sends rows; terminal failures are visible and manageable in the Admin dashboard. |
 | D39 | Hosting: a VPS **inside Iran** (ArvanCloud, Parspack, Iran Server, or similar), about 2 vCPU / 4 GB RAM. |
 | D40 | Server OS: **Ubuntu 22.04 or 24.04 LTS**. Hardening is documented: no root SSH, UFW (SSH, 80, 443 only), automatic security updates. |
 | D41 | **Docker Compose** for development and production: `nginx` (serves the built React app and proxies `/api/`), `backend` (FastAPI via uv, Uvicorn/Gunicorn), `db` (official Postgres). |
@@ -405,7 +412,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D62 | Admin may view a paginated backup list (date/time, size, status), trigger a backup, download the encrypted archive, and configure schedule/retention/S3. Admin cannot manually delete or restore. Restore is Developer-only CLI and restores both database and images after decrypting and safely validating/extracting the archive. Take an encrypted pre-restore safety backup and run restore in maintenance mode or stop the API. |
 | D63 | Default retention: 30 days, then automatically delete older local and S3 archives. Admin can change retention. Check destination free space before backup; below 10% free, fail safely and alert. Retry **3 attempts total** (initial + two retries 15 minutes apart). After final failure, alert Admin and wait until next schedule. |
 | D64 | Bale also sends critical alerts for backup failure and critically low backup-destination disk space. Never notify on backup success. No backup file is sent through Bale. |
-| D65 | Local encrypted backup success is recorded without waiting for S3; offsite upload runs asynchronously from a persisted queue. Local and S3 statuses are distinct. S3 upload retry policy remains open. |
+| D65 | Local encrypted backup success is recorded without waiting for S3; offsite upload runs asynchronously from a persisted queue. Local and S3 statuses are distinct. S3 retry policy is specified in D77. |
 | D66 | Before Developer CLI restore, create a fresh encrypted safety backup of live DB and images. Restore in maintenance mode or stop the API to prevent concurrent access. Safety-backup retention remains open. |
 | D67 | Each price date defaults to today's Jalali date on create. When a price changes, only its own date defaults to today; user may override it for historical entry. Backend accepts Jalali strings and stores normalized Gregorian `YYYY-MM-DD`. |
 | D68 | Product images: optional, exactly one per product; accept JPEG/JPG, PNG, WebP up to 5 MB. Pillow resizes/compresses to max 1080×1080 and outputs WebP (optimized JPEG if needed). Use a UUID filename, never the source filename; display a placeholder when absent. |
@@ -414,6 +421,12 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D71 | Excel export is `.xlsx`, RTL worksheet, Persian headers, Jalali dates as strings, and Toman prices with thousands separators. Admin gets all product fields; Staff export omits Code/Supplier. Export respects current search/filter results. |
 | D72 | UI and Excel show prices with thousands separators; database stores integers and rejects negative prices. |
 | D73 | Admin-only incomplete-products API endpoint returns records where Code or Supplier is NULL/empty; dedicated Admin page uses it. |
+| D74 | Product-change Bale messages reuse the V2 template, excluding Code and Supplier. |
+| D75 | If Bale is unconfigured, do not enqueue new messages. If queued messages exist and Bale is later unconfigured, mark them `ignored`. Product operations never depend on Bale. |
+| D76 | Bale worker runs every 60 s and retries until count 5, then marks `failed`; Admin can view, retry, or delete failed rows. Delete `sent` rows after 7 days. Failed-row retention (indefinitely vs 30 days) remains open. |
+| D77 | S3 upload has **3 attempts total**, 5 minutes apart. Local backup remains successful regardless; Admin can manually retry a failed upload. |
+| D78 | After S3 retries are exhausted, show an Admin warning and send a Bale alert at most once per 7 days until a later upload succeeds. Reset alert throttle on success; a one-time success/recovery message is optional. |
+| D79 | Outbox workers use priority 1 for critical alerts and 2 for normal product events; external Bale/S3 requests time out after 10 seconds. Use one APScheduler worker instance, mark rows `processing`, and reset rows stuck over 5 minutes to pending. Exactly-once delivery is not guaranteed by this mechanism alone; see open question 1. |
 
 ## 16. Instructions for the next agent
 
@@ -432,7 +445,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** ask Q&A batch 7 (background delivery and retry behavior). See [§13](#13-pending-tasks).
+**Current next step:** resolve batch 7 follow-ups in [§14](#14-open-questions), then ask Q&A batch 8. See [§13](#13-pending-tasks).
 
 ## License
 

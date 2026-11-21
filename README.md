@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Tech stack decided (batch 2). Next: Q&A batch 3 (deployment). No application code yet.
+> **Status:** P0 complete. Tech stack (batch 2) and deployment (batch 3) decided. Next: Q&A batch 4 (authentication). No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -115,7 +115,54 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 | Testing | pytest + httpx · Vitest + RTL · Playwright | E2E includes RBAC and field-hiding checks |
 | Tooling | pre-commit (ruff, mypy) | |
 | Images | TBD | Local volume or object storage |
-| Deployment | TBD | Docker Compose planned |
+| Deployment | **Docker Compose** on an Ubuntu LTS VPS in Iran; **Nginx** reverse proxy | See [§4.1](#41-deployment) |
+
+### 4.1 Deployment
+
+**Target:** one VPS from an Iranian cloud provider (e.g. ArvanCloud, Parspack, Iran Server). Ubuntu 22.04 or 24.04 LTS, about 2 vCPU and 4 GB RAM. Hosting in Iran gives reliable Bale API access, low latency, and local data residency.
+
+**Services (`docker-compose.yml`):**
+
+| Service | Image / build | Notes |
+|---|---|---|
+| `nginx` | Nginx (multi-stage build of the React app) | Serves the `dist/` static files at `/`, proxies `/api/` to `backend:8000`, adds security headers and gzip. Only public ports: 80 (and 443 later). |
+| `backend` | FastAPI Dockerfile (uv) | Uvicorn/Gunicorn. Runs APScheduler jobs (backups, Bale outbox). |
+| `db` | Official `postgres:16` | **No published port.** Reachable only on the internal Compose network as `db:5432`. Data lives in the named volume `pgdata`. |
+
+- **Persistence:** named volume `pgdata` for the database. Backups go to a host directory (path configurable) outside the web root. Image uploads go to a volume (TBD).
+- **Configuration:** `.env` files (git-ignored) with `backend/.env.example` and `frontend/.env.example` committed. The backend reads env vars (python-dotenv / pydantic settings): `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, backup path. The frontend uses `VITE_API_URL`.
+- **Environments:** **development** (owner's Windows machine, Docker Compose with `docker-compose.override.yml` for dev ports and volumes) and **production** (VPS, base `docker-compose.yml`). No staging.
+- **Initial access:** via the server IP over **HTTP** (no domain yet). See the security note in [§7](#7-security-and-access-control-plan) and open question 14.
+
+**CI (GitHub Actions):** runs on push and pull request to `main`.
+- Backend: `ruff`, `mypy`, `pytest`.
+- Frontend: `eslint`, `tsc --noEmit`, `vitest`.
+
+**CD (manual, script-based):** GitHub Actions may not reach an Iranian server, so the server runs `deploy.sh` at the repo root:
+
+```bash
+git pull origin main
+docker compose down
+docker compose up -d --build
+```
+
+Future options: a self-hosted GitHub Actions runner on the VPS, or a self-hosted PaaS such as Coolify or Dokploy. If the server cannot reach GitHub, use SSH push-based deployment or an Iranian Git mirror. The server must be able to reach the Bale API (and GitHub, for pulls).
+
+**Server hardening (to document step by step in P10):**
+1. Create a sudo user with SSH key authentication. **Disable root SSH login** and password authentication.
+2. **UFW firewall:** allow only SSH, 80, and 443. Deny everything else.
+3. **Automatic security updates** (`unattended-upgrades`).
+4. Keep PostgreSQL unexposed. Keep secrets only in server-side `.env` files with restricted permissions.
+
+### 4.2 Adding a domain and HTTPS later
+
+1. Buy a domain and create a DNS **A record** pointing to the server's public IP (if you use ArvanCloud CDN/DNS, add it there).
+2. Update `.env`: set `ALLOWED_HOSTS`/`CORS_ORIGINS` and the public base URL to `https://your-domain`. Rebuild the frontend if `VITE_API_URL` changes.
+3. Update the Nginx `server_name` from the IP to the domain.
+4. Obtain a certificate with **Certbot** (Let's Encrypt), using the webroot or Nginx plugin, and mount the certificates into the Nginx container. Alternatively, use ArvanCloud's free SSL at the edge.
+5. Enable the 443 listener, redirect HTTP to HTTPS, enable **HSTS**, and set auth cookies (if used) to `Secure`.
+6. Make sure certificate auto-renewal (Certbot timer or cron) reloads Nginx.
+7. Run `deploy.sh` and verify the site loads over HTTPS, the API works, and logins work.
 
 Monorepo structure:
 
@@ -183,7 +230,7 @@ Rules:
   5. history filtering,
   6. Bale message templates (Code and Supplier are never included).
 - **Configuration sources:** environment variables for secrets and deployment-level defaults; an Admin settings panel for runtime policy (precedence rules TBD).
-- **Transport:** HTTPS only in production; secure headers; CORS restricted.
+- **Transport:** HTTPS in production once a domain exists (see [§4.2](#42-adding-a-domain-and-https-later)); secure headers via Nginx; CORS restricted. **Warning:** until then the app is served over plain HTTP by IP, so passwords and JWTs travel unencrypted. See open question 14 for interim mitigations.
 - **Secrets:** never committed. A `.env.example` documents the variables.
 - **Auditing:** product changes and security-relevant admin actions are logged.
 
@@ -193,8 +240,8 @@ Details TBD: token lifetimes and refresh, storage (httpOnly cookie vs Authorizat
 
 > Backup policy **will change over time**. Schedule, retention, and destination are configurable.
 
-- **What:** PostgreSQL database (format TBD, likely `pg_dump` custom format); product images (TBD).
-- **Where:** a secure server directory outside the web root (path configurable). Offsite copy TBD.
+- **What:** PostgreSQL database, using `pg_dump` run by an APScheduler job against the `db` container over the internal network. Product images: TBD.
+- **Where:** a secure host directory outside the web root (path configurable), mounted into the backend container. S3-compatible offsite storage TBD.
 - **When:** automated schedule (configurable) plus on-demand from the Admin dashboard.
 - **Retention:** configurable (e.g. keep N daily, M weekly), with automatic pruning.
 - **Integrity:** checksum recorded per backup; status and size visible in the dashboard.
@@ -208,7 +255,12 @@ Details TBD: token lifetimes and refresh, storage (httpOnly cookie vs Authorizat
 - Message content **never** includes Code or Supplier.
 - Configuration (bot token, chat id, enable flag) is **Admin-only**.
 - If Bale is not configured or is disabled, notifications are **skipped silently**: no user-visible error and no failed product operation.
-- Delivered through an outbox with retry so that product saves never wait on Bale.
+- Delivered through a **PostgreSQL outbox** so that product saves never wait on Bale and no message is lost:
+  - Table `bale_outbox`: `id` (UUID), `payload` (JSONB), `status` (`pending` | `sent` | `failed`), `retry_count` (int, default 0), `created_at`.
+  - The outbox row is inserted **in the same database transaction** as the product add, edit, or delete.
+  - An **APScheduler** job runs every **60 s**. It selects `pending` rows, plus `failed` rows with `retry_count < 5`, and sends them to Bale. On success it sets `sent`. On failure it increments `retry_count` and sets `failed`.
+  - If Bale is not configured, the job skips sending (messages are not treated as errors). Whether to still queue rows while unconfigured is decided in P7.
+  - **Admin dashboard widget** shows the number of `pending` and `failed` messages, so the Admin knows if Bale is disconnected.
 
 ## 10. Search and voice search
 
@@ -241,11 +293,12 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Created the private GitHub repo `MohammadGh-front/store-inventory-web` (MIT license) and pushed the README and `.gitignore` to `main`. The Git author is set for this repository only (not globally).
 
 - Q&A batch 2 (tech stack) answered and recorded (D29–D37).
+- Q&A batch 3 (deployment and Bale reliability) answered and recorded (D38–D47), including a deployment section and a guide for adding a domain later.
 
 ## 13. Pending tasks
 
 - Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Q&A batch 3: deployment (server OS, Docker, reverse proxy, domain/TLS, CI/CD).
+- Q&A batch 4: authentication details (JWT storage and lifetimes, password policy, recovery channel, user creation, first Admin, interim HTTPS).
 - Q&A batch 4: authentication details (JWT storage and lifetimes, password policy, recovery channel, MFA).
 - Q&A batch 5: backups (format, schedule, retention, offsite, restore flow).
 - Then phases P1–P10.
@@ -260,11 +313,13 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 6. Images: storage location, maximum size, allowed formats, resizing or thumbnails.
 7. Change history: retention period and where it appears in the UI.
 8. Excel export: exact columns, order, Jalali/Persian digit formatting, and whether it respects current filters.
-9. Deployment: server OS, domain, TLS, Docker, CI/CD, monitoring.
+9. ~~Deployment~~ Decided in batch 3 (D39–D47). Remaining: interim HTTPS (question 14).
 10. Bale message format: should the exact V2 template be reused?
 11. Precedence between environment variables and the Admin settings panel.
 12. Voice search fallback for unsupported browsers (e.g. Firefox).
-13. Bale retry: plain BackgroundTasks loses a message if Bale is down or the server restarts (V2 used an outbox with retries). Should we add a small PostgreSQL outbox table processed by APScheduler, which retries without Redis?
+13. ~~Bale retry~~ Resolved by D38 (PostgreSQL outbox).
+14. **Plain HTTP by IP:** login credentials and JWTs are unencrypted on the network. Interim options: a self-signed certificate, ArvanCloud edge SSL, VPN/IP allow-listing for staff, or accept the risk until a domain is bought.
+15. Bale outbox: retention or cleanup of `sent` rows; whether to queue messages while Bale is unconfigured; whether the Admin can manually retry or discard `failed` rows.
 
 ## 15. Decisions log
 
@@ -304,9 +359,19 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D32 | Styling: **Tailwind CSS** + **shadcn/ui** (Radix). Fallback: Headless UI + Tailwind. No heavy component libraries (no MUI or Ant Design). Vazirmatn and V2 design tokens are mapped to the Tailwind theme. |
 | D33 | Routing: **React Router** (latest stable), with public (login) and protected routes guarded by role. Data: **TanStack Query** + **Axios** (interceptors attach the JWT; cache invalidation after mutations). |
 | D34 | Jalali date picker: **react-multi-date-picker** (Persian calendar, RTL, styled with Tailwind). |
-| D35 | Background jobs: **APScheduler** inside the FastAPI process for scheduled backups. Bale notifications are sent with FastAPI **BackgroundTasks** (no Redis). Retry approach pending (see open question 13). |
+| D35 | Background jobs: **APScheduler** inside the FastAPI process for scheduled backups and the Bale outbox. No Redis or Celery. (BackgroundTasks for Bale is replaced by D38.) |
 | D36 | Testing: **pytest + httpx** (backend), **Vitest + React Testing Library** (frontend), **Playwright** E2E, including RBAC checks that Staff never receives Code or Supplier in the UI or network responses. |
 | D37 | Monorepo: `backend/` (FastAPI, Alembic), `frontend/` (React, Vite, package.json), root `docker-compose.yml` and `README.md`. **pre-commit** hooks run ruff and mypy. |
+| D38 | Bale delivery uses a **PostgreSQL outbox** (`bale_outbox`: UUID, JSONB payload, status, retry_count, created_at). The row is written in the same transaction as the product change. An APScheduler job every 60 s sends rows; failed rows are retried up to 5 times. The Admin dashboard shows pending and failed counts. |
+| D39 | Hosting: a VPS **inside Iran** (ArvanCloud, Parspack, Iran Server, or similar), about 2 vCPU / 4 GB RAM. |
+| D40 | Server OS: **Ubuntu 22.04 or 24.04 LTS**. Hardening is documented: no root SSH, UFW (SSH, 80, 443 only), automatic security updates. |
+| D41 | **Docker Compose** for development and production: `nginx` (serves the built React app and proxies `/api/`), `backend` (FastAPI via uv, Uvicorn/Gunicorn), `db` (official Postgres). |
+| D42 | PostgreSQL runs in a container on the same VPS. No published port (internal `db:5432`). Named volume `pgdata`. Backups use `pg_dump` to a host directory. |
+| D43 | **Nginx** reverse proxy and static server with security headers and gzip. Let's Encrypt/Certbot once a domain exists (or ArvanCloud edge SSL). |
+| D44 | No domain yet: initial access by **server IP over HTTP**. The README documents how to add a domain and HTTPS later ([§4.2](#42-adding-a-domain-and-https-later)). |
+| D45 | CI: **GitHub Actions** on push and pull request to `main` (ruff, mypy, pytest; eslint, tsc, vitest). CD: manual `deploy.sh` on the server (git pull, compose down, compose up --build). A self-hosted runner, Coolify, or Dokploy are possible later. |
+| D46 | Environments: **development** (Windows, Docker Compose + `docker-compose.override.yml`) and **production** (VPS). No staging. |
+| D47 | Config via `.env` (git-ignored), with `backend/.env.example` and `frontend/.env.example` committed (`DATABASE_URL`, `JWT_SECRET`, `VITE_API_URL`, etc.). |
 
 ## 16. Instructions for the next agent
 
@@ -325,7 +390,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** ask Q&A batch 3 (deployment). See [§13](#13-pending-tasks).
+**Current next step:** ask Q&A batch 4 (authentication and access control). See [§13](#13-pending-tasks).
 
 ## License
 

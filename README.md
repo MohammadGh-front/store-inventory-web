@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Tech stack (batch 2) and deployment (batch 3) decided. Next: Q&A batch 4 (authentication). No application code yet.
+> **Status:** P0 complete. Tech stack (batch 2), deployment (batch 3), and authentication/access (batch 4) decided. Next: Q&A batch 5 (backup policy). No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -49,7 +49,7 @@ Reference: `C:\Project\store-inventory\miniProject` (local only; not part of thi
 | Backend | FastAPI, Uvicorn | FastAPI (kept) |
 | Database | SQLite | **PostgreSQL** |
 | Frontend | React 19 + Vite, JSX, oxlint | React + Vite (kept) |
-| Auth | Single local manager vault (Argon2id), recovery key, offline Ed25519 activation, guest read-only | **Standard web login (JWT)**, standard password recovery, Admin/Staff roles |
+| Auth | Single local manager vault (Argon2id), recovery key, offline Ed25519 activation, guest read-only | **JWT in secure httpOnly cookies**, Developer-managed accounts, Admin/Staff and public Guest catalog |
 | Products | name; buy/retail/wholesale price, each with its own Jalali date; image | Same, plus **code** and **supplier** (Admin-only) |
 | Import/export | Excel export, Excel/ZIP initial import, full ZIP backup/restore | **Excel export only** (ZIP removed) |
 | Backups | Excel/ZIP, signed archives, safety snapshot, Bale delivery | **Automated server-side DB backups**, Admin dashboard; nothing sent to Bale |
@@ -68,15 +68,16 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 
 ### 3.1 Functional
 
-1. **Authentication:** username/password login over HTTPS using JWT; logout; standard password recovery (channel TBD, see [§14](#14-open-questions)).
+1. **Authentication:** username/password login with JWT in secure httpOnly cookies; logout clears tokens. Developer-managed password reset; logged-in users can change their own password.
 2. **Roles:**
-   - **Admin (Manager):** full access, including the Code and Supplier fields, user management, backup dashboard, Bale settings, security/backup policy settings, and the Incomplete Products page.
+   - **Admin (Manager):** full product access including Code and Supplier, backup dashboard, Bale settings, operational settings, and the Incomplete Products page. Account administration is Developer-only, not available in the Admin UI.
    - **Staff:** view, add, edit, and delete products. **Never** sees or edits Code or Supplier.
+   - **Guest:** unauthenticated, read-only public catalog. No session or token. Code and Supplier are never public.
 3. **Products:** create, read, update, and delete; optional image; three prices (purchase, retail, wholesale) in Toman, each with its own Jalali date.
-4. **Field-level confidentiality (Code, Supplier):** hidden from Staff **everywhere**:
-   - API: fields are omitted from JSON responses for Staff (not just hidden in the UI) and ignored or rejected if Staff sends them.
+4. **Field-level confidentiality (Code, Supplier):** hidden from Staff **everywhere** and never exposed to Guest:
+   - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and ignored or rejected if Staff sends them.
    - UI: no columns, inputs, filters, or placeholders.
-   - Excel export: columns are removed from the file generated for Staff.
+   - Excel export: columns are removed from the file generated for Staff; Guest has no export endpoint access.
    - Search: Staff queries never match Code or Supplier. Numeric queries match only visible numeric fields (e.g. prices).
    - Bale messages: never include Code or Supplier (Staff may be in the Bale group).
    - Change history: changes to Code or Supplier are filtered out of Staff's view.
@@ -87,7 +88,8 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 9. **Change history:** an audit trail of product changes (who, when, what), role-filtered.
 10. **Bale notifications:** on product add/edit/delete only, following the V2 rules. Admin-only configuration. If not configured, the app **skips silently** (no errors shown to users, no failed requests).
 11. **Server-side backups:** automated PostgreSQL backups to a secure server directory, with an Admin dashboard to view, trigger, download, and manage them. Schedule and retention are configurable.
-12. **Settings panel (Admin):** security policies and backup schedule are configurable at runtime and/or through environment variables.
+12. **Settings:** security configuration is Developer-only (environment variables/backend configuration). Admin UI settings are limited to Bale configuration, backup schedule/retention, and optional catalog visibility.
+13. **User accounts:** only the Developer can create/deactivate accounts, change roles, or reset passwords through a server-side CLI. Logged-in users can change their own password after entering the current password.
 
 ### 3.2 Non-functional (non-negotiable)
 
@@ -105,13 +107,13 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 |---|---|---|
 | Frontend | React + Vite + **TypeScript** (SPA), Persian RTL, local Vazirmatn font | pnpm; ESLint + Prettier |
 | UI | **Tailwind CSS + shadcn/ui** (Radix) | Fallback: Headless UI. V2 tokens become the Tailwind theme |
-| Routing / data | **React Router**, **TanStack Query**, **Axios** | Axios interceptor attaches the JWT; role-guarded routes |
+| Routing / data | **React Router**, **TanStack Query**, **Axios** | Axios uses credentialed requests for httpOnly cookies; role-guarded routes |
 | Jalali dates | **react-multi-date-picker** | Persian calendar, RTL |
 | Backend | **FastAPI** on Python 3.12 | uv; ruff; mypy |
 | ORM / migrations | **SQLAlchemy 2 + Alembic** | |
 | Database | **PostgreSQL 16** | Single database, single store |
-| Auth | JWT | Storage and refresh strategy TBD |
-| Background jobs | **APScheduler** (backups), FastAPI **BackgroundTasks** (Bale) | No Redis or Celery |
+| Auth | JWT in secure httpOnly cookies | 15-minute access token, persistent 7-day refresh token |
+| Background jobs | **APScheduler** (backups and Bale outbox) | No Redis or Celery |
 | Testing | pytest + httpx · Vitest + RTL · Playwright | E2E includes RBAC and field-hiding checks |
 | Tooling | pre-commit (ruff, mypy) | |
 | Images | TBD | Local volume or object storage |
@@ -132,7 +134,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 - **Persistence:** named volume `pgdata` for the database. Backups go to a host directory (path configurable) outside the web root. Image uploads go to a volume (TBD).
 - **Configuration:** `.env` files (git-ignored) with `backend/.env.example` and `frontend/.env.example` committed. The backend reads env vars (python-dotenv / pydantic settings): `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, backup path. The frontend uses `VITE_API_URL`.
 - **Environments:** **development** (owner's Windows machine, Docker Compose with `docker-compose.override.yml` for dev ports and volumes) and **production** (VPS, base `docker-compose.yml`). No staging.
-- **Initial access:** via the server IP over **HTTP** (no domain yet). See the security note in [§7](#7-security-and-access-control-plan) and open question 14.
+- **Initial access:** via server IP over **self-signed HTTPS** (no domain yet). Browsers show a certificate warning; users must explicitly accept it. Authenticated traffic must not silently downgrade to HTTP.
 
 **CI (GitHub Actions):** runs on push and pull request to `main`.
 - Backend: `ruff`, `mypy`, `pytest`.
@@ -173,7 +175,7 @@ docker-compose.yml    Local dev / deployment services
 README.md             This plan
 ```
 
-**Design principle:** cross-cutting policies (field visibility, permissions, password/session rules, backup schedule and retention) live in **one dedicated, configurable module each**. They are not scattered through endpoints, so they can change without rewriting business logic.
+**Design principle:** cross-cutting policies (field visibility, permissions, password/session rules, backup schedule and retention) live in **one dedicated, configurable module each**. Developer-only security policy is configured through environment/backend settings; Admin operational settings are stored in the database. They are not scattered through endpoints.
 
 ## 5. Data model
 
@@ -199,7 +201,8 @@ Rules:
 - "Incomplete" = `code IS NULL OR supplier IS NULL OR trim(supplier) = ''`.
 
 ### Other entities (to be detailed)
-- `User` (username, password hash, role, active flag, timestamps)
+- `User` (username, password hash, role, active flag, must-change-password flag, timestamps)
+- `RefreshSession` (hashed refresh-token identifier, user, expiry, revoked timestamp)
 - `ProductHistory` (product, actor, action, field-level diff, timestamp)
 - `Setting` (key/value policy settings with audit)
 - `NotificationOutbox` (Bale message queue)
@@ -220,8 +223,8 @@ Rules:
 
 > These policies **will change over time**. Keep them configurable, centralized, and documented here.
 
-- **Authentication:** JWT-based login. Passwords hashed with a modern algorithm (Argon2id planned). Rate limiting and lockout are configurable.
-- **Authorization (RBAC):** roles `admin` and `staff`. Permissions are defined in a single policy map (role → allowed actions), not inline `if role == ...` checks.
+- **Authentication:** JWT-based login in secure httpOnly cookies. Access token lifetime is 15 minutes; persistent refresh token lifetime is 7 days. Closing the browser does not log the user out before refresh expiry; explicit logout clears both tokens. Passwords are hashed with Argon2id (planned).
+- **Authorization (RBAC):** roles `admin`, `staff`, and unauthenticated `guest`. Permissions are defined in a single extensible policy map (role → allowed actions), not inline `if role == ...` checks. Guest has public read-only catalog access, with no session or token. Keep the model extensible for a future Read-Only Viewer.
 - **Field-level security:** one policy definition (role → hidden fields) drives:
   1. response serialization (fields omitted),
   2. input validation (Staff writes to hidden fields are ignored or rejected),
@@ -229,12 +232,18 @@ Rules:
   4. Excel export columns,
   5. history filtering,
   6. Bale message templates (Code and Supplier are never included).
-- **Configuration sources:** environment variables for secrets and deployment-level defaults; an Admin settings panel for runtime policy (precedence rules TBD).
-- **Transport:** HTTPS in production once a domain exists (see [§4.2](#42-adding-a-domain-and-https-later)); secure headers via Nginx; CORS restricted. **Warning:** until then the app is served over plain HTTP by IP, so passwords and JWTs travel unencrypted. See open question 14 for interim mitigations.
+- **Developer-only configuration:** password complexity, failed-login threshold and lockout duration, JWT secret, and database credentials are set through `.env`/backend configuration, never the App Admin UI.
+- **Admin operational settings:** Bale token/chat ID, backup schedule/retention, and optional catalog visibility are managed through the Admin UI and persisted in the database.
+- **Transport:** use self-signed HTTPS by server IP until a domain is available; browsers will show a certificate warning. Never silently send authenticated traffic over plain HTTP. Once a domain exists, use a trusted certificate as described in [§4.2](#42-adding-a-domain-and-https-later); secure headers via Nginx; CORS restricted.
+- **Cookie security:** use `Secure`, `HttpOnly`, and appropriate `SameSite` attributes. Because cookies authenticate requests automatically, protect state-changing endpoints against CSRF (exact mechanism to be selected during implementation).
 - **Secrets:** never committed. A `.env.example` documents the variables.
 - **Auditing:** product changes and security-relevant admin actions are logged.
 
-Details TBD: token lifetimes and refresh, storage (httpOnly cookie vs Authorization header), password policy, recovery channel, MFA, session revocation.
+**Password defaults:** minimum 8 characters, at least one uppercase letter, one lowercase letter, and one number; special character optional. Lock out after 5 failed attempts for 15 minutes. A successful login resets the counter. Password rules and lockout values are configurable through Developer-only environment/backend settings.
+
+**Account lifecycle:** only the Developer uses server-side CLI commands to create/deactivate accounts, change roles, and reset passwords. First Admin command: `docker compose exec backend python manage.py create-admin <username>`; it prompts for a password and stores only its hash. Reset command: `docker compose exec backend python manage.py reset-password <username>`. The Developer verifies identity and provides a temporary password securely; the account must change it at next login. No self-service reset, email/SMS reset, or App Admin password reset. Any logged-in user may change their own password after entering the current password.
+
+**MFA:** not in the initial release; keep the auth design extensible for TOTP later. Expected scale is 1–3 Admins and 5–10 Staff.
 
 ## 8. Backup and versioning plan
 
@@ -273,10 +282,10 @@ Details TBD: token lifetimes and refresh, storage (httpOnly cookie vs Authorizat
 
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
 - [ ] **P1: Scaffold:** backend (FastAPI, ORM, migrations), frontend (Vite, RTL shell, fonts, tokens), Docker Compose dev environment, lint/test/CI
-- [ ] **P2: Auth and policies:** users, roles, JWT, password recovery, centralized RBAC and field-visibility policy module
+- [ ] **P2: Auth and policies:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [ ] **P3: Products:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [ ] **P4: Search:** multi-word search with normalization, voice search
-- [ ] **P5: Admin:** Incomplete Products page, user management, settings panel
+- [ ] **P5: Admin:** Incomplete Products page, operational settings panel (no user management)
 - [ ] **P6: Excel export:** role-aware columns
 - [ ] **P7: Bale notifications:** outbox, Admin settings, graceful skip, no Code or Supplier
 - [ ] **P8: Server-side backups:** scheduler, retention, Admin dashboard, restore procedure
@@ -294,32 +303,24 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 - Q&A batch 2 (tech stack) answered and recorded (D29–D37).
 - Q&A batch 3 (deployment and Bale reliability) answered and recorded (D38–D47), including a deployment section and a guide for adding a domain later.
+- Q&A batch 4 (authentication and access control) answered and recorded (D48–D57).
 
 ## 13. Pending tasks
 
 - Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Q&A batch 4: authentication details (JWT storage and lifetimes, password policy, recovery channel, user creation, first Admin, interim HTTPS).
-- Q&A batch 4: authentication details (JWT storage and lifetimes, password policy, recovery channel, MFA).
 - Q&A batch 5: backups (format, schedule, retention, offsite, restore flow).
 - Then phases P1–P10.
 
 ## 14. Open questions
 
 1. Price dates: automatically set to today when a price changes, or editable with a Jalali date picker (default today)?
-2. JWT: httpOnly cookie or Authorization header; access/refresh lifetimes; revocation.
-3. Password recovery channel: email, SMS, Bale, or Admin-initiated reset?
-4. Who creates users: Admin only? Is there a first-Admin bootstrap procedure?
-5. Backups: schedule, retention counts, encryption, offsite copy, whether images are included, and who can restore.
-6. Images: storage location, maximum size, allowed formats, resizing or thumbnails.
-7. Change history: retention period and where it appears in the UI.
-8. Excel export: exact columns, order, Jalali/Persian digit formatting, and whether it respects current filters.
-9. ~~Deployment~~ Decided in batch 3 (D39–D47). Remaining: interim HTTPS (question 14).
-10. Bale message format: should the exact V2 template be reused?
-11. Precedence between environment variables and the Admin settings panel.
-12. Voice search fallback for unsupported browsers (e.g. Firefox).
-13. ~~Bale retry~~ Resolved by D38 (PostgreSQL outbox).
-14. **Plain HTTP by IP:** login credentials and JWTs are unencrypted on the network. Interim options: a self-signed certificate, ArvanCloud edge SSL, VPN/IP allow-listing for staff, or accept the risk until a domain is bought.
-15. Bale outbox: retention or cleanup of `sent` rows; whether to queue messages while Bale is unconfigured; whether the Admin can manually retry or discard `failed` rows.
+2. **Backups:** exact schedule (daily at 02:00 was an example), encryption, offsite copy, whether images are included, restore workflow, and who can restore. Default retention is 30 days.
+3. Images: storage location, maximum size, allowed formats, resizing or thumbnails.
+4. Change history: retention period and where it appears in the UI.
+5. Excel export: exact columns, order, Jalali/Persian digit formatting, and whether it respects current filters.
+6. Bale message format: should the exact V2 template be reused?
+7. Voice search fallback for unsupported browsers (e.g. Firefox).
+8. Bale outbox: retention or cleanup of `sent` rows; whether to queue messages while Bale is unconfigured; whether the Admin can manually retry or discard `failed` rows.
 
 ## 15. Decisions log
 
@@ -328,14 +329,14 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D1 | Scope: port miniProject V2 core features and add new web features. |
 | D2 | Keep product management (prices, Jalali dates, images), search, **Excel export only**, Persian RTL UI with Vazirmatn. |
 | D3 | Remove ZIP import/export, offline activation, recovery keys, Bale backup/Excel delivery, and the Windows installer. |
-| D4 | Roles: **Admin** (full access) and **Staff** (product CRUD; no Code or Supplier). |
+| D4 | Roles: **Admin** (full product access) and **Staff** (product CRUD; no Code or Supplier); see D56 for Guest. |
 | D5 | New product fields **Code** and **Supplier**, Admin-only. |
-| D6 | Standard web authentication with standard password recovery. |
+| D6 | Standard web authentication; password reset is Developer CLI only (D51). |
 | D7 | PostgreSQL replaces SQLite. |
 | D8 | Automated server-side DB backups to a secure server directory, managed from an Admin dashboard. |
 | D9 | Bale is used only for product add/edit/delete notifications. Admin-only config. Silently skipped if unconfigured. |
 | D10 | Single central store/warehouse; no branches. |
-| D11 | Security policies and backup schedule are configurable through a settings panel and/or environment variables. |
+| D11 | Initially, security policies and backup schedule were described as configurable through the settings panel and/or environment variables. Batch 4 refines this: security is Developer-only configuration; Admin settings are operational only (see D54). |
 | D12 | Persian-only UI (RTL, Jalali). |
 | D13 | Local working folder: `C:\Project\new-store-inventory`. |
 | D14 | Repo: `MohammadGh-front/store-inventory-web`, private, MIT, topics: inventory-management, fastapi, react, postgresql, rtl, persian. |
@@ -352,15 +353,15 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D25 | Code is **optional** (nullable). Staff-created products store NULL Code and Supplier with no validation errors. |
 | D26 | Admin **Incomplete Products** page: products with NULL/empty Code or Supplier. They leave the list automatically once completed. |
 | D27 | Staff may delete products. |
-| D28 | Authentication uses JWT (details pending). |
+| D28 | Authentication uses JWT in secure httpOnly cookies; see D49 for lifetimes. |
 | D29 | Backend: Python 3.12, SQLAlchemy 2 + Alembic. Package manager **uv** (fallback: pip + requirements.txt). Lint/format with **ruff**. Type-check with **mypy**. |
 | D30 | Runtime versions: Python 3.12, Node 22 LTS, PostgreSQL 16. |
 | D31 | Frontend: **TypeScript**, React + Vite. Package manager **pnpm**. **ESLint + Prettier**. |
 | D32 | Styling: **Tailwind CSS** + **shadcn/ui** (Radix). Fallback: Headless UI + Tailwind. No heavy component libraries (no MUI or Ant Design). Vazirmatn and V2 design tokens are mapped to the Tailwind theme. |
-| D33 | Routing: **React Router** (latest stable), with public (login) and protected routes guarded by role. Data: **TanStack Query** + **Axios** (interceptors attach the JWT; cache invalidation after mutations). |
+| D33 | Routing: **React Router** (latest stable), with public login/catalog and protected routes guarded by role. Data: **TanStack Query** + **Axios** with credentialed requests for httpOnly cookies and cache invalidation after mutations. |
 | D34 | Jalali date picker: **react-multi-date-picker** (Persian calendar, RTL, styled with Tailwind). |
-| D35 | Background jobs: **APScheduler** inside the FastAPI process for scheduled backups and the Bale outbox. No Redis or Celery. (BackgroundTasks for Bale is replaced by D38.) |
-| D36 | Testing: **pytest + httpx** (backend), **Vitest + React Testing Library** (frontend), **Playwright** E2E, including RBAC checks that Staff never receives Code or Supplier in the UI or network responses. |
+| D35 | Background jobs: **APScheduler** inside the FastAPI process for scheduled backups and the Bale outbox. No Redis or Celery. |
+| D36 | Testing: **pytest + httpx** (backend), **Vitest + React Testing Library** (frontend), **Playwright** E2E, including RBAC checks that Staff and Guest never receive Code or Supplier in UI or network responses. |
 | D37 | Monorepo: `backend/` (FastAPI, Alembic), `frontend/` (React, Vite, package.json), root `docker-compose.yml` and `README.md`. **pre-commit** hooks run ruff and mypy. |
 | D38 | Bale delivery uses a **PostgreSQL outbox** (`bale_outbox`: UUID, JSONB payload, status, retry_count, created_at). The row is written in the same transaction as the product change. An APScheduler job every 60 s sends rows; failed rows are retried up to 5 times. The Admin dashboard shows pending and failed counts. |
 | D39 | Hosting: a VPS **inside Iran** (ArvanCloud, Parspack, Iran Server, or similar), about 2 vCPU / 4 GB RAM. |
@@ -368,10 +369,20 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D41 | **Docker Compose** for development and production: `nginx` (serves the built React app and proxies `/api/`), `backend` (FastAPI via uv, Uvicorn/Gunicorn), `db` (official Postgres). |
 | D42 | PostgreSQL runs in a container on the same VPS. No published port (internal `db:5432`). Named volume `pgdata`. Backups use `pg_dump` to a host directory. |
 | D43 | **Nginx** reverse proxy and static server with security headers and gzip. Let's Encrypt/Certbot once a domain exists (or ArvanCloud edge SSL). |
-| D44 | No domain yet: initial access by **server IP over HTTP**. The README documents how to add a domain and HTTPS later ([§4.2](#42-adding-a-domain-and-https-later)). |
+| D44 | No domain yet: initial access by server IP. Interim HTTPS is specified by D48. The README documents how to add a domain and trusted HTTPS later ([§4.2](#42-adding-a-domain-and-https-later)). |
 | D45 | CI: **GitHub Actions** on push and pull request to `main` (ruff, mypy, pytest; eslint, tsc, vitest). CD: manual `deploy.sh` on the server (git pull, compose down, compose up --build). A self-hosted runner, Coolify, or Dokploy are possible later. |
 | D46 | Environments: **development** (Windows, Docker Compose + `docker-compose.override.yml`) and **production** (VPS). No staging. |
 | D47 | Config via `.env` (git-ignored), with `backend/.env.example` and `frontend/.env.example` committed (`DATABASE_URL`, `JWT_SECRET`, `VITE_API_URL`, etc.). |
+| D48 | Until a domain is purchased, protect access by **self-signed HTTPS on the server IP**. Browsers show a certificate warning that users must explicitly accept. Do not silently downgrade authenticated traffic to plain HTTP. |
+| D49 | JWTs use secure **httpOnly cookies**: access token 15 minutes; persistent refresh token 7 days. Closing the browser does not log the user out before refresh expiry. Explicit logout clears both tokens. Cookie-authenticated state-changing requests require CSRF protection. |
+| D50 | Only the **Developer** creates/deactivates accounts and changes roles, using server-side CLI commands. App Admin has no user-management UI. First Admin is created by `docker compose exec backend python manage.py create-admin <username>`; CLI prompts for the password and stores only its hash. |
+| D51 | Password reset is Developer-only via `docker compose exec backend python manage.py reset-password <username>`. The Developer verifies identity and gives a temporary password securely; the user must change it at next login. No self-service reset, email, SMS, or App Admin reset. Logged-in users may change their own password after entering the current password. |
+| D52 | Password defaults: minimum 8 characters; require uppercase, lowercase, and number; special character optional. Lock out after 5 failed attempts for 15 minutes; successful login resets the counter. Values are configurable through Developer-only environment/backend settings. |
+| D53 | No MFA for the initial release; keep the auth design extensible for a later TOTP addition. |
+| D54 | Unified settings: Developer-only security settings and secrets (password rules, lockout, JWT secret, DB credentials) use `.env`/backend configuration, never the Admin UI. App Admin operational settings are Bale credentials, backup schedule/retention, and optional catalog visibility toggles. |
+| D55 | Expected user base is small: about 1–3 Admins and 5–10 Staff. RBAC is extensible for a future Read-Only Viewer role. |
+| D56 | Initial roles are Admin, Staff, and Guest. Guest is an unauthenticated public catalog reader with no session/token and no write access. Code and Supplier are never exposed to Guest. |
+| D57 | User accounts are Developer-managed. CLI supports first-Admin creation, subsequent account creation/deactivation/role changes, and password reset; exact command syntax beyond `create-admin` and `reset-password` is finalized during implementation. |
 
 ## 16. Instructions for the next agent
 
@@ -385,12 +396,12 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
    - commit and push the README.
 4. **Keep README.md updated after every major step** (phase start or finish, architectural change, policy change).
 5. **Respect the non-negotiables** in [§3.2](#32-non-functional-non-negotiable): server-hosted web app, fully responsive, compact mobile UI, configurable security/access/backup policies.
-6. **Never expose Code or Supplier to Staff.** Enforce this on the server, and add tests for every surface listed in [§3.1](#31-functional), item 4.
+6. **Never expose Code or Supplier to Staff or Guest.** Enforce this on the server, and add tests for every surface listed in [§3.1](#31-functional), item 4.
 7. Confirm with the owner before destructive or externally visible actions (repo settings, force pushes, data migrations, deployments).
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** ask Q&A batch 4 (authentication and access control). See [§13](#13-pending-tasks).
+**Current next step:** ask Q&A batch 5 (backup policy). See [§13](#13-pending-tasks).
 
 ## License
 

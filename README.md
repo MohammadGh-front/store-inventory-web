@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Tech stack (batch 2), deployment (batch 3), and authentication/access (batch 4) decided. Next: Q&A batch 5 (backup policy). No application code yet.
+> **Status:** P0 complete. Batches 1–5 answered; backup policy has two security/scope clarifications pending. No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -87,8 +87,8 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 8. **Excel export:** role-aware columns (see item 4).
 9. **Change history:** an audit trail of product changes (who, when, what), role-filtered.
 10. **Bale notifications:** on product add/edit/delete only, following the V2 rules. Admin-only configuration. If not configured, the app **skips silently** (no errors shown to users, no failed requests).
-11. **Server-side backups:** automated PostgreSQL backups to a secure server directory, with an Admin dashboard to view, trigger, download, and manage them. Schedule and retention are configurable.
-12. **Settings:** security configuration is Developer-only (environment variables/backend configuration). Admin UI settings are limited to Bale configuration, backup schedule/retention, and optional catalog visibility.
+11. **Server-side backups:** daily encrypted backup archives contain a compressed PostgreSQL dump and all product images. The Admin dashboard can list, trigger, and download backups, and configure schedule, retention, and optional S3-compatible offsite storage. Admin cannot delete or restore backups; restore is Developer CLI only.
+12. **Settings:** security configuration is Developer-only (environment variables/backend configuration). Admin UI settings are limited to Bale configuration, backup schedule/retention, S3-compatible offsite credentials, and optional catalog visibility. S3 credentials must be protected and never displayed in full after saving.
 13. **User accounts:** only the Developer can create/deactivate accounts, change roles, or reset passwords through a server-side CLI. Logged-in users can change their own password after entering the current password.
 
 ### 3.2 Non-functional (non-negotiable)
@@ -131,7 +131,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 | `backend` | FastAPI Dockerfile (uv) | Uvicorn/Gunicorn. Runs APScheduler jobs (backups, Bale outbox). |
 | `db` | Official `postgres:16` | **No published port.** Reachable only on the internal Compose network as `db:5432`. Data lives in the named volume `pgdata`. |
 
-- **Persistence:** named volume `pgdata` for the database. Backups go to a host directory (path configurable) outside the web root. Image uploads go to a volume (TBD).
+- **Persistence:** named volume `pgdata` for the database. Encrypted backup archives go to a host directory outside the web root; image uploads go to a separate persistent volume.
 - **Configuration:** `.env` files (git-ignored) with `backend/.env.example` and `frontend/.env.example` committed. The backend reads env vars (python-dotenv / pydantic settings): `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, backup path. The frontend uses `VITE_API_URL`.
 - **Environments:** **development** (owner's Windows machine, Docker Compose with `docker-compose.override.yml` for dev ports and volumes) and **production** (VPS, base `docker-compose.yml`). No staging.
 - **Initial access:** via server IP over **self-signed HTTPS** (no domain yet). Browsers show a certificate warning; users must explicitly accept it. Authenticated traffic must not silently downgrade to HTTP.
@@ -249,12 +249,15 @@ Rules:
 
 > Backup policy **will change over time**. Schedule, retention, and destination are configurable.
 
-- **What:** PostgreSQL database, using `pg_dump` run by an APScheduler job against the `db` container over the internal network. Product images: TBD.
-- **Where:** a secure host directory outside the web root (path configurable), mounted into the backend container. S3-compatible offsite storage TBD.
-- **When:** automated schedule (configurable) plus on-demand from the Admin dashboard.
-- **Retention:** configurable (e.g. keep N daily, M weekly), with automatic pruning.
-- **Integrity:** checksum recorded per backup; status and size visible in the dashboard.
-- **Restore:** procedure and permissions TBD (dashboard vs operator-only CLI).
+- **What:** each archive contains `db.sql.gz` (PostgreSQL dump created with `pg_dump` and gzip) and the complete product `uploads/` image directory. Package as a timestamped tar.gz and encrypt before saving or upload; final name pattern: `backup_YYYY-MM-DD_HH-mm-ss.tar.gz.gpg`.
+- **When:** daily at **02:00 Asia/Tehran** by default. Admin can change the time and timezone in Settings. Admin can also trigger a backup immediately.
+- **Local storage:** encrypted archive in a configurable, secure host directory outside the web root. Record status, timestamp, size, and failure reason; show a paginated list in the Admin dashboard. Admin can view/list and download the encrypted file, but cannot manually delete or restore it.
+- **Encryption:** AES-256 using GnuPG or OpenSSL (exact tool to choose during implementation). Key/passphrase comes from Developer-managed `BACKUP_ENCRYPTION_KEY` in server `.env`; never commit it or show it in the UI. Do not store the decryption key beside the backup archives.
+- **Offsite:** optionally upload the encrypted archive to an S3-compatible provider (e.g. ArvanCloud or Parspack). Admin can configure endpoint, bucket, access key, and secret key. Skip upload gracefully if not configured. Apply the same retention window to offsite objects.
+- **Retention:** keep backups for **30 days** by default, then automatically prune older local and S3 copies. Admin can change this value.
+- **Failure handling:** record the failed status and specific reason; show a prominent Admin dashboard alert. Retry up to **3 times**, with **15 minutes** between attempts; after the third failure, stop until the next scheduled run. Before starting, check available disk space; if free space is below **10%**, fail safely and alert rather than starting the backup. A backup failure must not stop the API service.
+- **Restore:** **Developer only**, through a documented server-side CLI command. The CLI decrypts the archive, validates/extracts it safely, restores the database and image directory, and reports errors. App Admin has no restore UI/action.
+- **Notifications:** a request to also send backup-failure alerts through Bale conflicts with the earlier explicit rule that Bale is only for product add/edit/delete events (D9). Do not implement Bale backup alerts until the owner resolves [open question 9](#14-open-questions).
 - **Data versioning:** product change history (audit trail) in the database.
 - **Not done:** backups are **never** sent to Bale. There is no user-facing ZIP import/export.
 
@@ -304,11 +307,13 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 2 (tech stack) answered and recorded (D29–D37).
 - Q&A batch 3 (deployment and Bale reliability) answered and recorded (D38–D47), including a deployment section and a guide for adding a domain later.
 - Q&A batch 4 (authentication and access control) answered and recorded (D48–D57).
+- Q&A batch 5 (backup policy) recorded (D58–D63); awaiting confirmation on the Bale-alert scope and S3 credential protection.
 
 ## 13. Pending tasks
 
 - Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Q&A batch 5: backups (format, schedule, retention, offsite, restore flow).
+- Resolve the two Q&A batch 5 follow-ups in §14 before proceeding.
+- Q&A batch 6: product, image, history, and export details.
 - Then phases P1–P10.
 
 ## 14. Open questions
@@ -321,6 +326,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 6. Bale message format: should the exact V2 template be reused?
 7. Voice search fallback for unsupported browsers (e.g. Firefox).
 8. Bale outbox: retention or cleanup of `sent` rows; whether to queue messages while Bale is unconfigured; whether the Admin can manually retry or discard `failed` rows.
+9. **Conflict to resolve:** batch 5 requests Bale notifications for backup failures, but D9 (from the earlier explicit scope) limits Bale to product add/edit/delete notifications. Should backup failure alerts also go through Bale, or remain dashboard-only?
+10. **S3 secret protection:** how should the Admin-entered S3 access/secret keys be protected at rest? Recommended: encrypt them in the database with a separate Developer-managed environment key, and show only a masked value after saving.
 
 ## 15. Decisions log
 
@@ -333,7 +340,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D5 | New product fields **Code** and **Supplier**, Admin-only. |
 | D6 | Standard web authentication; password reset is Developer CLI only (D51). |
 | D7 | PostgreSQL replaces SQLite. |
-| D8 | Automated server-side DB backups to a secure server directory, managed from an Admin dashboard. |
+| D8 | Automated server-side backups contain the PostgreSQL database and all product images, encrypted and managed through the limited Admin dashboard actions in D59–D63. |
 | D9 | Bale is used only for product add/edit/delete notifications. Admin-only config. Silently skipped if unconfigured. |
 | D10 | Single central store/warehouse; no branches. |
 | D11 | Initially, security policies and backup schedule were described as configurable through the settings panel and/or environment variables. Batch 4 refines this: security is Developer-only configuration; Admin settings are operational only (see D54). |
@@ -367,7 +374,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D39 | Hosting: a VPS **inside Iran** (ArvanCloud, Parspack, Iran Server, or similar), about 2 vCPU / 4 GB RAM. |
 | D40 | Server OS: **Ubuntu 22.04 or 24.04 LTS**. Hardening is documented: no root SSH, UFW (SSH, 80, 443 only), automatic security updates. |
 | D41 | **Docker Compose** for development and production: `nginx` (serves the built React app and proxies `/api/`), `backend` (FastAPI via uv, Uvicorn/Gunicorn), `db` (official Postgres). |
-| D42 | PostgreSQL runs in a container on the same VPS. No published port (internal `db:5432`). Named volume `pgdata`. Backups use `pg_dump` to a host directory. |
+| D42 | PostgreSQL runs in a container on the same VPS. No published port (internal `db:5432`). Named volume `pgdata`. Encrypted `pg_dump` plus image archives are stored outside the web root and optionally copied to S3-compatible storage. |
 | D43 | **Nginx** reverse proxy and static server with security headers and gzip. Let's Encrypt/Certbot once a domain exists (or ArvanCloud edge SSL). |
 | D44 | No domain yet: initial access by server IP. Interim HTTPS is specified by D48. The README documents how to add a domain and trusted HTTPS later ([§4.2](#42-adding-a-domain-and-https-later)). |
 | D45 | CI: **GitHub Actions** on push and pull request to `main` (ruff, mypy, pytest; eslint, tsc, vitest). CD: manual `deploy.sh` on the server (git pull, compose down, compose up --build). A self-hosted runner, Coolify, or Dokploy are possible later. |
@@ -379,10 +386,16 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D51 | Password reset is Developer-only via `docker compose exec backend python manage.py reset-password <username>`. The Developer verifies identity and gives a temporary password securely; the user must change it at next login. No self-service reset, email, SMS, or App Admin reset. Logged-in users may change their own password after entering the current password. |
 | D52 | Password defaults: minimum 8 characters; require uppercase, lowercase, and number; special character optional. Lock out after 5 failed attempts for 15 minutes; successful login resets the counter. Values are configurable through Developer-only environment/backend settings. |
 | D53 | No MFA for the initial release; keep the auth design extensible for a later TOTP addition. |
-| D54 | Unified settings: Developer-only security settings and secrets (password rules, lockout, JWT secret, DB credentials) use `.env`/backend configuration, never the Admin UI. App Admin operational settings are Bale credentials, backup schedule/retention, and optional catalog visibility toggles. |
+| D54 | Unified settings: Developer-only security settings and secrets (password rules, lockout, JWT secret, DB credentials) use `.env`/backend configuration, never the Admin UI. App Admin operational settings are Bale configuration, backup schedule/retention, optional S3 credentials, and optional catalog visibility toggles. |
 | D55 | Expected user base is small: about 1–3 Admins and 5–10 Staff. RBAC is extensible for a future Read-Only Viewer role. |
 | D56 | Initial roles are Admin, Staff, and Guest. Guest is an unauthenticated public catalog reader with no session/token and no write access. Code and Supplier are never exposed to Guest. |
 | D57 | User accounts are Developer-managed. CLI supports first-Admin creation, subsequent account creation/deactivation/role changes, and password reset; exact command syntax beyond `create-admin` and `reset-password` is finalized during implementation. |
+| D58 | Backup schedule defaults to daily at 02:00 Asia/Tehran; Admin can change the time and timezone. Admin can also trigger a manual backup. |
+| D59 | Each backup includes a gzipped PostgreSQL dump and the full product image directory, packaged as a timestamped `.tar.gz` archive and encrypted with AES-256 before local storage or offsite upload. File pattern: `backup_YYYY-MM-DD_HH-mm-ss.tar.gz.gpg`. |
+| D60 | Backup encryption key is Developer-managed in server `.env` (`BACKUP_ENCRYPTION_KEY`), never committed or shown in the Admin UI; keep it separate from backup files. |
+| D61 | Optional S3-compatible offsite storage (e.g. ArvanCloud/Parspack). Admin configures endpoint, bucket, access key, and secret key; if unconfigured, skip upload gracefully. Protect credentials and never display the saved secret in full. |
+| D62 | Admin may view a paginated backup list (date/time, size, status), trigger a backup, download the encrypted archive, and configure schedule/retention/S3. Admin cannot manually delete or restore. Restore is Developer-only CLI and restores both database and images after decrypting and safely validating/extracting the archive. |
+| D63 | Default retention: 30 days, then automatically delete older local and S3 archives. Admin can change retention. Check disk free space before backup; below 10% free, fail safely and alert. A backup failure is recorded with its reason, alerts the Admin dashboard, and retries up to 3 times at 15-minute intervals before waiting for the next daily run. |
 
 ## 16. Instructions for the next agent
 
@@ -401,7 +414,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** ask Q&A batch 5 (backup policy). See [§13](#13-pending-tasks).
+**Current next step:** resolve the two backup-policy clarifications in [§14](#14-open-questions), then ask Q&A batch 6. See [§13](#13-pending-tasks).
 
 ## License
 

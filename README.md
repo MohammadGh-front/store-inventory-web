@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–5 answered. Next: Q&A batch 6 (product data, images, history, and export). No application code yet.
+> **Status:** P0 complete. Batches 1–6 answered. Next: Q&A batch 7 (background delivery and retry behavior). No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -73,7 +73,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
    - **Admin (Manager):** full product access including Code and Supplier, backup dashboard, Bale settings, operational settings, and the Incomplete Products page. Account administration is Developer-only, not available in the Admin UI.
    - **Staff:** view, add, edit, and delete products. **Never** sees or edits Code or Supplier.
    - **Guest:** unauthenticated, read-only public catalog. No session or token. Code and Supplier are never public.
-3. **Products:** create, read, update, and delete; optional image; three prices (purchase, retail, wholesale) in Toman, each with its own Jalali date.
+3. **Products:** create, read, update, and delete; optional single image; three non-negative integer prices (purchase, retail, wholesale) in Toman, each with its own Jalali date. New products default all three dates to today's Jalali date. When a price changes, its own date defaults to today, can be manually overridden for historical data entry, and the other price dates remain unchanged. The backend accepts Jalali date strings and normalizes them to Gregorian `YYYY-MM-DD` for PostgreSQL storage.
 4. **Field-level confidentiality (Code, Supplier):** hidden from Staff **everywhere** and never exposed to Guest:
    - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and ignored or rejected if Staff sends them.
    - UI: no columns, inputs, filters, or placeholders.
@@ -83,13 +83,19 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
    - Change history: changes to Code or Supplier are filtered out of Staff's view.
 5. **Incomplete Products (Admin page):** lists every product whose Code **or** Supplier is NULL/empty. Admin opens a product, fills in the missing fields, and saves. It then disappears from the list automatically (computed by query, no manual flag).
 6. **Search:** multi-word queries (e.g. «شیر کم چرب»). Every keyword must match. Persian/Arabic character and digit normalization.
-7. **Voice search:** a microphone button uses the Web Speech API (`fa-IR`) to transcribe speech into the search box and run the search.
+7. **Voice search:** a microphone button uses the Web Speech API (`fa-IR`) for authenticated Admin/Staff product search. Guest catalog supports multi-word text search only; no voice search.
 8. **Excel export:** role-aware columns (see item 4).
 9. **Change history:** an audit trail of product changes (who, when, what), role-filtered.
 10. **Bale notifications:** on product add/edit/delete and critical system alerts (scheduled backup failure or critically low backup disk). Admin-only configuration. If not configured, skip delivery gracefully; never send successful-backup notifications.
 11. **Server-side backups:** daily encrypted backup archives contain a compressed PostgreSQL dump and all product images. The Admin dashboard can list, trigger, and download backups, and configure schedule, retention, and optional S3-compatible offsite storage. Admin cannot delete or restore backups; restore is Developer CLI only.
 12. **Settings:** security configuration is Developer-only (environment variables/backend configuration). Admin UI settings are limited to Bale configuration, backup schedule/retention, S3-compatible offsite credentials, and optional catalog visibility. S3 credentials must be protected and never displayed in full after saving.
 13. **User accounts:** only the Developer can create/deactivate accounts, change roles, or reset passwords through a server-side CLI. Logged-in users can change their own password after entering the current password.
+14. **Product images:** accept JPEG/JPG, PNG, and WebP uploads up to 5 MB. Pillow resizes/compresses to a maximum 1080×1080 (WebP preferred). Use a generated UUID filename, never the client filename. One optional image per product; show a placeholder when absent.
+15. **Guest catalog API:** `/api/public/products` returns only product name, image/placeholder, retail price/date, and wholesale price/date. Omit Code, Supplier, purchase price/date, history, internal IDs, and database timestamps. Return no additional product fields.
+16. **Audit history:** record actor, timestamp, field name, old value, and new value for product changes. Admin sees complete history; Staff sees name/price and other non-sensitive changes only, with Code/Supplier entries omitted entirely. Guest has no history access. Keep history indefinitely and show it on the product detail page.
+17. **Excel:** generate `.xlsx` with Persian headers, right-to-left worksheet, Jalali dates as strings, and Toman prices formatted with thousands separators. Admin export includes all product fields; Staff export omits Code and Supplier. Export the current search/filter results.
+18. **Incomplete Products API:** provide an Admin-only endpoint to fetch products with NULL/empty Code or Supplier; Admin page uses this endpoint.
+19. **Price display:** show Toman prices with thousands separators in the UI and Excel; store integer values in PostgreSQL. Reject negative prices.
 
 ### 3.2 Non-functional (non-negotiable)
 
@@ -183,22 +189,26 @@ README.md             This plan
 
 | Field | Type | Rules | Visible to |
 |---|---|---|---|
-| `id` | PK | System-generated | All |
+| `id` | PK | System-generated; omitted from Guest API response | Internal |
 | `name` | text | **Required**, trimmed, non-empty | All |
 | `code` | integer | Optional (NULL allowed), **digits only**, **duplicates allowed** | **Admin only** |
 | `supplier` | text | Optional (NULL allowed), free text | **Admin only** |
-| `purchase_price` | integer (Toman) | ≥ 0 | All |
-| `purchase_price_date` | Jalali date | Updated only when `purchase_price` changes | All |
+| `purchase_price` | integer (Toman) | ≥ 0 | Admin, Staff |
+| `purchase_price_date` | Jalali date | Updated only when `purchase_price` changes | Admin, Staff |
 | `retail_price` | integer (Toman) | ≥ 0 | All |
 | `retail_price_date` | Jalali date | Updated only when `retail_price` changes | All |
 | `wholesale_price` | integer (Toman) | ≥ 0 | All |
 | `wholesale_price_date` | Jalali date | Updated only when `wholesale_price` changes | All |
 | `image` | path/URL | Optional | All |
-| `created_at`, `updated_at` | timestamp | System-managed | All |
+| `created_at`, `updated_at` | timestamp | System-managed; omitted from Guest API | Admin, Staff |
 
 Rules:
 - When Staff creates a product, `code` and `supplier` are stored as NULL with no validation errors.
 - "Incomplete" = `code IS NULL OR supplier IS NULL OR trim(supplier) = ''`.
+- Prices are stored as non-negative integers in Toman. UI/export uses thousands separators; database values remain integers.
+- Price dates are Jalali in the UI and API input. On create, all default to today. On edit, a changed price defaults its own date to today, but the user may override it with the Jalali picker; unchanged price dates stay unchanged. Backend normalizes accepted Jalali strings (e.g. `1403/08/30`) to Gregorian `YYYY-MM-DD` for PostgreSQL.
+- Exactly one optional image per product. Accept `.jpg`, `.jpeg`, `.png`, `.webp` up to 5 MB; Pillow resizes/compresses to at most 1080×1080 and emits WebP (or optimized JPEG if needed). Store under a generated UUID filename, never the client filename; show a placeholder if absent.
+- Product history records actor, timestamp, field, old value, and new value. Keep indefinitely and show on product detail. Staff receives no Code/Supplier history entries; Guest receives no history.
 
 ### Other entities (to be detailed)
 - `User` (username, password hash, role, active flag, must-change-password flag, timestamps)
@@ -279,9 +289,9 @@ Rules:
 
 ## 10. Search and voice search
 
-- **Multi-word search:** the query is split into keywords, and a product matches only if **every** keyword matches a visible field (AND semantics). Example: «شیر کم چرب».
+- **Multi-word search:** the query is split into keywords, and a product matches only if **every** keyword matches a visible field (AND semantics). Example: «شیر کم چرب». Guest search is text-only and searches only the public catalog fields.
 - **Normalization:** Arabic and Persian characters (ي→ی, ك→ک), Persian, Arabic, and Latin digits, ZWNJ, and extra whitespace.
-- **Role-aware:** Admin search may include Code and Supplier. Staff search uses only visible fields. Numeric keywords match visible numeric fields (prices), never Code.
+- **Role-aware:** Admin search may include Code and Supplier. Staff search uses only visible fields. Numeric keywords match visible numeric fields (prices), never Code. Guest search uses only the public catalog fields, never Code, Supplier, purchase price, history, or internal metadata.
 - **Voice search:** microphone button using the Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, `lang = "fa-IR"`). The transcribed text fills the search box and triggers the search. The button is hidden or disabled with a hint in unsupported browsers.
 
 ## 11. Implementation phases and checklist
@@ -311,24 +321,21 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 3 (deployment and Bale reliability) answered and recorded (D38–D47), including a deployment section and a guide for adding a domain later.
 - Q&A batch 4 (authentication and access control) answered and recorded (D48–D57).
 - Q&A batch 5 (backup policy) answered and recorded (D58–D65), including clarification of Bale critical alerts and S3 credential protection.
+- Q&A batch 6 (product dates, images, Guest catalog, history, and Excel export) answered and recorded (D67–D73).
 
 ## 13. Pending tasks
 
 - Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Q&A batch 6: product, image, history, and export details.
+- Q&A batch 7: background delivery/retry policies (Bale outbox, S3 upload queue, safety-backup retention, message template).
 - Then phases P1–P10.
 
 ## 14. Open questions
 
-1. Price dates: automatically set to today when a price changes, or editable with a Jalali date picker (default today)?
-2. **Backups:** S3 upload retry/backoff policy and alert behavior after repeated offsite-upload failure.
-3. Images: storage location, maximum size, allowed formats, resizing or thumbnails.
-4. Change history: retention period and where it appears in the UI.
-5. Excel export: exact columns, order, Jalali/Persian digit formatting, and whether it respects current filters.
-6. Bale message format: should the exact V2 template be reused?
-7. Voice search fallback for unsupported browsers (e.g. Firefox).
-8. Bale outbox: retention or cleanup of `sent` rows; whether to queue rows when unconfigured; whether Admin can manually retry or discard failed events.
-9. How long to retain pre-restore safety backups and whether they follow regular retention.
+1. Bale product-message format: reuse V2 template or customize?
+2. Bale outbox: retry/backoff limit, retention/cleanup of sent rows, behavior while unconfigured, and Admin manual retry/discard permissions.
+3. S3 upload outbox retry/backoff policy and status/alert after repeated offsite-upload failure.
+4. How long to retain pre-restore safety backups and whether they follow regular retention.
+5. Voice search fallback for unsupported browsers (e.g. Firefox).
 
 ## 15. Decisions log
 
@@ -400,6 +407,13 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D64 | Bale also sends critical alerts for backup failure and critically low backup-destination disk space. Never notify on backup success. No backup file is sent through Bale. |
 | D65 | Local encrypted backup success is recorded without waiting for S3; offsite upload runs asynchronously from a persisted queue. Local and S3 statuses are distinct. S3 upload retry policy remains open. |
 | D66 | Before Developer CLI restore, create a fresh encrypted safety backup of live DB and images. Restore in maintenance mode or stop the API to prevent concurrent access. Safety-backup retention remains open. |
+| D67 | Each price date defaults to today's Jalali date on create. When a price changes, only its own date defaults to today; user may override it for historical entry. Backend accepts Jalali strings and stores normalized Gregorian `YYYY-MM-DD`. |
+| D68 | Product images: optional, exactly one per product; accept JPEG/JPG, PNG, WebP up to 5 MB. Pillow resizes/compresses to max 1080×1080 and outputs WebP (optimized JPEG if needed). Use a UUID filename, never the source filename; display a placeholder when absent. |
+| D69 | Guest public catalog `/api/public/products` returns only name, image/placeholder, retail price/date, and wholesale price/date. It omits Code, Supplier, purchase price/date, history, IDs, and timestamps. Guest can use multi-word text search, not voice search. |
+| D70 | Product history records actor, timestamp, field, old value, and new value. Admin sees full history; Staff sees authorized changes with Code/Supplier entries omitted entirely; Guest has no history. Keep indefinitely and show on product detail. |
+| D71 | Excel export is `.xlsx`, RTL worksheet, Persian headers, Jalali dates as strings, and Toman prices with thousands separators. Admin gets all product fields; Staff export omits Code/Supplier. Export respects current search/filter results. |
+| D72 | UI and Excel show prices with thousands separators; database stores integers and rejects negative prices. |
+| D73 | Admin-only incomplete-products API endpoint returns records where Code or Supplier is NULL/empty; dedicated Admin page uses it. |
 
 ## 16. Instructions for the next agent
 
@@ -418,7 +432,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** ask Q&A batch 6 (product data, images, history, and export). See [§13](#13-pending-tasks).
+**Current next step:** ask Q&A batch 7 (background delivery and retry behavior). See [§13](#13-pending-tasks).
 
 ## License
 

@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–7 answered. Next: Q&A batch 8 (responsive UI and mobile interactions). No application code yet.
+> **Status:** P0 complete. Batches 1–9 are complete; Batch 10 P1 UI/dev-environment decisions are recorded, with backend/CI/Git workflow questions pending. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS. No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -73,7 +73,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
    - **Admin (Manager):** full product access including Code and Supplier, backup dashboard, Bale settings, operational settings, and the Incomplete Products page. Account administration is Developer-only, not available in the Admin UI.
    - **Staff:** view, add, edit, and delete products. **Never** sees or edits Code or Supplier.
    - **Guest:** unauthenticated, read-only public catalog. No session or token. Code and Supplier are never public.
-3. **Products:** create, read, update, and delete; optional single image; three non-negative integer prices (purchase, retail, wholesale) in Toman, each with its own Jalali date. New products default all three dates to today's Jalali date. When a price changes, its own date defaults to today, can be manually overridden for historical data entry, and the other price dates remain unchanged. The backend accepts Jalali date strings and normalizes them to Gregorian `YYYY-MM-DD` for PostgreSQL storage.
+3. **Products:** create, read, update, and delete; optional single image; three non-negative integer prices (purchase, retail, wholesale) in Toman, each with its own Jalali date. Admin and Staff can view/edit/search/export all three prices and their dates; Guest can see only retail and wholesale prices. New products default all three dates to today's Jalali date. When a price changes, its own date defaults to today, can be manually overridden for historical data entry, and the other price dates remain unchanged. The backend accepts Jalali date strings and normalizes them to Gregorian `YYYY-MM-DD` for PostgreSQL storage.
 4. **Field-level confidentiality (Code, Supplier):** hidden from Staff **everywhere** and never exposed to Guest:
    - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and ignored or rejected if Staff sends them.
    - UI: no columns, inputs, filters, or placeholders.
@@ -85,15 +85,15 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 6. **Search:** multi-word queries (e.g. «شیر کم چرب»). Every keyword must match. Persian/Arabic character and digit normalization.
 7. **Voice search:** a microphone button uses the Web Speech API (`fa-IR`) for authenticated Admin/Staff product search. Guest catalog supports multi-word text search only; no voice search.
 8. **Excel export:** role-aware columns (see item 4).
-9. **Change history:** an audit trail of product changes (who, when, what), role-filtered.
+9. **Change history:** an audit trail of product changes (who, when, what), role-filtered. Admin and Staff can view price-change history, including Purchase Price; Code and Supplier history is Admin-only.
 10. **Bale notifications:** on product add/edit/delete and critical alerts (scheduled backup failure, critically low backup disk, or exhausted S3 upload retries). Admin-only configuration. If not configured, skip delivery gracefully; never send successful-backup notifications.
 11. **Server-side backups:** daily encrypted backup archives contain a compressed PostgreSQL dump and all product images. The Admin dashboard can list, trigger, and download backups, and configure schedule, retention, and optional S3-compatible offsite storage. Admin cannot delete or restore backups; restore is Developer CLI only.
 12. **Settings:** security configuration is Developer-only (environment variables/backend configuration). Admin UI settings are limited to Bale configuration, backup schedule/retention, S3-compatible offsite credentials, and optional catalog visibility. S3 credentials must be protected and never displayed in full after saving.
 13. **User accounts:** only the Developer can create/deactivate accounts, change roles, or reset passwords through a server-side CLI. Logged-in users can change their own password after entering the current password.
 14. **Product images:** accept JPEG/JPG, PNG, and WebP uploads up to 5 MB. Pillow resizes/compresses to a maximum 1080×1080 (WebP preferred). Use a generated UUID filename, never the client filename. One optional image per product; show a placeholder when absent.
-15. **Guest catalog API:** `/api/public/products` returns only product name, image/placeholder, retail price/date, and wholesale price/date. Omit Code, Supplier, purchase price/date, history, internal IDs, and database timestamps. Return no additional product fields.
-16. **Audit history:** record actor, timestamp, field name, old value, and new value for product changes. Admin sees complete history; Staff sees name/price and other non-sensitive changes only, with Code/Supplier entries omitted entirely. Guest has no history access. Keep history indefinitely and show it on the product detail page.
-17. **Excel:** generate `.xlsx` with Persian headers, right-to-left worksheet, Jalali dates as strings, and Toman prices formatted with thousands separators. Admin export includes all product fields; Staff export omits Code and Supplier. Export the current search/filter results.
+15. **Guest catalog API:** `/api/public/products` returns exactly `id`, `name`, `image`, `retail_price`, and `wholesale_price`. Omit Code, Supplier, purchase price/date, retail/wholesale dates, history, and timestamps. Do not return additional fields.
+16. **Audit history:** record actor, timestamp, field name, old value, and new value for product changes. Admin sees complete history; Staff sees name, all price, and other non-sensitive changes, with Code/Supplier entries omitted entirely. Guest has no history access. Keep history indefinitely and show it on the product detail page.
+17. **Excel:** generate `.xlsx` with Persian headers, right-to-left worksheet, Jalali dates as strings, and Toman prices formatted with thousands separators. Admin and Staff exports include all three prices and their dates; Staff export omits only Code and Supplier. Export the current search/filter results.
 18. **Incomplete Products API:** provide an Admin-only endpoint to fetch products with NULL/empty Code or Supplier; Admin page uses this endpoint.
 19. **Price display:** show Toman prices with thousands separators in the UI and Excel; store integer values in PostgreSQL. Reject negative prices.
 
@@ -138,8 +138,8 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 | `db` | Official `postgres:16` | **No published port.** Reachable only on the internal Compose network as `db:5432`. Data lives in the named volume `pgdata`. |
 
 - **Persistence:** named volume `pgdata` for the database. Encrypted backup archives go to a host directory outside the web root; image uploads go to a separate persistent volume.
-- **Configuration:** `.env` files (git-ignored) with `backend/.env.example` and `frontend/.env.example` committed. The backend reads env vars (python-dotenv / pydantic settings): `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, backup path. The frontend uses `VITE_API_URL`.
-- **Environments:** **development** (owner's Windows machine, Docker Compose with `docker-compose.override.yml` for dev ports and volumes) and **production** (VPS, base `docker-compose.yml`). No staging.
+- **Configuration:** local `.env.development`/Compose override settings are git-ignored; commit only example files. The backend reads env vars (python-dotenv / pydantic settings): `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, backup path. The frontend uses `VITE_API_URL`.
+- **Environments:** **development** runs the frontend, backend, and PostgreSQL in Docker Compose on Windows; no native Python, Node, or PostgreSQL installation is required. `docker-compose.override.yml` mounts `./backend:/app` and runs Uvicorn with `--reload`; it mounts `./frontend:/app` and keeps `/app/node_modules` in an anonymous volume for Vite hot reload. The dev override publishes PostgreSQL on `127.0.0.1:5432` for local database tools. **Production** uses the base `docker-compose.yml` on the VPS and does not publish PostgreSQL's port. No staging.
 - **Initial access:** via server IP over **self-signed HTTPS** (no domain yet). Browsers show a certificate warning; users must explicitly accept it. Authenticated traffic must not silently downgrade to HTTP.
 
 **CI (GitHub Actions):** runs on push and pull request to `main`.
@@ -189,16 +189,16 @@ README.md             This plan
 
 | Field | Type | Rules | Visible to |
 |---|---|---|---|
-| `id` | PK | System-generated; omitted from Guest API response | Internal |
+| `id` | PK | System-generated; public catalog API includes it | All roles |
 | `name` | text | **Required**, trimmed, non-empty | All |
 | `code` | integer | Optional (NULL allowed), **digits only**, **duplicates allowed** | **Admin only** |
 | `supplier` | text | Optional (NULL allowed), free text | **Admin only** |
 | `purchase_price` | integer (Toman) | ≥ 0 | Admin, Staff |
 | `purchase_price_date` | Jalali date | Updated only when `purchase_price` changes | Admin, Staff |
 | `retail_price` | integer (Toman) | ≥ 0 | All |
-| `retail_price_date` | Jalali date | Updated only when `retail_price` changes | All |
+| `retail_price_date` | Jalali date | Updated only when `retail_price` changes; not returned to Guest API | Admin, Staff |
 | `wholesale_price` | integer (Toman) | ≥ 0 | All |
-| `wholesale_price_date` | Jalali date | Updated only when `wholesale_price` changes | All |
+| `wholesale_price_date` | Jalali date | Updated only when `wholesale_price` changes; not returned to Guest API | Admin, Staff |
 | `image` | path/URL | Optional | All |
 | `created_at`, `updated_at` | timestamp | System-managed; omitted from Guest API | Admin, Staff |
 
@@ -208,7 +208,7 @@ Rules:
 - Prices are stored as non-negative integers in Toman. UI/export uses thousands separators; database values remain integers.
 - Price dates are Jalali in the UI and API input. On create, all default to today. On edit, a changed price defaults its own date to today, but the user may override it with the Jalali picker; unchanged price dates stay unchanged. Backend normalizes accepted Jalali strings (e.g. `1403/08/30`) to Gregorian `YYYY-MM-DD` for PostgreSQL.
 - Exactly one optional image per product. Accept `.jpg`, `.jpeg`, `.png`, `.webp` up to 5 MB; Pillow resizes/compresses to at most 1080×1080 and emits WebP (or optimized JPEG if needed). Store under a generated UUID filename, never the client filename; show a placeholder if absent.
-- Product history records actor, timestamp, field, old value, and new value. Keep indefinitely and show on product detail. Staff receives no Code/Supplier history entries; Guest receives no history.
+- Product history records actor, timestamp, field, old value, and new value. Keep indefinitely and show on product detail. Admin and Staff can see purchase-price history; Staff receives no Code/Supplier history entries; Guest receives no history.
 
 ### Other entities (to be detailed)
 - `User` (username, password hash, role, active flag, must-change-password flag, timestamps)
@@ -220,14 +220,42 @@ Rules:
 
 ## 6. Responsive and mobile design approach
 
-- **Mobile-first CSS** with breakpoints (exact values TBD; e.g. ≤ 600px phone, ≤ 1024px tablet, wider is desktop).
-- **Navigation:** sidebar on desktop; collapsible drawer or compact top/bottom bar on mobile.
-- **Product list:** full table on desktop; **condensed cards** on mobile, showing name, retail price, and a menu of secondary fields.
-- **Forms:** single column on mobile, sticky primary action, correct input modes (`inputmode="numeric"` for prices and code).
-- **Touch:** 44px minimum targets, spacing that prevents accidental taps.
-- **RTL:** logical CSS properties (`margin-inline-start` etc.), isolation of mixed-direction text and numbers (`<bdi>`, `dir="ltr"` for numeric IDs), Persian digits in display.
-- **Visual identity:** tokens from the reference (see [§2](#2-reference-project-notes)).
-- **Accessibility:** visible focus, labelled controls, focus-trapped dialogs, `prefers-reduced-motion`.
+- **Mobile-first CSS** with one layout threshold: Tailwind `lg` (`1024px`). Below 1024px (phones and tablets), hide the sidebar completely and use the top header plus touch-optimized bottom navigation. At 1024px and above (laptops and desktops), show the right-side sidebar and hide the bottom navigation.
+- **Desktop:** retain a sidebar and full product table. On phones/tablets, optimize space for touch and use dedicated product details.
+- **Authenticated mobile navigation:** sticky top app bar with the page title on the right and a hamburger on the left. Drawer slides in from the right and contains Profile, Change Password, Admin-only Bale Outbox and Backup Dashboard, and Logout.
+- **Bottom navigation:** fixed at the bottom, RTL order from right to left: Dashboard, Products, Admin-only Incomplete Products, Admin-only Settings. Each interactive target is at least 44×44px.
+- **Quick add:** Admin and Staff get a floating `+` button at bottom-left above the bottom navigation.
+- **Staff/Admin mobile product list:** no images. Each RTL row shows bold product name; purchase, retail, and wholesale prices with Persian labels and Toman formatting; an Admin-only Code badge if available; and a View Details eye/chevron on the far left. Do not make the entire row clickable.
+- **Product details:** full page with image, name, and all three prices plus their dates for Admin and Staff. Code and Supplier are Admin-only. Users may edit only fields they are authorized to edit.
+- **Guest catalog (`/catalog`):** no navigation bars, side menus, or Admin links. Sticky multi-word text search and a two-column mobile card grid with image, name, retail price, and wholesale price. No voice search. The Admin can download a high-resolution PNG or SVG QR code linking to `http://<server-ip>/catalog`.
+- **Add/edit on mobile:** full-screen modal/slide-up page, sticky header with close/back and Persian title, vertically stacked fields with at least 48px height, Jalali date picker in a touch-friendly overlay, native camera/gallery image selection, inline field errors, and a sticky Save button. Both roles see and edit Name, Purchase Price/date, Retail Price/date, Wholesale Price/date, and Image; only Admin sees Code and Supplier.
+- **Keyboard handling:** account for safe-area insets, keep Save accessible when the keyboard opens, and scroll focused fields into view.
+- **Loading and network:** use skeleton placeholders instead of blank/spinner-only states. On mobile product lists, pull-to-refresh refetches current data. Show a persistent Persian offline banner while disconnected and recover automatically when connectivity returns.
+- **PWA (deferred):** do not ship a manifest or service worker in the initial release. Enable Add to Home Screen only after a domain with a trusted SSL certificate is configured. The initial release still has the fully responsive mobile web UI; when enabled later, cache static app assets only, never authenticated API responses or sensitive inventory data.
+- **Touch:** minimum 44×44px targets for all interactive controls, including small detail icons.
+- **RTL:** logical CSS properties (`margin-inline-start` etc.), isolation of mixed-direction text and numbers (`<bdi>`, `dir="ltr"` for numeric IDs), Persian digits in display, and keyboard focus order matching the visual right-to-left flow.
+- **Visual identity:** the owner-approved tokens below supersede the reference V2 palette. Vazirmatn remains the global font.
+- **Accessibility:** target WCAG 2.1 AA; visible focus, semantic labels and ARIA names for icon-only controls, at least 4.5:1 text contrast, focus trapped/restored for full-screen forms, reduced-motion support, and keyboard/screen-reader usability.
+
+### 6.1 Design tokens and color modes
+
+| Token | Hex | Use |
+|---|---|---|
+| `accent` | `#F59E0B` | Warm amber primary CTA backgrounds (e.g. Add Product, View/Edit) and icons on dark surfaces |
+| `on-accent` | `#1F2937` | Required text/icon color on amber backgrounds (6.83:1). Never use white on amber (2.15:1). |
+| `charcoal` | `#1F2937` | Desktop sidebar and dark surfaces/elements |
+| `charcoal-deep` | `#18202C` | Dark mode app background on every screen size |
+| `surface-light` | `#F9FAFB` | Light mode content/table background |
+| `cream` | `#FEF3C7` | Light mode desktop header background |
+| `success` | `#059669` | Success status; use as icon/border/accent with dark text, not white text on emerald (3.77:1) |
+| `text-dark-mode` | `#D1D5DB` | Primary dark mode text (11.12:1 on `#18202C`) |
+
+- **Tailwind:** use `tailwind.config.js` with `darkMode: 'class'`. The `.dark` class belongs on `<html>`.
+- **Defaults:** without a saved preference, desktops/laptops (`>= 1024px`) start in light mode; phones/tablets (`< 1024px`) start in dark mode.
+- **Toggle:** a Sun/Moon icon button sits in the top header beside the user profile on every screen size. The explicit choice is saved in `localStorage` for that browser/device and always overrides the viewport default, so a user can prefer dark on a phone and light on an office desktop.
+- **Light mode:** content uses `#F9FAFB` with dark text. Desktop header uses cream `#FEF3C7`; the desktop sidebar remains charcoal `#1F2937`.
+- **Dark mode:** all screen sizes use `#18202C` as the app background with light gray text such as `#D1D5DB`; surfaces may use `#1F2937`.
+- **Contrast guardrails:** amber text/icons on light backgrounds fail contrast (2.06:1). On light surfaces, use amber only as a filled button/background with dark text, or use an accessible darker amber shade (e.g. `#B45309`, 4.81:1 on `#F9FAFB`) for text/icons. Validate any new color pair before use.
 
 ## 7. Security and access-control plan
 
@@ -241,7 +269,7 @@ Rules:
   3. search (hidden fields excluded from query construction),
   4. Excel export columns,
   5. history filtering,
-  6. Bale message templates (Code and Supplier are never included).
+  6. Bale message templates (Code and Supplier are never included; Purchase Price may be included).
 - **Developer-only configuration:** password complexity, failed-login threshold and lockout duration, JWT secret, and database credentials are set through `.env`/backend configuration, never the App Admin UI.
 - **Admin operational settings:** Bale token/chat ID, backup schedule/retention, optional S3 endpoint/bucket/access credentials, and optional catalog visibility are managed through the Admin UI and persisted in the database. S3 credentials are encrypted with Fernet using a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory and mask saved secrets in the UI.
 - **Transport:** use self-signed HTTPS by server IP until a domain is available; browsers will show a certificate warning. Never silently send authenticated traffic over plain HTTP. Once a domain exists, use a trusted certificate as described in [§4.2](#42-adding-a-domain-and-https-later); secure headers via Nginx; CORS restricted.
@@ -268,8 +296,13 @@ Rules:
 - **Retention:** keep backups for **30 days** by default, then automatically prune older local and S3 copies. Admin can change this value.
 - **Failure handling:** record the failed status and specific reason; show a prominent Admin dashboard alert. Check available disk space on the backup destination before starting; if free space is below **10%**, fail safely and alert rather than starting the backup. Retry **3 attempts total**: first at schedule time, then two retries 15 minutes apart. If all fail, stop until the next scheduled run. A backup failure must not stop the API service.
 - **Failure alerts:** send a Bale critical-system alert to the Admin for backup failures and critically low disk space (e.g. “Scheduled backup failed at [date/time]. Reason: [error].”). Do not send Bale notifications for successful backups (avoid daily spam).
-- **S3 failure alerts:** after all 3 upload attempts fail, show an Admin dashboard warning and send a Bale alert at most once every 7 days until a later upload succeeds. Reset the alert throttle on success; no recovery message by default unless approved.
-- **Restore:** **Developer only**, through a documented server-side CLI command. Before restore, automatically create a fresh encrypted safety backup of the live database and images. Run restore in maintenance mode or stop the API to prevent concurrent reads/writes. The CLI decrypts the archive, validates/extracts it safely, restores the database and image directory, and reports errors. App Admin has no restore UI/action.
+- **S3 failure alerts:** after all 3 upload attempts fail, show an Admin dashboard warning and send a Bale alert at most once every 7 days until recovery. If a failure alert was sent, send exactly one recovery notification on a later successful upload using the approved template below, then reset the failure-alert state so a future failure can alert immediately. Do not send a recovery notification if no failure alert was sent.
+- **Restore:** **Developer only**, through a documented server-side CLI command. Immediately before restore, create an encrypted safety backup of the live database and images with a `pre-restore_YYYY-MM-DD_HH-mm-ss.tar.gz.gpg` filename. Its independent 30-day retention timer starts when restore executes; standard scheduled-backup pruning must not remove it before that period expires. Automatically delete it after 30 days only if restore succeeded and the system has remained stable; retain it for Developer review if restore fails or stability is uncertain. Run restore in maintenance mode or stop the API to prevent concurrent reads/writes. The CLI decrypts the archive, validates/extracts it safely, restores the database and image directory, and reports errors. App Admin has no restore UI/action.
+- **S3 recovery message:**
+  ```
+  ✅ رفع مشکل S3
+  آپلود بک‌آپ به فضای ابری (S3) پس از چند بار تلاش، با موفقیت انجام شد. اتصال برقرار است.
+  ```
 - **Data versioning:** product change history (audit trail) in the database.
 - **Not done:** backup files are never sent through Bale. There is no user-facing ZIP import/export.
 
@@ -277,7 +310,7 @@ Rules:
 
 - Triggered on product **add / edit / delete**, following V2 message rules, and on critical system events: scheduled-backup failure, critically low backup-destination disk space, or exhausted S3-upload retries (rate-limited to one alert per 7 days).
 - Do not notify on backup success.
-- Message content **never** includes Code or Supplier.
+- Message content **never** includes Code or Supplier. Purchase Price may be included.
 - Configuration (bot token, chat id, enable flag) is **Admin-only**.
 - If Bale is not configured or is disabled, notifications are **skipped silently**: do not queue new messages, and product operations always succeed independently. If already-queued messages exist and Bale is later unconfigured, mark them `ignored` rather than retrying indefinitely.
 - Delivered through a **PostgreSQL outbox** so that product saves never wait on Bale and delivery is durable/retried:
@@ -301,12 +334,13 @@ Rules:
 - **Multi-word search:** the query is split into keywords, and a product matches only if **every** keyword matches a visible field (AND semantics). Example: «شیر کم چرب». Guest search is text-only and searches only the public catalog fields.
 - **Normalization:** Arabic and Persian characters (ي→ی, ك→ک), Persian, Arabic, and Latin digits, ZWNJ, and extra whitespace.
 - **Role-aware:** Admin search may include Code and Supplier. Staff search uses only visible fields. Numeric keywords match visible numeric fields (prices), never Code. Guest search uses only the public catalog fields, never Code, Supplier, purchase price, history, or internal metadata.
-- **Voice search:** microphone button using the Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, `lang = "fa-IR"`). The transcribed text fills the search box and triggers the search. The button is hidden or disabled with a hint in unsupported browsers.
+- **Voice search:** Admin/Staff microphone button using the browser's Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, `lang = "fa-IR"`). Hide the button when the API is unsupported. If microphone permission is denied, show: «⚠️ دسترسی به میکروفون داده نشد. لطفاً از جستجوی متنی استفاده کنید.» and keep text search available.
+- **Privacy:** use browser-native speech-to-text; do not upload or store audio. Send only the resulting text query to the normal search API. Guest catalog has no voice search.
 
 ## 11. Implementation phases and checklist
 
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
-- [ ] **P1: Scaffold:** backend (FastAPI, ORM, migrations), frontend (Vite, RTL shell, fonts, tokens), Docker Compose dev environment, lint/test/CI
+- [ ] **P1: Scaffold:** containerized FastAPI/Vite/PostgreSQL development with hot reload, Alembic/ORM setup, Persian RTL app shell and responsive placeholder cards/routes, fonts/tokens, lint/test/CI. No authentication, API connection, real data, forms, or product features.
 - [ ] **P2: Auth and policies:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [ ] **P3: Products:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [ ] **P4: Search:** multi-word search with normalization, voice search
@@ -332,18 +366,23 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 5 (backup policy) answered and recorded (D58–D65), including clarification of Bale critical alerts and S3 credential protection.
 - Q&A batch 6 (product dates, images, Guest catalog, history, and Excel export) answered and recorded (D67–D73).
 - Q&A batch 7 (Bale/S3 queues, retries, Admin actions, and worker reliability) answered and recorded (D74–D84).
+- Q&A batch 8 (mobile navigation, product layouts, forms, Guest catalog/QR, accessibility, PWA, and offline behavior) recorded (D85–D92).
 
 ## 13. Pending tasks
 
 - Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Q&A batch 8: responsive UI behavior and remaining browser-specific details.
+- Batch 8 follow-ups are resolved: Purchase Price is available to Staff and Admin; PWA installation is deferred until trusted domain HTTPS.
+- Q&A batch 9 (pre-restore safety-backup retention and S3 recovery notifications) answered and recorded (D95–D96).
+- Q&A batch 10 (Compose development workflow, localhost-only database access, P1 UI scope, design tokens, color modes, and the 1024px layout breakpoint) recorded (D97–D102).
+- Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
+- Next: answer the final Batch 10 questions on P1 backend scaffold scope, CI scope, and Git delivery workflow.
 - Then phases P1–P10.
 
 ## 14. Open questions
 
-1. Retention for pre-restore safety backups.
-2. Voice search fallback for unsupported browsers (e.g. Firefox).
-3. Whether to send a one-time Bale message when S3 connectivity recovers (default: no).
+1. **Batch 10 — P1 backend scaffold:** confirm the minimum backend scope before scaffolding (for example, health endpoint, settings, database connection, and Alembic baseline without business tables).
+2. **Batch 10 — P1 CI:** confirm which GitHub Actions checks are included in P1.
+3. **Batch 10 — Git workflow:** confirm whether P1 code is pushed directly to `main` or delivered via a feature branch and pull request.
 
 ## 15. Decisions log
 
@@ -414,10 +453,10 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D63 | Default retention: 30 days, then automatically delete older local and S3 archives. Admin can change retention. Check destination free space before backup; below 10% free, fail safely and alert. Retry **3 attempts total** (initial + two retries 15 minutes apart). After final failure, alert Admin and wait until next schedule. |
 | D64 | Bale also sends critical alerts for backup failure and critically low backup-destination disk space. Never notify on backup success. No backup file is sent through Bale. |
 | D65 | Local encrypted backup success is recorded without waiting for S3; offsite upload runs asynchronously from a persisted queue. Local and S3 statuses are distinct. S3 retry policy is specified in D77. |
-| D66 | Before Developer CLI restore, create a fresh encrypted safety backup of live DB and images. Restore in maintenance mode or stop the API to prevent concurrent access. Safety-backup retention remains open. |
+| D66 | Before Developer CLI restore, create a fresh encrypted safety backup of live DB and images. Restore in maintenance mode or stop the API to prevent concurrent access. Retention and naming are defined in D95. |
 | D67 | Each price date defaults to today's Jalali date on create. When a price changes, only its own date defaults to today; user may override it for historical entry. Backend accepts Jalali strings and stores normalized Gregorian `YYYY-MM-DD`. |
 | D68 | Product images: optional, exactly one per product; accept JPEG/JPG, PNG, WebP up to 5 MB. Pillow resizes/compresses to max 1080×1080 and outputs WebP (optimized JPEG if needed). Use a UUID filename, never the source filename; display a placeholder when absent. |
-| D69 | Guest public catalog `/api/public/products` returns only name, image/placeholder, retail price/date, and wholesale price/date. It omits Code, Supplier, purchase price/date, history, IDs, and timestamps. Guest can use multi-word text search, not voice search. |
+| D69 | Earlier Guest API proposal: name, image, retail/wholesale prices and dates, with no IDs. Superseded by D88. |
 | D70 | Product history records actor, timestamp, field, old value, and new value. Admin sees full history; Staff sees authorized changes with Code/Supplier entries omitted entirely; Guest has no history. Keep indefinitely and show on product detail. |
 | D71 | Excel export is `.xlsx`, RTL worksheet, Persian headers, Jalali dates as strings, and Toman prices with thousands separators. Admin gets all product fields; Staff export omits Code/Supplier. Export respects current search/filter results. |
 | D72 | UI and Excel show prices with thousands separators; database stores integers and rejects negative prices. |
@@ -426,13 +465,31 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D75 | If Bale is unconfigured, do not enqueue new messages. If queued messages exist and Bale is later unconfigured, mark them `ignored`. Product operations never depend on Bale. |
 | D76 | Bale worker runs every 60 s and retries until count 5, then marks `failed`; Admin can view, retry, or delete failed rows. Delete `sent` rows after 7 days and `failed` rows after 30 days. |
 | D77 | S3 upload has **3 attempts total**, 5 minutes apart. Local backup remains successful regardless; Admin can manually retry a failed upload. |
-| D78 | After S3 retries are exhausted, show an Admin warning and send a Bale alert at most once per 7 days until a later upload succeeds. Reset alert throttle on success; a one-time success/recovery message is optional. |
+| D78 | After S3 retries are exhausted, show an Admin warning and send a Bale alert at most once per 7 days until recovery. Recovery notification behavior is defined in D96. |
 | D79 | Outbox workers use priority 1 for critical alerts and 2 for normal product events; external Bale/S3 requests time out after 10 seconds. Use one APScheduler worker instance, mark rows `processing`, and reset rows stuck over 5 minutes to pending. |
 | D80 | Bale delivery is **at-least-once** because Bale does not support idempotency keys; rare duplicates are accepted instead of dropping messages. Append a stable short outbox ID (e.g. `[شناسه: 1234]`) so duplicates are recognizable. |
 | D81 | Failed Bale outbox rows are retained 30 days; sent rows 7 days. Admin can manually retry or delete failed rows. |
 | D82 | APScheduler shutdown is graceful: allow active message processing to complete before terminating the app/worker. |
 | D83 | Background workers emit structured action logs (job/message ID, operation, status, attempt, error) and never log secrets or sensitive payload fields. |
 | D84 | Workers use a dedicated database session/connection pool. Transient DB connection failures are logged and retried on a later scheduler run without crashing FastAPI. |
+| D85 | Authenticated mobile navigation: RTL bottom bar, right-to-left order Dashboard, Products, Admin-only Incomplete Products, Admin-only Settings. RTL top bar has title right/hamburger left; drawer slides from right with Profile, Change Password, Admin Bale Outbox/Backup, and Logout. Admin/Staff get a bottom-left add FAB. |
+| D86 | Staff/Admin mobile list is image-free and minimal: name, all three prices, Admin-only Code badge, and a left-side View Details action; row itself is not clickable. Detail page includes image, name, all three prices and dates for both roles; only Code and Supplier are Admin-only. |
+| D87 | Mobile add/edit uses a full-screen modal/slide-up page, sticky close/title header and Save action, vertical fields ≥48px, accessible Jalali picker, native camera/gallery image picker, inline validation, keyboard avoidance and safe-area handling. Both roles can view/edit all three prices and dates; only Admin sees Code and Supplier. |
+| D88 | Public catalog is `/catalog`, no auth/token/navigation/admin links. Two-column image/name/retail/wholesale cards and sticky text search. `/api/public/products` returns exactly `id`, `name`, `image`, `retail_price`, `wholesale_price` (no dates or sensitive fields). Admin can download a high-resolution PNG/SVG QR code for `http://<server-ip>/catalog`. This supersedes the earlier D69 API shape. |
+| D89 | Mobile accessibility targets WCAG 2.1 AA: semantic labels/ARIA, ≥4.5:1 text contrast, ≥44×44px targets, RTL focus order, modal focus trapping/restoration, visible focus, and reduced motion. |
+| D90 | Use skeleton loading, pull-to-refresh on authenticated mobile product list, and a persistent Persian offline banner that clears/reconnects automatically. |
+| D91 | Initial release is a fully responsive mobile web app without PWA manifest/service worker. Enable Add to Home Screen only after a domain with trusted SSL is configured; then cache static assets only, never authenticated API data. |
+| D92 | Voice search hides mic when unsupported, handles permission denial with Persian toast, uses only browser speech-to-text, and never sends audio to backend. |
+| D93 | Purchase Price and its Jalali date are available to Admin and Staff in API responses, forms, list/detail UI, search, Excel, and change history. Only Code and Supplier remain Admin-only. Purchase Price may be included in Bale messages; it is never public to Guest. |
+| D94 | Defer PWA manifest/service worker and Add to Home Screen until a real domain with a trusted SSL certificate is configured. Build the responsive mobile web UI for initial deployment without PWA installation. |
+| D95 | Before Developer restore, create an encrypted `pre-restore_YYYY-MM-DD_HH-mm-ss.tar.gz.gpg` backup. Exempt it from scheduled-backup pruning; its own 30-day timer begins at restore execution. Delete after 30 days only after successful restore and stable operation; retain for Developer review if unsuccessful or unstable. |
+| D96 | If an S3 failure alert was sent, send exactly one Bale recovery notification on the next successful upload, using the approved Persian template in §8, then reset alert state so a future failure can alert immediately. Do not send recovery if no failure alert was sent. |
+| D97 | Local development runs frontend, backend, and PostgreSQL in Docker Compose; Windows needs no native Python, Node, or PostgreSQL. Mount backend/frontend source for hot reload and use an anonymous `/app/node_modules` volume for frontend dependencies. |
+| D98 | Publish PostgreSQL to Windows tools only in the development override, bound to localhost (`127.0.0.1:5432`). Production PostgreSQL has no published host port and is reachable only inside the Compose network. |
+| D99 | P1 UI is a responsive Persian RTL shell: `dir="rtl"`, Vazirmatn globally, right-side desktop sidebar/top header, mobile top header/bottom navigation, Dashboard with dummy Tailwind cards, and React Router links to Persian under-construction placeholders. No auth, API, real data, forms, or product tables. Includes the light/dark toggle from D101. |
+| D100 | Owner-approved design tokens supersede the V2 palette: amber `#F59E0B`, charcoal `#1F2937`, deep charcoal `#18202C`, light surface `#F9FAFB`, cream header `#FEF3C7`, success `#059669`, and dark-mode text `#D1D5DB`. Amber buttons use dark `#1F2937` text/icons. See §6.1 contrast guardrails. |
+| D101 | Tailwind uses `darkMode: 'class'` with `.dark` on `<html>`. Without a saved preference, desktop starts light and phones/tablets start dark. The Sun/Moon header toggle works on all sizes, persists per browser/device in `localStorage`, and always overrides the viewport default. |
+| D102 | Layout breakpoint is Tailwind `lg` (`1024px`): below it, hide the sidebar and use top header plus bottom navigation; at or above it, show the right-side sidebar and hide bottom navigation. |
 
 ## 16. Instructions for the next agent
 
@@ -451,7 +508,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** ask Q&A batch 8 (responsive UI and mobile interactions). See [§13](#13-pending-tasks).
+**Current next step:** answer the final Batch 10 questions in [§14](#14-open-questions), then start P1.
 
 ## License
 

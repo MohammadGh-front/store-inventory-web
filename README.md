@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–9 are complete; Batch 10 P1 UI/dev-environment decisions are recorded, with backend/CI/Git workflow questions pending. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS. No application code yet.
+> **Status:** P0 complete. Batches 1–9 are complete. Batch 10 decisions D97–D106 are recorded: Docker-only local development, P1 CI, and the feature-branch/PR workflow. Five final P1 setup questions are open in [§14](#14-open-questions). P1 work happens on `feat/p1-scaffold`. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS. No application code yet.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -138,13 +138,15 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 | `db` | Official `postgres:16` | **No published port.** Reachable only on the internal Compose network as `db:5432`. Data lives in the named volume `pgdata`. |
 
 - **Persistence:** named volume `pgdata` for the database. Encrypted backup archives go to a host directory outside the web root; image uploads go to a separate persistent volume.
-- **Configuration:** local `.env.development`/Compose override settings are git-ignored; commit only example files. The backend reads env vars (python-dotenv / pydantic settings): `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, backup path. The frontend uses `VITE_API_URL`.
+- **Configuration:** each environment copies the committed `.env.example` to a git-ignored `.env`. Development-only Compose settings live in `docker-compose.override.yml`. Commit only example files. The backend reads env vars (python-dotenv / pydantic settings): `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, backup path. The frontend uses `VITE_API_URL`.
 - **Environments:** **development** runs the frontend, backend, and PostgreSQL in Docker Compose on Windows; no native Python, Node, or PostgreSQL installation is required. `docker-compose.override.yml` mounts `./backend:/app` and runs Uvicorn with `--reload`; it mounts `./frontend:/app` and keeps `/app/node_modules` in an anonymous volume for Vite hot reload. The dev override publishes PostgreSQL on `127.0.0.1:5432` for local database tools. **Production** uses the base `docker-compose.yml` on the VPS and does not publish PostgreSQL's port. No staging.
 - **Initial access:** via server IP over **self-signed HTTPS** (no domain yet). Browsers show a certificate warning; users must explicitly accept it. Authenticated traffic must not silently downgrade to HTTP.
 
-**CI (GitHub Actions):** runs on push and pull request to `main`.
-- Backend: `ruff`, `mypy`, `pytest`.
-- Frontend: `eslint`, `tsc --noEmit`, `vitest`.
+**CI (GitHub Actions, D104):** runs on pull requests to `main` and on pushes to `main` (after a merge). The backend and frontend jobs run in parallel on native runners (not Docker). Target: under 2 minutes.
+- **Backend job** (Python 3.12, uv): `ruff check`, `ruff format --check`, `mypy`, `pytest`. In P1, pytest only verifies `/api/health`.
+- **Frontend job** (Node, pnpm): `pnpm lint` (ESLint), `pnpm format:check` (Prettier), `tsc --noEmit`, `pnpm build` (Vite).
+- **Caching:** uv cache via `astral-sh/setup-uv`; pnpm store via `pnpm/action-setup` + `actions/setup-node` (`cache: pnpm`). Lockfiles (`uv.lock`, `pnpm-lock.yaml`) are committed and used as cache keys.
+- **Deferred to later phases:** Docker image build checks and Playwright E2E. Add them once real business logic exists. Whether Vitest runs in P1 is still open ([§14](#14-open-questions)).
 
 **CD (manual, script-based):** GitHub Actions may not reach an Iranian server, so the server runs `deploy.sh` at the repo root:
 
@@ -182,6 +184,65 @@ README.md             This plan
 ```
 
 **Design principle:** cross-cutting policies (field visibility, permissions, password/session rules, backup schedule and retention) live in **one dedicated, configurable module each**. Developer-only security policy is configured through environment/backend settings; Admin operational settings are stored in the database. They are not scattered through endpoints.
+
+### 4.3 Developer local machine setup (Windows)
+
+Local development runs entirely in Docker Compose (D97, D103). The commands below are the target workflow. P1 verifies them, then this section records the final ports and command forms.
+
+- [ ] **1. Install Docker Desktop with the WSL 2 backend.**
+  - In an administrator PowerShell, run `wsl --install`, then reboot. Hardware virtualization must be enabled in BIOS/UEFI.
+  - Install Docker Desktop for Windows. Enable **Settings → General → Use the WSL 2 based engine**.
+  - Verify: `docker version` and `docker compose version`.
+- [ ] **2. Clone the repository.** The clone location (Windows drive or WSL 2 Linux filesystem) is an open question in [§14](#14-open-questions).
+  ```powershell
+  git clone https://github.com/MohammadGh-front/store-inventory-web.git
+  cd store-inventory-web
+  ```
+- [ ] **3. Create the `.env` files from `.env.example`.** Never commit real `.env` files.
+  ```powershell
+  Copy-Item .env.example .env
+  ```
+  Development values may stay local defaults. Production values must be strong, unique secrets.
+- [ ] **4. Build and start the stack.**
+  ```powershell
+  docker compose up -d --build
+  docker compose ps
+  ```
+  Compose automatically merges `docker-compose.override.yml` in development. That adds source mounts, hot reload, and PostgreSQL bound to `127.0.0.1:5432`.
+- [ ] **5. Run the Alembic migrations inside the backend container.** The P1 baseline has no business tables.
+  ```powershell
+  docker compose exec backend uv run alembic upgrade head
+  ```
+- [ ] **6. Open the app.** P1 records the frontend URL and the API health URL here.
+
+**Everyday commands:**
+- `docker compose logs -f backend` — follow logs.
+- `docker compose exec backend uv run pytest` — run backend tests.
+- `docker compose exec frontend pnpm lint` — lint the frontend.
+- `docker compose down` — stop the stack and keep the database volume.
+- `docker compose down -v` — **deletes the local database volume.** Use with care.
+
+**Do I need pnpm and uv installed natively on Windows?**
+- **To run the project:** no. Building, running, migrating, testing, linting, and formatting can all happen inside the containers through `docker compose exec`.
+- **For VS Code editor features:** these features include IntelliSense, inline ESLint, Pylance/mypy diagnostics, and format-on-save. They need the dependencies to be visible to the editor. The frontend's `node_modules` lives in an anonymous container volume, and the Python environment lives in the backend container, so a Docker-only setup shows unresolved imports in VS Code.
+- **Fixes:** install Node/pnpm and uv natively for editor tooling only, or use VS Code Dev Containers. The choice is an open question in [§14](#14-open-questions).
+
+**Windows file-watching note:** if the repo is on a Windows drive (for example `C:\Project\...`), file-change events may not reach Linux containers reliably, and file I/O is slower. Hot reload then needs polling (Vite `server.watch.usePolling`, Uvicorn `WATCHFILES_FORCE_POLLING=true`). Cloning inside the WSL 2 Linux filesystem avoids polling. P1 also adds `.gitattributes` to enforce LF line endings, so scripts work inside Linux containers.
+
+### 4.4 Git workflow (D105)
+
+`main` must always stay stable and deployable. **Never push directly to `main`.** This applies to every change, including the initial scaffold and README updates.
+
+1. Create a branch per phase or change: `git checkout -b feat/p1-scaffold`. Later examples: `feat/p2-auth`, `fix/catalog-bug`.
+2. Commit the work, then push the branch: `git push -u origin feat/p1-scaffold`.
+3. Open a pull request from the branch to `main`.
+4. GitHub Actions CI ([§4.1](#41-deployment)) runs automatically on the PR.
+5. If every check passes, merge with **Squash and merge** so `main` gets one clean commit per change.
+6. Delete the feature branch after merging.
+
+**Repository settings (owner, on github.com):**
+- Under **Settings → General → Pull Requests**, allow only squash merging and enable **Automatically delete head branches**.
+- Branch protection and rulesets for **private** repositories need GitHub Pro, Team, or Enterprise. On GitHub Free, the "no direct push to `main`" rule is enforced by convention only.
 
 ## 5. Data model
 
@@ -340,7 +401,14 @@ Rules:
 ## 11. Implementation phases and checklist
 
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
-- [ ] **P1: Scaffold:** containerized FastAPI/Vite/PostgreSQL development with hot reload, Alembic/ORM setup, Persian RTL app shell and responsive placeholder cards/routes, fonts/tokens, lint/test/CI. No authentication, API connection, real data, forms, or product features.
+- [ ] **P1: Scaffold** (branch `feat/p1-scaffold`, delivered by PR per D105). Includes:
+  - containerized FastAPI/Vite/PostgreSQL development with hot reload;
+  - `/api/health` and the Alembic/ORM baseline;
+  - the Persian RTL app shell with responsive placeholder cards and routes, fonts, tokens, and light/dark mode;
+  - lint, format, typecheck, and build CI (D104);
+  - the local setup guide ([§4.3](#43-developer-local-machine-setup-windows)).
+
+  No authentication, API connection, real data, forms, or product features.
 - [ ] **P2: Auth and policies:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [ ] **P3: Products:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [ ] **P4: Search:** multi-word search with normalization, voice search
@@ -374,15 +442,20 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Batch 8 follow-ups are resolved: Purchase Price is available to Staff and Admin; PWA installation is deferred until trusted domain HTTPS.
 - Q&A batch 9 (pre-restore safety-backup retention and S3 recovery notifications) answered and recorded (D95–D96).
 - Q&A batch 10 (Compose development workflow, localhost-only database access, P1 UI scope, design tokens, color modes, and the 1024px layout breakpoint) recorded (D97–D102).
+- Q&A batch 10 continued (Docker Desktop local setup, P1 CI checks, feature-branch/PR workflow, P1 backend health and Alembic baseline) recorded (D103–D106). Added the local setup checklist ([§4.3](#43-developer-local-machine-setup-windows)) and the Git workflow ([§4.4](#44-git-workflow-d105)).
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
-- Next: answer the final Batch 10 questions on P1 backend scaffold scope, CI scope, and Git delivery workflow.
-- Then phases P1–P10.
+- Owner: install Docker Desktop with the WSL 2 backend ([§4.3](#43-developer-local-machine-setup-windows), step 1).
+- Owner: in GitHub repository settings, allow only squash merging and enable automatic deletion of head branches ([§4.4](#44-git-workflow-d105)).
+- Next: answer the final Batch 10 setup questions in [§14](#14-open-questions), then implement P1 on `feat/p1-scaffold`.
+- Then phases P2–P10.
 
 ## 14. Open questions
 
-1. **Batch 10 — P1 backend scaffold:** confirm the minimum backend scope before scaffolding (for example, health endpoint, settings, database connection, and Alembic baseline without business tables).
-2. **Batch 10 — P1 CI:** confirm which GitHub Actions checks are included in P1.
-3. **Batch 10 — Git workflow:** confirm whether P1 code is pushed directly to `main` or delivered via a feature branch and pull request.
+1. **Batch 10 — IDE tooling:** for VS Code IntelliSense and lint-on-save, use native Node/pnpm and uv for editor tooling only, VS Code Dev Containers, or Docker only with reduced editor support? ([§4.3](#43-developer-local-machine-setup-windows))
+2. **Batch 10 — Clone location:** keep the repo on a Windows drive, with polling-based hot reload, or clone it inside the WSL 2 Linux filesystem?
+3. **Batch 10 — Health endpoint:** should `/api/health` be liveness only, with a separate database readiness check, or should it check PostgreSQL itself? CI pytest needs a database service if the CI-tested endpoint checks PostgreSQL.
+4. **Batch 10 — Vitest in P1:** the earlier CI plan included Vitest, but the P1 CI list (D104) does not. Should Vitest and theme-logic unit tests be added in P1, or deferred?
+5. **Batch 10 — Pull requests:** the agent environment has no `gh` CLI and no write-capable GitHub PR tool. Who opens the PR, and who squash-merges it?
 
 ## 15. Decisions log
 
@@ -432,7 +505,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D42 | PostgreSQL runs in a container on the same VPS. No published port (internal `db:5432`). Named volume `pgdata`. Encrypted `pg_dump` plus image archives are stored outside the web root and optionally copied to S3-compatible storage. |
 | D43 | **Nginx** reverse proxy and static server with security headers and gzip. Let's Encrypt/Certbot once a domain exists (or ArvanCloud edge SSL). |
 | D44 | No domain yet: initial access by server IP. Interim HTTPS is specified by D48. The README documents how to add a domain and trusted HTTPS later ([§4.2](#42-adding-a-domain-and-https-later)). |
-| D45 | CI: **GitHub Actions** on push and pull request to `main` (ruff, mypy, pytest; eslint, tsc, vitest). CD: manual `deploy.sh` on the server (git pull, compose down, compose up --build). A self-hosted runner, Coolify, or Dokploy are possible later. |
+| D45 | CI: **GitHub Actions** on push and pull request to `main` (ruff, mypy, pytest; eslint, tsc, vitest). CD: manual `deploy.sh` on the server (git pull, compose down, compose up --build). A self-hosted runner, Coolify, or Dokploy are possible later. P1 CI checks are refined by D104. |
 | D46 | Environments: **development** (Windows, Docker Compose + `docker-compose.override.yml`) and **production** (VPS). No staging. |
 | D47 | Config via `.env` (git-ignored), with `backend/.env.example` and `frontend/.env.example` committed (`DATABASE_URL`, `JWT_SECRET`, `VITE_API_URL`, etc.). |
 | D48 | Until a domain is purchased, protect access by **self-signed HTTPS on the server IP**. Browsers show a certificate warning that users must explicitly accept. Do not silently downgrade authenticated traffic to plain HTTP. |
@@ -490,6 +563,10 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D100 | Owner-approved design tokens supersede the V2 palette: amber `#F59E0B`, charcoal `#1F2937`, deep charcoal `#18202C`, light surface `#F9FAFB`, cream header `#FEF3C7`, success `#059669`, and dark-mode text `#D1D5DB`. Amber buttons use dark `#1F2937` text/icons. See §6.1 contrast guardrails. |
 | D101 | Tailwind uses `darkMode: 'class'` with `.dark` on `<html>`. Without a saved preference, desktop starts light and phones/tablets start dark. The Sun/Moon header toggle works on all sizes, persists per browser/device in `localStorage`, and always overrides the viewport default. |
 | D102 | Layout breakpoint is Tailwind `lg` (`1024px`): below it, hide the sidebar and use top header plus bottom navigation; at or above it, show the right-side sidebar and hide bottom navigation. |
+| D103 | The owner installs Docker Desktop with the WSL 2 backend. Local development stays 100% Docker Compose (reaffirms D97). Setup flow: install Docker Desktop, clone the repo, copy `.env.example` to `.env`, run `docker compose up -d --build`, then run Alembic migrations inside the backend container ([§4.3](#43-developer-local-machine-setup-windows)). Native pnpm/uv are not needed to run the stack; the editor-tooling choice is open. |
+| D104 | P1 CI (GitHub Actions) runs on PRs and pushes to `main`. Backend: `ruff check`, `ruff format --check`, `mypy`, `pytest` (`/api/health`). Frontend: `pnpm lint`, `pnpm format:check`, `tsc --noEmit`, `pnpm build`. uv and pnpm caching; target under 2 minutes. Docker image builds and Playwright E2E are deferred to later phases. |
+| D105 | Git workflow: never push directly to `main`, including the scaffold and README updates. Use one branch per phase or change (`feat/p1-scaffold`, `feat/p2-auth`, `fix/catalog-bug`), push it, open a PR to `main`, let CI run, **Squash and merge** only when all checks pass, then delete the branch ([§4.4](#44-git-workflow-d105)). |
+| D106 | The P1 backend includes `/api/health`, covered by pytest, and an Alembic setup whose baseline migration runs inside the backend container with no business tables. Whether health checks PostgreSQL is still open. |
 
 ## 16. Instructions for the next agent
 
@@ -500,7 +577,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 3. After each batch of answers:
    - add the decisions to [§15](#15-decisions-log) (next `D#` number),
    - update [§14](#14-open-questions), [§12](#12-completed-tasks), [§13](#13-pending-tasks), and the phase checklist in [§11](#11-implementation-phases-and-checklist),
-   - commit and push the README.
+   - commit on the current feature branch and push it. Never push directly to `main`; changes reach `main` only through a squash-merged PR ([§4.4](#44-git-workflow-d105)).
 4. **Keep README.md updated after every major step** (phase start or finish, architectural change, policy change).
 5. **Respect the non-negotiables** in [§3.2](#32-non-functional-non-negotiable): server-hosted web app, fully responsive, compact mobile UI, configurable security/access/backup policies.
 6. **Never expose Code or Supplier to Staff or Guest.** Enforce this on the server, and add tests for every surface listed in [§3.1](#31-functional), item 4.
@@ -508,7 +585,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
 
-**Current next step:** answer the final Batch 10 questions in [§14](#14-open-questions), then start P1.
+**Current next step:** answer the five final Batch 10 questions in [§14](#14-open-questions). Then implement P1 on `feat/p1-scaffold` and deliver it through a PR.
 
 ## License
 

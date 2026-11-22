@@ -19,10 +19,10 @@ dist/
 .env.*
 !.env.example
 
-# Data, uploads, backups
-backups/
-uploads/
-media/
+# Data, uploads, backups (repository root only)
+/backups/
+/uploads/
+/media/
 *.dump
 *.sql.gz
 
@@ -31,5 +31,16 @@ media/
 .idea/
 graphify-out/
 .serena/
+.playwright-mcp/
 .DS_Store
 Thumbs.db
+
+# P1 test and TypeScript build artefacts
+coverage/
+*.tsbuildinfo
+
+# Track shared editor configuration; keep other local VS Code files ignored.
+!.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

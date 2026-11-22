@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–9 are complete. Batch 10 decisions D97–D106 are recorded: Docker-only local development, P1 CI, and the feature-branch/PR workflow. Five final P1 setup questions are open in [§14](#14-open-questions). P1 work happens on `feat/p1-scaffold`. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS. No application code yet.
+> **Status:** P0 complete. Batches 1–10 are complete (D1–D112). P1 (scaffold) is committed locally on `feat/p1-scaffold`. Its native checks, code review, and visual QA pass. Still pending, in the D112 order after the owner restarts Windows: push, `gh pr create`, the repository settings, local Docker verification, then a squash merge once CI passes. Next: the P2 (authentication and policies) question batch. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -134,26 +134,35 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 | Service | Image / build | Notes |
 |---|---|---|
 | `nginx` | Nginx (multi-stage build of the React app) | Serves the `dist/` static files at `/`, proxies `/api/` to `backend:8000`, adds security headers and gzip. Only public ports: 80 (and 443 later). |
-| `backend` | FastAPI Dockerfile (uv) | Uvicorn/Gunicorn. Runs APScheduler jobs (backups, Bale outbox). |
-| `db` | Official `postgres:16` | **No published port.** Reachable only on the internal Compose network as `db:5432`. Data lives in the named volume `pgdata`. |
+| `backend` | FastAPI Dockerfile (uv) | Uvicorn (a single process in P1; revisit the worker count when deploying). Will run the APScheduler jobs (backups, Bale outbox). |
+| `db` | Official `postgres:16-alpine` | **No published port.** Reachable only on the internal Compose network as `db:5432`. Data lives in the named volume `pgdata`. |
 
 - **Persistence:** named volume `pgdata` for the database. Encrypted backup archives go to a host directory outside the web root; image uploads go to a separate persistent volume.
-- **Configuration:** each environment copies the committed `.env.example` to a git-ignored `.env`. Development-only Compose settings live in `docker-compose.override.yml`. Commit only example files. The backend reads env vars (python-dotenv / pydantic settings): `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, backup path. The frontend uses `VITE_API_URL`.
-- **Environments:** **development** runs the frontend, backend, and PostgreSQL in Docker Compose on Windows; no native Python, Node, or PostgreSQL installation is required. `docker-compose.override.yml` mounts `./backend:/app` and runs Uvicorn with `--reload`; it mounts `./frontend:/app` and keeps `/app/node_modules` in an anonymous volume for Vite hot reload. The dev override publishes PostgreSQL on `127.0.0.1:5432` for local database tools. **Production** uses the base `docker-compose.yml` on the VPS and does not publish PostgreSQL's port. No staging.
+- **Configuration:** each environment copies the committed `.env.example` to a git-ignored `.env`. Development-only Compose settings live in `docker-compose.override.yml`. Commit only example files. The backend reads env vars through pydantic-settings:
+  - **P1:** `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`. The asyncpg URL is built from these parts, so special characters in the password are safe.
+  - **Later phases:** `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, and the backup path.
+
+  In development, the Vite dev server proxies `/api` to the backend; in production, nginx does. The frontend therefore calls same-origin `/api` and needs no API URL variable.
+- **Environments:** **development** runs the frontend, backend, and PostgreSQL in Docker Compose on Windows; no native Python, Node, or PostgreSQL installation is required. `docker-compose.override.yml`:
+  - mounts `./backend:/app` and runs Uvicorn with `--reload`;
+  - adds a Vite `frontend` service that mounts `./frontend:/app` and keeps `/app/node_modules` in an anonymous volume;
+  - publishes the frontend, backend, and PostgreSQL ports on `127.0.0.1` only (5173, 8000, 5432).
+
+  **Production** uses only the base `docker-compose.yml` (`docker compose -f docker-compose.yml ...`) on the VPS and publishes only nginx. No staging.
 - **Initial access:** via server IP over **self-signed HTTPS** (no domain yet). Browsers show a certificate warning; users must explicitly accept it. Authenticated traffic must not silently downgrade to HTTP.
 
 **CI (GitHub Actions, D104):** runs on pull requests to `main` and on pushes to `main` (after a merge). The backend and frontend jobs run in parallel on native runners (not Docker). Target: under 2 minutes.
-- **Backend job** (Python 3.12, uv): `ruff check`, `ruff format --check`, `mypy`, `pytest`. In P1, pytest only verifies `/api/health`.
-- **Frontend job** (Node, pnpm): `pnpm lint` (ESLint), `pnpm format:check` (Prettier), `tsc --noEmit`, `pnpm build` (Vite).
+- **Backend job** (Python 3.12, uv): `ruff check`, `ruff format --check`, `mypy`, `pytest`. In P1, pytest only verifies `/api/health`, with the database check overridden, so CI needs no PostgreSQL service.
+- **Frontend job** (Node 24, pnpm): `pnpm lint` (ESLint), `pnpm format:check` (Prettier), `pnpm typecheck` (`tsc --noEmit`), `pnpm test` (Vitest, D110), `pnpm build` (Vite).
 - **Caching:** uv cache via `astral-sh/setup-uv`; pnpm store via `pnpm/action-setup` + `actions/setup-node` (`cache: pnpm`). Lockfiles (`uv.lock`, `pnpm-lock.yaml`) are committed and used as cache keys.
-- **Deferred to later phases:** Docker image build checks and Playwright E2E. Add them once real business logic exists. Whether Vitest runs in P1 is still open ([§14](#14-open-questions)).
+- **Deferred to later phases:** Docker image build checks and Playwright E2E. Add them once real business logic exists.
 
-**CD (manual, script-based):** GitHub Actions may not reach an Iranian server, so the server runs `deploy.sh` at the repo root:
+**CD (manual, script-based):** GitHub Actions may not reach an Iranian server, so the server runs a `deploy.sh` at the repo root. The script is planned for P10; its core is:
 
 ```bash
 git pull origin main
-docker compose down
-docker compose up -d --build
+docker compose -f docker-compose.yml up -d --build   # -f: never apply the dev override in production
+docker compose -f docker-compose.yml exec backend alembic upgrade head
 ```
 
 Future options: a self-hosted GitHub Actions runner on the VPS, or a self-hosted PaaS such as Coolify or Dokploy. If the server cannot reach GitHub, use SSH push-based deployment or an Iranian Git mirror. The server must be able to reach the Bale API (and GitHub, for pulls).
@@ -167,7 +176,7 @@ Future options: a self-hosted GitHub Actions runner on the VPS, or a self-hosted
 ### 4.2 Adding a domain and HTTPS later
 
 1. Buy a domain and create a DNS **A record** pointing to the server's public IP (if you use ArvanCloud CDN/DNS, add it there).
-2. Update `.env`: set `ALLOWED_HOSTS`/`CORS_ORIGINS` and the public base URL to `https://your-domain`. Rebuild the frontend if `VITE_API_URL` changes.
+2. Update `.env`: set `ALLOWED_HOSTS`/`CORS_ORIGINS` and the public base URL to `https://your-domain`. The frontend calls same-origin `/api`, so no frontend rebuild is needed for the domain change.
 3. Update the Nginx `server_name` from the IP to the domain.
 4. Obtain a certificate with **Certbot** (Let's Encrypt), using the webroot or Nginx plugin, and mount the certificates into the Nginx container. Alternatively, use ArvanCloud's free SSL at the edge.
 5. Enable the 443 listener, redirect HTTP to HTTPS, enable **HSTS**, and set auth cookies (if used) to `Secure`.
@@ -187,62 +196,98 @@ README.md             This plan
 
 ### 4.3 Developer local machine setup (Windows)
 
-Local development runs entirely in Docker Compose (D97, D103). The commands below are the target workflow. P1 verifies them, then this section records the final ports and command forms.
+Local development runs entirely in Docker Compose (D97, D103). Editor tooling runs in VS Code Dev Containers (D107). No Python, Node, pnpm, uv, or PostgreSQL install is needed on Windows. The repository lives on the Windows drive (D108), for example `C:\Project\new-store-inventory`.
 
 - [ ] **1. Install Docker Desktop with the WSL 2 backend.**
   - In an administrator PowerShell, run `wsl --install`, then reboot. Hardware virtualization must be enabled in BIOS/UEFI.
-  - Install Docker Desktop for Windows. Enable **Settings → General → Use the WSL 2 based engine**.
+  - Install Docker Desktop for Windows. Enable **Settings → General → Use the WSL 2 based engine**. **Reboot after installing**, so `docker` is on `PATH` in new terminals.
   - Verify: `docker version` and `docker compose version`.
-- [ ] **2. Clone the repository.** The clone location (Windows drive or WSL 2 Linux filesystem) is an open question in [§14](#14-open-questions).
+- [ ] **2. Clone the repository** onto the Windows drive.
   ```powershell
-  git clone https://github.com/MohammadGh-front/store-inventory-web.git
-  cd store-inventory-web
+  git clone https://github.com/MohammadGh-front/store-inventory-web.git C:\Project\new-store-inventory
+  cd C:\Project\new-store-inventory
   ```
-- [ ] **3. Create the `.env` files from `.env.example`.** Never commit real `.env` files.
+- [ ] **3. Create `.env` from `.env.example`.** Never commit `.env`.
   ```powershell
   Copy-Item .env.example .env
   ```
-  Development values may stay local defaults. Production values must be strong, unique secrets.
+  Development may keep the local defaults. Production must use strong, unique secrets. Compose stops with an error if `POSTGRES_PASSWORD` is missing.
 - [ ] **4. Build and start the stack.**
   ```powershell
   docker compose up -d --build
   docker compose ps
   ```
-  Compose automatically merges `docker-compose.override.yml` in development. That adds source mounts, hot reload, and PostgreSQL bound to `127.0.0.1:5432`.
-- [ ] **5. Run the Alembic migrations inside the backend container.** The P1 baseline has no business tables.
+  Compose automatically merges `docker-compose.override.yml` in development. The override:
+  - runs the `dev` image targets;
+  - bind-mounts `./backend` and `./frontend` for hot reload, with polling (D108);
+  - adds the Vite `frontend` service;
+  - binds every port to `127.0.0.1` only.
+
+  The production `nginx` service has the `prod` profile and does not start in development.
+- [ ] **5. Run the Alembic migrations inside the backend container.** The P1 baseline (`0001_baseline`) has no business tables.
   ```powershell
-  docker compose exec backend uv run alembic upgrade head
+  docker compose exec backend alembic upgrade head
   ```
-- [ ] **6. Open the app.** P1 records the frontend URL and the API health URL here.
+- [ ] **6. Open the app.**
+  - Frontend (Vite dev server): <http://localhost:5173>
+  - API health: <http://localhost:8000/api/health>. It should return `{"status":"ok","version":"1.0.0","database":"connected"}`. The Vite dev server also proxies `/api` to the backend.
+  - PostgreSQL for local database tools: `127.0.0.1:5432`, with the credentials from `.env`.
+- [ ] **7. Attach VS Code (Dev Containers, D107).**
+  - Install the **Dev Containers** extension (`ms-vscode-remote.remote-containers`). VS Code recommends it from `.vscode/extensions.json`.
+  - Run **Dev Containers: Reopen in Container** and choose **Store Inventory - Backend** or **Store Inventory - Frontend**. Use a second VS Code window to work on both at once.
+  - Inside the container, IntelliSense, Pylance/mypy, Ruff, ESLint, and Prettier see the real dependencies. Inside a container, format-on-save and fix-on-save come from the `customizations.vscode.settings` block of that container's `devcontainer.json`. `.vscode/settings.json` holds the same rules for when the repository is opened directly on Windows.
+  - The container workspace is `/app` and has no `.git`. Run Git from a normal Windows VS Code window or terminal.
 
 **Everyday commands:**
-- `docker compose logs -f backend` — follow logs.
-- `docker compose exec backend uv run pytest` — run backend tests.
-- `docker compose exec frontend pnpm lint` — lint the frontend.
-- `docker compose down` — stop the stack and keep the database volume.
-- `docker compose down -v` — **deletes the local database volume.** Use with care.
 
-**Do I need pnpm and uv installed natively on Windows?**
-- **To run the project:** no. Building, running, migrating, testing, linting, and formatting can all happen inside the containers through `docker compose exec`.
-- **For VS Code editor features:** these features include IntelliSense, inline ESLint, Pylance/mypy diagnostics, and format-on-save. They need the dependencies to be visible to the editor. The frontend's `node_modules` lives in an anonymous container volume, and the Python environment lives in the backend container, so a Docker-only setup shows unresolved imports in VS Code.
-- **Fixes:** install Node/pnpm and uv natively for editor tooling only, or use VS Code Dev Containers. The choice is an open question in [§14](#14-open-questions).
+| Task | Command |
+|---|---|
+| Follow logs | `docker compose logs -f backend` |
+| Backend tests | `docker compose exec backend pytest` |
+| Backend lint/format/type check | `docker compose exec backend ruff check .`, `docker compose exec backend ruff format --check .`, `docker compose exec backend mypy` |
+| Frontend lint | `docker compose exec frontend pnpm lint` |
+| Frontend type check | `docker compose exec frontend pnpm typecheck` |
+| Frontend tests | `docker compose exec frontend pnpm test` |
+| Frontend build | `docker compose exec frontend pnpm build` |
+| After changing `package.json` | `docker compose up -d --build -V frontend` (`-V` renews the anonymous `node_modules` volume) |
+| After changing `pyproject.toml` | `docker compose up -d --build backend` (the venv lives in the image at `/opt/venv`, so no volume needs renewing) |
+| Stop the stack, keep the database | `docker compose down` |
+| Stop the stack and **delete the local database volume** (use with care) | `docker compose down -v` |
+| Production stack (server only; never applies the dev override) | `docker compose -f docker-compose.yml up -d --build` |
 
-**Windows file-watching note:** if the repo is on a Windows drive (for example `C:\Project\...`), file-change events may not reach Linux containers reliably, and file I/O is slower. Hot reload then needs polling (Vite `server.watch.usePolling`, Uvicorn `WATCHFILES_FORCE_POLLING=true`). Cloning inside the WSL 2 Linux filesystem avoids polling. P1 also adds `.gitattributes` to enforce LF line endings, so scripts work inside Linux containers.
+**Adding dependencies:** run the package manager inside the container, for example `docker compose exec frontend pnpm add <pkg>` or `docker compose exec backend uv add <pkg>`. Then commit the updated `package.json`/`pnpm-lock.yaml` or `pyproject.toml`/`uv.lock` and rebuild that service as shown in the table above.
 
-### 4.4 Git workflow (D105)
+**Windows file-watching note (D108):** file-change events from a Windows drive do not reliably reach Linux containers, so hot reload uses polling:
+- Vite: `server.watch.usePolling: true`, checking every 1000 ms.
+- Uvicorn: `WATCHFILES_FORCE_POLLING=true`. To keep polling cheap, Uvicorn watches only `app/` and `alembic/` (`--reload-dir`).
 
-`main` must always stay stable and deployable. **Never push directly to `main`.** This applies to every change, including the initial scaffold and README updates.
+Polling costs a little more CPU. `.gitattributes` enforces LF line endings so scripts work inside Linux containers.
 
-1. Create a branch per phase or change: `git checkout -b feat/p1-scaffold`. Later examples: `feat/p2-auth`, `fix/catalog-bug`.
-2. Commit the work, then push the branch: `git push -u origin feat/p1-scaffold`.
-3. Open a pull request from the branch to `main`.
-4. GitHub Actions CI ([§4.1](#41-deployment)) runs automatically on the PR.
-5. If every check passes, merge with **Squash and merge** so `main` gets one clean commit per change.
-6. Delete the feature branch after merging.
+### 4.4 Git Delivery Workflow
+
+**Golden rule (D105, D111):** never push directly to `main`. Always create a feature branch (`feat/...`, `fix/...`), commit and push it, open a pull request with `gh`, wait for CI to pass, then squash-merge with `--squash --delete-branch`. This applies to every change, including the initial scaffold and README updates, and keeps `main` stable and deployable. [AGENTS.md](AGENTS.md) repeats this rule for AI agents.
+
+```powershell
+git checkout main
+git pull origin main
+git checkout -b feat/p2-auth                  # or fix/catalog-bug, docs/..., etc.
+# ...work, run checks...
+git add -A
+git commit -m "feat: ..."                     # add the Copilot Co-authored-by trailer for agent commits
+git push -u origin feat/p2-auth
+gh pr create --base main --title "feat: P2 auth" --body "What changed and how it was verified"
+gh pr checks --watch                          # wait for every GitHub Actions check
+gh pr merge --squash --delete-branch          # only when every check passed
+git checkout main
+git pull origin main
+```
+
+- If a check fails, fix it on the same branch and push again. Never merge a red PR, and never bypass CI.
+- Phase branches: `feat/p1-scaffold`, `feat/p2-auth`, and so on. Fixes: `fix/<short-topic>`.
 
 **Repository settings (owner, on github.com):**
 - Under **Settings → General → Pull Requests**, allow only squash merging and enable **Automatically delete head branches**.
-- Branch protection and rulesets for **private** repositories need GitHub Pro, Team, or Enterprise. On GitHub Free, the "no direct push to `main`" rule is enforced by convention only.
+- Branch protection and rulesets for **private** repositories need GitHub Pro, Team, or Enterprise. On GitHub Free, the "no direct push to `main`" rule is enforced by convention only, through this section and `AGENTS.md`.
 
 ## 5. Data model
 
@@ -405,7 +450,8 @@ Rules:
   - containerized FastAPI/Vite/PostgreSQL development with hot reload;
   - `/api/health` and the Alembic/ORM baseline;
   - the Persian RTL app shell with responsive placeholder cards and routes, fonts, tokens, and light/dark mode;
-  - lint, format, typecheck, and build CI (D104);
+  - lint, format, typecheck, Vitest, and build CI (D104, D110);
+  - VS Code Dev Containers and workspace settings (D107);
   - the local setup guide ([§4.3](#43-developer-local-machine-setup-windows)).
 
   No authentication, API connection, real data, forms, or product features.
@@ -434,28 +480,43 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 5 (backup policy) answered and recorded (D58–D65), including clarification of Bale critical alerts and S3 credential protection.
 - Q&A batch 6 (product dates, images, Guest catalog, history, and Excel export) answered and recorded (D67–D73).
 - Q&A batch 7 (Bale/S3 queues, retries, Admin actions, and worker reliability) answered and recorded (D74–D84).
-- Q&A batch 8 (mobile navigation, product layouts, forms, Guest catalog/QR, accessibility, PWA, and offline behavior) recorded (D85–D92).
+- Q&A batch 8 (mobile navigation, product layouts, forms, Guest catalog/QR, accessibility, PWA, and offline behavior) recorded (D85–D92). Follow-ups resolved: Purchase Price is available to Staff and Admin; PWA installation is deferred until trusted domain HTTPS.
+- Q&A batch 9 (pre-restore safety-backup retention and S3 recovery notifications) answered and recorded (D95–D96).
+- Q&A batch 10 recorded (D97–D111):
+  - Compose development workflow, localhost-only database access, P1 UI scope, design tokens, color modes, and the 1024px layout breakpoint (D97–D102).
+  - Docker Desktop local setup, P1 CI checks, the feature-branch/PR workflow, and the P1 health/Alembic baseline (D103–D106).
+  - Dev Containers, Windows-drive polling, the health endpoint contract, Vitest in P1, and the `gh` delivery workflow (D107–D111).
+  - Added the local setup guide ([§4.3](#43-developer-local-machine-setup-windows)), the Git Delivery Workflow ([§4.4](#44-git-delivery-workflow)), and `AGENTS.md`.
+- P1 scaffold code prepared on `feat/p1-scaffold`:
+  - backend: FastAPI `/api/health`, settings, async DB, Alembic baseline, and pytest;
+  - frontend: Vite/React/TS RTL app shell with tokens, light/dark mode, and Vitest;
+  - infra: Dockerfiles, Compose base and override, nginx, Dev Containers, `.vscode`, and CI.
+
+  Native lint/type/test/build checks pass: backend 9 tests, frontend 24 tests. An independent code review found no critical or major issues, and the minor findings were fixed. Visual QA covered 320px, 390px, 1023px, and 1280px widths, both color modes, the drawer focus and keyboard behaviour, and theme persistence. Docker verification and PR delivery are pending ([§13](#13-pending-tasks)).
 
 ## 13. Pending tasks
 
-- Add repository topics on GitHub (inventory-management, fastapi, react, postgresql, rtl, persian) and the description. The owner does this on github.com because the `gh` CLI is not installed.
-- Batch 8 follow-ups are resolved: Purchase Price is available to Staff and Admin; PWA installation is deferred until trusted domain HTTPS.
-- Q&A batch 9 (pre-restore safety-backup retention and S3 recovery notifications) answered and recorded (D95–D96).
-- Q&A batch 10 (Compose development workflow, localhost-only database access, P1 UI scope, design tokens, color modes, and the 1024px layout breakpoint) recorded (D97–D102).
-- Q&A batch 10 continued (Docker Desktop local setup, P1 CI checks, feature-branch/PR workflow, P1 backend health and Alembic baseline) recorded (D103–D106). Added the local setup checklist ([§4.3](#43-developer-local-machine-setup-windows)) and the Git workflow ([§4.4](#44-git-workflow-d105)).
+- **P1 delivery** (D112). P1 is committed locally on `feat/p1-scaffold`. After the owner restarts Windows and confirms that `docker` and `gh` work:
+  1. Push: `git push -u origin feat/p1-scaffold`.
+  2. Open the PR with `gh pr create`.
+  3. With `gh repo edit`, apply the repository settings the owner approved:
+     - allow only squash merging and automatically delete head branches;
+     - set the description;
+     - add the topics inventory-management, fastapi, react, postgresql, rtl, persian.
+  4. Verify the Docker workflow in [§4.3](#43-developer-local-machine-setup-windows):
+     - `docker compose config` and `up -d --build`;
+     - healthy services, `alembic upgrade head`, and `/api/health`;
+     - hot reload on both services;
+     - the production `-f docker-compose.yml` build plus nginx routing.
+  5. Verify that the Dev Containers attach.
+  6. Run `gh pr checks --watch`. Merge with `gh pr merge --squash --delete-branch` only if CI passes **and** Docker runs locally ([§4.4](#44-git-delivery-workflow)).
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
-- Owner: install Docker Desktop with the WSL 2 backend ([§4.3](#43-developer-local-machine-setup-windows), step 1).
-- Owner: in GitHub repository settings, allow only squash merging and enable automatic deletion of head branches ([§4.4](#44-git-workflow-d105)).
-- Next: answer the final Batch 10 setup questions in [§14](#14-open-questions), then implement P1 on `feat/p1-scaffold`.
+- Next: after P1 merges, ask the P2 (authentication and policies) question batch.
 - Then phases P2–P10.
 
 ## 14. Open questions
 
-1. **Batch 10 — IDE tooling:** for VS Code IntelliSense and lint-on-save, use native Node/pnpm and uv for editor tooling only, VS Code Dev Containers, or Docker only with reduced editor support? ([§4.3](#43-developer-local-machine-setup-windows))
-2. **Batch 10 — Clone location:** keep the repo on a Windows drive, with polling-based hot reload, or clone it inside the WSL 2 Linux filesystem?
-3. **Batch 10 — Health endpoint:** should `/api/health` be liveness only, with a separate database readiness check, or should it check PostgreSQL itself? CI pytest needs a database service if the CI-tested endpoint checks PostgreSQL.
-4. **Batch 10 — Vitest in P1:** the earlier CI plan included Vitest, but the P1 CI list (D104) does not. Should Vitest and theme-logic unit tests be added in P1, or deferred?
-5. **Batch 10 — Pull requests:** the agent environment has no `gh` CLI and no write-capable GitHub PR tool. Who opens the PR, and who squash-merges it?
+None at the moment. The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111. The next question batch is P2 (authentication and policies), asked after P1 merges.
 
 ## 15. Decisions log
 
@@ -505,9 +566,9 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D42 | PostgreSQL runs in a container on the same VPS. No published port (internal `db:5432`). Named volume `pgdata`. Encrypted `pg_dump` plus image archives are stored outside the web root and optionally copied to S3-compatible storage. |
 | D43 | **Nginx** reverse proxy and static server with security headers and gzip. Let's Encrypt/Certbot once a domain exists (or ArvanCloud edge SSL). |
 | D44 | No domain yet: initial access by server IP. Interim HTTPS is specified by D48. The README documents how to add a domain and trusted HTTPS later ([§4.2](#42-adding-a-domain-and-https-later)). |
-| D45 | CI: **GitHub Actions** on push and pull request to `main` (ruff, mypy, pytest; eslint, tsc, vitest). CD: manual `deploy.sh` on the server (git pull, compose down, compose up --build). A self-hosted runner, Coolify, or Dokploy are possible later. P1 CI checks are refined by D104. |
+| D45 | CI: **GitHub Actions** on push and pull request to `main` (ruff, mypy, pytest; eslint, tsc, vitest). CD: manual `deploy.sh` on the server. A self-hosted runner, Coolify, or Dokploy are possible later. P1 CI checks are refined by D104/D110; the production command form is `docker compose -f docker-compose.yml ...` ([§4.1](#41-deployment)). |
 | D46 | Environments: **development** (Windows, Docker Compose + `docker-compose.override.yml`) and **production** (VPS). No staging. |
-| D47 | Config via `.env` (git-ignored), with `backend/.env.example` and `frontend/.env.example` committed (`DATABASE_URL`, `JWT_SECRET`, `VITE_API_URL`, etc.). |
+| D47 | Config via `.env` (git-ignored). *Refined in P1:* a single root `.env.example` is copied to `.env` (D103). The backend builds its database URL from the `POSTGRES_*` variables instead of `DATABASE_URL`. The frontend uses same-origin `/api`, so it needs no `VITE_API_URL`. Later secrets (`JWT_SECRET`, etc.) are added to `.env.example` in the phase that introduces them. |
 | D48 | Until a domain is purchased, protect access by **self-signed HTTPS on the server IP**. Browsers show a certificate warning that users must explicitly accept. Do not silently downgrade authenticated traffic to plain HTTP. |
 | D49 | JWTs use secure **httpOnly cookies**: access token 15 minutes; persistent refresh token 7 days. Closing the browser does not log the user out before refresh expiry. Explicit logout clears both tokens. Cookie-authenticated state-changing requests require CSRF protection. |
 | D50 | Only the **Developer** creates/deactivates accounts and changes roles, using server-side CLI commands. App Admin has no user-management UI. First Admin is created by `docker compose exec backend python manage.py create-admin <username>`; CLI prompts for the password and stores only its hash. |
@@ -565,8 +626,14 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 | D102 | Layout breakpoint is Tailwind `lg` (`1024px`): below it, hide the sidebar and use top header plus bottom navigation; at or above it, show the right-side sidebar and hide bottom navigation. |
 | D103 | The owner installs Docker Desktop with the WSL 2 backend. Local development stays 100% Docker Compose (reaffirms D97). Setup flow: install Docker Desktop, clone the repo, copy `.env.example` to `.env`, run `docker compose up -d --build`, then run Alembic migrations inside the backend container ([§4.3](#43-developer-local-machine-setup-windows)). Native pnpm/uv are not needed to run the stack; the editor-tooling choice is open. |
 | D104 | P1 CI (GitHub Actions) runs on PRs and pushes to `main`. Backend: `ruff check`, `ruff format --check`, `mypy`, `pytest` (`/api/health`). Frontend: `pnpm lint`, `pnpm format:check`, `tsc --noEmit`, `pnpm build`. uv and pnpm caching; target under 2 minutes. Docker image builds and Playwright E2E are deferred to later phases. |
-| D105 | Git workflow: never push directly to `main`, including the scaffold and README updates. Use one branch per phase or change (`feat/p1-scaffold`, `feat/p2-auth`, `fix/catalog-bug`), push it, open a PR to `main`, let CI run, **Squash and merge** only when all checks pass, then delete the branch ([§4.4](#44-git-workflow-d105)). |
-| D106 | The P1 backend includes `/api/health`, covered by pytest, and an Alembic setup whose baseline migration runs inside the backend container with no business tables. Whether health checks PostgreSQL is still open. |
+| D105 | Git workflow: never push directly to `main`, including the scaffold and README updates. Use one branch per phase or change (`feat/p1-scaffold`, `feat/p2-auth`, `fix/catalog-bug`), push it, open a PR to `main`, let CI run, **Squash and merge** only when all checks pass, then delete the branch ([§4.4](#44-git-delivery-workflow)). |
+| D106 | The P1 backend includes `/api/health`, covered by pytest, and an Alembic setup whose baseline migration runs inside the backend container with no business tables. D109 defines the health endpoint's behaviour. |
+| D107 | **VS Code Dev Containers** provide editor tooling, so no pnpm, uv, or project dependencies are installed natively on Windows. `.devcontainer/backend/devcontainer.json` and `.devcontainer/frontend/devcontainer.json` attach VS Code to the running Compose services; one `devcontainer.json` cannot attach to two services. Pylance, mypy, Ruff, ESLint, Prettier, and TypeScript run inside the containers. Workspace settings: `editor.formatOnSave`, Ruff as the Python formatter, Prettier as the TS/React formatter, and on-save `source.fixAll.eslint` plus `source.organizeImports` for Python (Ruff) and TS. |
+| D108 | The repository stays on the Windows drive at `C:\Project\new-store-inventory`, not in the WSL filesystem, so VS Code and agents avoid `\\wsl$` paths. Hot reload uses polling: Vite `server.watch.usePolling: true` (interval 1000 ms) and Uvicorn `WATCHFILES_FORCE_POLLING=true` in the dev override. This accepts slightly higher CPU use. |
+| D109 | A single unauthenticated `GET /api/health` performs both liveness and readiness. It runs `SELECT 1` through the SQLAlchemy async engine. Success returns `200 {"status":"ok","version":"1.0.0","database":"connected"}`; a database failure returns `503 {"status":"error","version":"1.0.0","database":"disconnected"}`. Used by `deploy.sh`, load balancers, and Compose healthchecks. |
+| D110 | Vitest is set up in P1 for consistency with D36/D45: `vitest`, `@testing-library/react`, `jsdom`, Vitest config in `vite.config.ts`, and a basic `App.test.tsx` that renders the shell and finds «داشبورد». Frontend CI adds `pnpm test` (refines D104). |
+| D111 | The owner installed and authenticated the GitHub CLI. Agents deliver every change with `gh pr create`, `gh pr checks --watch`, and `gh pr merge --squash --delete-branch`, merging only when every check passes ([§4.4](#44-git-delivery-workflow)). The golden rule is also recorded in `AGENTS.md`. |
+| D112 | P1 delivery order: commit P1 locally on `feat/p1-scaffold` before the owner restarts Windows, with no push, `gh`, or Docker before the restart. After the owner confirms the restart:<br>1. `git push -u origin feat/p1-scaffold`;<br>2. `gh pr create`;<br>3. apply the repository settings from [§13](#13-pending-tasks) with `gh repo edit`: squash-only merging, automatic head-branch deletion, description, and topics;<br>4. verify the Docker build locally with `docker compose up -d --build`.<br>Merge only when CI passes **and** the containers run locally. |
 
 ## 16. Instructions for the next agent
 
@@ -577,15 +644,27 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 3. After each batch of answers:
    - add the decisions to [§15](#15-decisions-log) (next `D#` number),
    - update [§14](#14-open-questions), [§12](#12-completed-tasks), [§13](#13-pending-tasks), and the phase checklist in [§11](#11-implementation-phases-and-checklist),
-   - commit on the current feature branch and push it. Never push directly to `main`; changes reach `main` only through a squash-merged PR ([§4.4](#44-git-workflow-d105)).
+   - commit on the current feature branch and push it. Never push directly to `main`; changes reach `main` only through a squash-merged PR ([§4.4](#44-git-delivery-workflow), `AGENTS.md`).
 4. **Keep README.md updated after every major step** (phase start or finish, architectural change, policy change).
 5. **Respect the non-negotiables** in [§3.2](#32-non-functional-non-negotiable): server-hosted web app, fully responsive, compact mobile UI, configurable security/access/backup policies.
 6. **Never expose Code or Supplier to Staff or Guest.** Enforce this on the server, and add tests for every surface listed in [§3.1](#31-functional), item 4.
 7. Confirm with the owner before destructive or externally visible actions (repo settings, force pushes, data migrations, deployments).
 8. Never commit secrets. Use `.env` (git-ignored) and keep `.env.example` documented.
 9. The reference project lives only on the owner's machine (`C:\Project\store-inventory\miniProject`). If you cannot access it, ask the owner for files. Use it for behaviour and design reference, not as code to copy blindly.
+10. **Run the same checks CI runs before pushing.**
+    - Backend, in `backend/`: `ruff check .`, `ruff format --check .`, `mypy`, `pytest`.
+    - Frontend, in `frontend/`: `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 
-**Current next step:** answer the five final Batch 10 questions in [§14](#14-open-questions). Then implement P1 on `feat/p1-scaffold` and deliver it through a PR.
+    Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
+
+**Current next step:** P1 is committed locally. After the owner restarts Windows and confirms, follow the D112 order in [§13](#13-pending-tasks):
+1. push `feat/p1-scaffold`;
+2. run `gh pr create`;
+3. apply the `gh repo edit` settings;
+4. verify Docker locally;
+5. squash-merge only when CI passes and Docker runs.
+
+Then ask the P2 (authentication and policies) question batch.
 
 ## License
 

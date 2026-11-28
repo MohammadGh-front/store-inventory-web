@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–10 are complete (D1–D112). P1 (scaffold) is committed locally on `feat/p1-scaffold`. Its native checks, code review, and visual QA pass. Still pending, in the D112 order after the owner restarts Windows: push, `gh pr create`, the repository settings, local Docker verification, then a squash merge once CI passes. Next: the P2 (authentication and policies) question batch. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 complete. Batches 1–10 are complete (D1–D113). P1 (scaffold) is committed as `a7bb1c0` on `feat/p1-scaffold`; native checks, code review, and visual QA pass. P1 delivery is in progress: publish the branch, open a PR, apply the approved repository settings, verify Docker locally, and squash-merge only after both Docker and CI pass. Next: the P2 (authentication and policies) question batch. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -487,29 +487,28 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - Docker Desktop local setup, P1 CI checks, the feature-branch/PR workflow, and the P1 health/Alembic baseline (D103–D106).
   - Dev Containers, Windows-drive polling, the health endpoint contract, Vitest in P1, and the `gh` delivery workflow (D107–D111).
   - Added the local setup guide ([§4.3](#43-developer-local-machine-setup-windows)), the Git Delivery Workflow ([§4.4](#44-git-delivery-workflow)), and `AGENTS.md`.
-- P1 scaffold code prepared on `feat/p1-scaffold`:
+- P1 scaffold implemented and committed as `a7bb1c0` on `feat/p1-scaffold`:
   - backend: FastAPI `/api/health`, settings, async DB, Alembic baseline, and pytest;
   - frontend: Vite/React/TS RTL app shell with tokens, light/dark mode, and Vitest;
   - infra: Dockerfiles, Compose base and override, nginx, Dev Containers, `.vscode`, and CI.
 
-  Native lint/type/test/build checks pass: backend 9 tests, frontend 24 tests. An independent code review found no critical or major issues, and the minor findings were fixed. Visual QA covered 320px, 390px, 1023px, and 1280px widths, both color modes, the drawer focus and keyboard behaviour, and theme persistence. Docker verification and PR delivery are pending ([§13](#13-pending-tasks)).
+  Native lint/type/test/build checks pass: backend 9 tests, frontend 24 tests. An independent code review found no critical or major issues, and its minor findings were fixed and re-tested. Visual QA covered 320px, 390px, 1023px, and 1280px widths, both color modes, drawer focus and keyboard behaviour, and theme persistence. Docker verification and PR delivery remain pending ([§13](#13-pending-tasks)).
 
 ## 13. Pending tasks
 
-- **P1 delivery** (D112). P1 is committed locally on `feat/p1-scaffold`. After the owner restarts Windows and confirms that `docker` and `gh` work:
-  1. Push: `git push -u origin feat/p1-scaffold`.
-  2. Open the PR with `gh pr create`.
-  3. With `gh repo edit`, apply the repository settings the owner approved:
+- **P1 delivery** (D113). P1 is committed as `a7bb1c0` on `feat/p1-scaffold`. The owner approved pushing now; after the push:
+  1. Open a PR to `main` with `gh pr create`.
+  2. With `gh repo edit`, apply the repository settings the owner approved:
      - allow only squash merging and automatically delete head branches;
      - set the description;
      - add the topics inventory-management, fastapi, react, postgresql, rtl, persian.
-  4. Verify the Docker workflow in [§4.3](#43-developer-local-machine-setup-windows):
+  3. Verify the Docker workflow in [§4.3](#43-developer-local-machine-setup-windows):
      - `docker compose config` and `up -d --build`;
      - healthy services, `alembic upgrade head`, and `/api/health`;
      - hot reload on both services;
      - the production `-f docker-compose.yml` build plus nginx routing.
-  5. Verify that the Dev Containers attach.
-  6. Run `gh pr checks --watch`. Merge with `gh pr merge --squash --delete-branch` only if CI passes **and** Docker runs locally ([§4.4](#44-git-delivery-workflow)).
+     - Verify that the Dev Containers attach.
+  4. Run `gh pr checks --watch`. Merge with `gh pr merge --squash --delete-branch` only if CI passes **and** Docker runs locally ([§4.4](#44-git-delivery-workflow)).
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Next: after P1 merges, ask the P2 (authentication and policies) question batch.
 - Then phases P2–P10.
@@ -634,6 +633,7 @@ None at the moment. The five final Batch 10 questions (IDE tooling, clone locati
 | D110 | Vitest is set up in P1 for consistency with D36/D45: `vitest`, `@testing-library/react`, `jsdom`, Vitest config in `vite.config.ts`, and a basic `App.test.tsx` that renders the shell and finds «داشبورد». Frontend CI adds `pnpm test` (refines D104). |
 | D111 | The owner installed and authenticated the GitHub CLI. Agents deliver every change with `gh pr create`, `gh pr checks --watch`, and `gh pr merge --squash --delete-branch`, merging only when every check passes ([§4.4](#44-git-delivery-workflow)). The golden rule is also recorded in `AGENTS.md`. |
 | D112 | P1 delivery order: commit P1 locally on `feat/p1-scaffold` before the owner restarts Windows, with no push, `gh`, or Docker before the restart. After the owner confirms the restart:<br>1. `git push -u origin feat/p1-scaffold`;<br>2. `gh pr create`;<br>3. apply the repository settings from [§13](#13-pending-tasks) with `gh repo edit`: squash-only merging, automatic head-branch deletion, description, and topics;<br>4. verify the Docker build locally with `docker compose up -d --build`.<br>Merge only when CI passes **and** the containers run locally. |
+| D113 | The owner authorized pushing P1 commit `a7bb1c0` on `feat/p1-scaffold` before Docker verification. After pushing, create the PR, apply the approved repository settings, verify Docker locally, and wait for CI. Merge only if both Docker and CI pass. This updates D112's pause-on-restart gate for the current delivery; do not infer permission for unrelated external actions. |
 
 ## 16. Instructions for the next agent
 
@@ -657,12 +657,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** P1 is committed locally. After the owner restarts Windows and confirms, follow the D112 order in [§13](#13-pending-tasks):
-1. push `feat/p1-scaffold`;
-2. run `gh pr create`;
-3. apply the `gh repo edit` settings;
-4. verify Docker locally;
-5. squash-merge only when CI passes and Docker runs.
+**P1 delivery sequence:** push P1 commit `a7bb1c0` on `feat/p1-scaffold` (the owner has authorized the push), then follow D113 and [§13](#13-pending-tasks): create the PR, apply the approved repository settings, verify Docker locally, and squash-merge only when CI and Docker both pass.
 
 Then ask the P2 (authentication and policies) question batch.
 

@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 and P1 complete. Batches 1–13 are complete (D1–D127). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in its question phase on `feat/p2-auth`; no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 and P1 complete. Batches 1–14 are complete (D1–D131). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in its question phase on `feat/p2-auth`; no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -319,6 +319,7 @@ Rules:
 ### Other entities (to be detailed)
 - `User` (username in Persian or Latin letters, display name, password hash, role, active flag, must-change-password flag, timestamps; D118–D119)
 - `RefreshSession` (hashed refresh-token identifier, user, expiry, revoked timestamp; at most 3 active per user, D116)
+- `SecurityEvent` (event type, account, timestamp, source address; Developer-only, D129)
 - `ProductHistory` (product, actor, action, field-level diff, timestamp)
 - `Setting` (key/value policy settings with audit)
 - `NotificationOutbox` (Bale message queue)
@@ -505,10 +506,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 11 (P2 accounts and sessions) answered and recorded (D116–D119): 3-device limit, password change signs out other devices, display names, and Persian or Latin usernames.
 - Q&A batch 12 (P2 usernames and session rules) answered and recorded (D120–D123): look-alike usernames are one account, Developer CLI actions cut sessions off immediately, sessions renew on use, and lockout covers the whole account.
 - Q&A batch 13 (P2 request protection and login rules) answered and recorded (D124–D127): Strict cookies with an Origin and custom-header check for CSRF, forced password change at first login, Staff writes to Code or Supplier are rejected, and the lockout message shows the remaining time.
+- Q&A batch 14 (P2 CLI, event log, and screens) answered and recorded (D128–D131): the CLI command set including a guarded `delete-user`, a Developer-only security event log in the database, the login page at `/`, and no device-management UI.
 
 ## 13. Pending tasks
 
-- **P2 question batches** on `feat/p2-auth`: batches 11–13 are recorded. Still to ask before any P2 code: Developer CLI commands, the RBAC policy map, the security event log, and the login and change-password screens.
+- **P2 question batches** on `feat/p2-auth`: batches 11–14 are recorded. Still to ask before any P2 code: one short batch on the remaining screen behaviour (pages a role cannot open, landing page after login, editing one's own display name) and how P2 is delivered (one pull request or several).
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Then phases P2–P10.
 
@@ -518,7 +520,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111.
 
-The P2 (authentication and policies) question batches are in progress; batches 11–13 are answered (D116–D127) and the remaining topics are listed in [§13](#13-pending-tasks).
+The P2 (authentication and policies) question batches are in progress; batches 11–14 are answered (D116–D131) and the remaining topics are listed in [§13](#13-pending-tasks).
 
 ## 15. Decisions log
 
@@ -651,6 +653,10 @@ The P2 (authentication and policies) question batches are in progress; batches 1
 | D125 | An account created from the Developer CLI must change its password at first login, the same rule as after a reset (D51). This includes the first Admin. |
 | D126 | A Staff request that includes Code or Supplier is **rejected** as a whole and nothing is saved; the fields are not silently dropped. This resolves the "ignored or rejected" wording in §3.1 and §7. |
 | D127 | Login errors: a wrong username or password always shows the same generic message. A locked account (D123) shows that it is locked and how many minutes remain. |
+| D128 | Developer CLI account commands for P2 (finalizes D57), all run as `docker compose exec backend python manage.py <command>`: `create-admin <username>`, `create-user <username> --role staff\|admin`, `list-users`, `set-role <username> staff\|admin`, `set-display-name <username>`, `deactivate <username>`, `activate <username>`, `reset-password <username>`, `unlock <username>`, and `delete-user <username>`. `delete-user` exists to fix mistakes such as a typo in a new username; it **refuses** to delete an account that has any change history, so audit records never lose their author. Accounts with history are deactivated instead. |
+| D129 | Security events (logins, failed logins, lockouts, password changes, and CLI account actions) are stored in a database table. Only the Developer reads them, through a CLI command. There is no security log in the Admin UI, consistent with D54. |
+| D130 | The site's main address (`/`) shows the **login page** to anyone who is not logged in. The public catalog is reached only through `/catalog` or its QR code (D88). |
+| D131 | No device-management UI in the initial release. The Profile page does not list logged-in devices; the 3-device limit (D116) and sign-out on password change (D117) cover it. |
 
 ## 16. Instructions for the next agent
 

@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 and P1 complete. Batches 1–12 are complete (D1–D123). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in its question phase on `feat/p2-auth`; no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 and P1 complete. Batches 1–13 are complete (D1–D127). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in its question phase on `feat/p2-auth`; no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -75,7 +75,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
    - **Guest:** unauthenticated, read-only public catalog. No session or token. Code and Supplier are never public.
 3. **Products:** create, read, update, and delete; optional single image; three non-negative integer prices (purchase, retail, wholesale) in Toman, each with its own Jalali date. Admin and Staff can view/edit/search/export all three prices and their dates; Guest can see only retail and wholesale prices. New products default all three dates to today's Jalali date. When a price changes, its own date defaults to today, can be manually overridden for historical data entry, and the other price dates remain unchanged. The backend accepts Jalali date strings and normalizes them to Gregorian `YYYY-MM-DD` for PostgreSQL storage.
 4. **Field-level confidentiality (Code, Supplier):** hidden from Staff **everywhere** and never exposed to Guest:
-   - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and ignored or rejected if Staff sends them.
+   - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and a Staff request that sends them is rejected as a whole (D126).
    - UI: no columns, inputs, filters, or placeholders.
    - Excel export: columns are removed from the file generated for Staff; Guest has no export endpoint access.
    - Search: Staff queries never match Code or Supplier. Numeric queries match only visible numeric fields (e.g. prices).
@@ -371,7 +371,7 @@ Rules:
 - **Authorization (RBAC):** roles `admin`, `staff`, and unauthenticated `guest`. Permissions are defined in a single extensible policy map (role → allowed actions), not inline `if role == ...` checks. Guest has public read-only catalog access, with no session or token. Keep the model extensible for a future Read-Only Viewer.
 - **Field-level security:** one policy definition (role → hidden fields) drives:
   1. response serialization (fields omitted),
-  2. input validation (Staff writes to hidden fields are ignored or rejected),
+  2. input validation (a Staff write to a hidden field rejects the whole request, D126),
   3. search (hidden fields excluded from query construction),
   4. Excel export columns,
   5. history filtering,
@@ -379,7 +379,7 @@ Rules:
 - **Developer-only configuration:** password complexity, failed-login threshold and lockout duration, JWT secret, and database credentials are set through `.env`/backend configuration, never the App Admin UI.
 - **Admin operational settings:** Bale token/chat ID, backup schedule/retention, optional S3 endpoint/bucket/access credentials, and optional catalog visibility are managed through the Admin UI and persisted in the database. S3 credentials are encrypted with Fernet using a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory and mask saved secrets in the UI.
 - **Transport:** use self-signed HTTPS by server IP until a domain is available; browsers will show a certificate warning. Never silently send authenticated traffic over plain HTTP. Once a domain exists, use a trusted certificate as described in [§4.2](#42-adding-a-domain-and-https-later); secure headers via Nginx; CORS restricted.
-- **Cookie security:** use `Secure`, `HttpOnly`, and appropriate `SameSite` attributes. Because cookies authenticate requests automatically, protect state-changing endpoints against CSRF (exact mechanism to be selected during implementation).
+- **Cookie security:** use `Secure`, `HttpOnly`, and `SameSite=Strict` attributes. Because cookies authenticate requests automatically, protect state-changing endpoints against CSRF with an `Origin` check and a required custom request header (D124).
 - **Secrets:** never committed. A `.env.example` documents the variables.
 - **Auditing:** product changes and security-relevant admin actions are logged.
 
@@ -504,10 +504,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - P1 merged on 2026-11-29 (D115): the owner confirmed that both Dev Containers attach, CI passed on the final commit, and PR #1 was squash-merged into `main` as `7faa875`. The `feat/p1-scaffold` branch is deleted.
 - Q&A batch 11 (P2 accounts and sessions) answered and recorded (D116–D119): 3-device limit, password change signs out other devices, display names, and Persian or Latin usernames.
 - Q&A batch 12 (P2 usernames and session rules) answered and recorded (D120–D123): look-alike usernames are one account, Developer CLI actions cut sessions off immediately, sessions renew on use, and lockout covers the whole account.
+- Q&A batch 13 (P2 request protection and login rules) answered and recorded (D124–D127): Strict cookies with an Origin and custom-header check for CSRF, forced password change at first login, Staff writes to Code or Supplier are rejected, and the lockout message shows the remaining time.
 
 ## 13. Pending tasks
 
-- **P2 question batches** on `feat/p2-auth`: batches 11 and 12 (accounts, usernames, and sessions) are recorded. Still to ask before any P2 code: CSRF and cookie settings, Developer CLI commands, the RBAC policy map and Staff writes to hidden fields, and the login and change-password screens.
+- **P2 question batches** on `feat/p2-auth`: batches 11–13 are recorded. Still to ask before any P2 code: Developer CLI commands, the RBAC policy map, the security event log, and the login and change-password screens.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Then phases P2–P10.
 
@@ -517,7 +518,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111.
 
-The P2 (authentication and policies) question batches are in progress; batches 11 and 12 are answered (D116–D123) and the remaining topics are listed in [§13](#13-pending-tasks).
+The P2 (authentication and policies) question batches are in progress; batches 11–13 are answered (D116–D127) and the remaining topics are listed in [§13](#13-pending-tasks).
 
 ## 15. Decisions log
 
@@ -646,6 +647,10 @@ The P2 (authentication and policies) question batches are in progress; batches 1
 | D121 | A Developer CLI password reset, deactivation, or role change takes effect **immediately**: all of that account's sessions are revoked and its next request is refused. The server checks the account's state on every authenticated request instead of trusting the access token until it expires. |
 | D122 | The 7-day refresh session **renews on use** (sliding): each refresh extends it by 7 days, so only 7 days of inactivity logs a device out. There is no absolute cap (refines D49). |
 | D123 | The lockout in D52 applies to the **whole account**: 5 wrong passwords lock it for 15 minutes from every device and address. The Developer can unlock an account from the CLI. |
+| D124 | CSRF protection (selects the mechanism left open in D49): auth cookies are `SameSite=Strict`, the server checks the `Origin` of every state-changing request, and such requests must carry a custom header that only the app's own frontend sends. No CSRF token is issued. |
+| D125 | An account created from the Developer CLI must change its password at first login, the same rule as after a reset (D51). This includes the first Admin. |
+| D126 | A Staff request that includes Code or Supplier is **rejected** as a whole and nothing is saved; the fields are not silently dropped. This resolves the "ignored or rejected" wording in §3.1 and §7. |
+| D127 | Login errors: a wrong username or password always shows the same generic message. A locked account (D123) shows that it is locked and how many minutes remain. |
 
 ## 16. Instructions for the next agent
 

@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–10 are complete (D1–D114). P1 (scaffold) is on `feat/p1-scaffold` as PR #1; native checks, code review, visual QA, CI, and the local Docker verification pass, and the approved repository settings are applied (D114). Remaining before the squash-merge: the owner confirms that the Dev Containers attach in VS Code. Next: the P2 (authentication and policies) question batch. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 and P1 complete. Batches 1–10 are complete (D1–D115). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in its question phase on `feat/p2-auth`; no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -446,7 +446,7 @@ Rules:
 ## 11. Implementation phases and checklist
 
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
-- [ ] **P1: Scaffold** (branch `feat/p1-scaffold`, delivered by PR per D105). Includes:
+- [x] **P1: Scaffold** (merged as `7faa875` through PR #1, D115). Includes:
   - containerized FastAPI/Vite/PostgreSQL development with hot reload;
   - `/api/health` and the Alembic/ORM baseline;
   - the Persian RTL app shell with responsive placeholder cards and routes, fonts, tokens, and light/dark mode;
@@ -501,21 +501,19 @@ Each phase starts with a numbered question batch to the project owner (see [§16
     - dev: all services healthy, `alembic upgrade head` applies `0001_baseline`, `/api/health` returns 200 directly and through the Vite proxy, and 503 while `db` is stopped;
     - dev: hot reload works on backend and frontend within about 2 seconds;
     - prod (`-f docker-compose.yml`): nginx serves the RTL app with security headers and gzip, proxies `/api/health`, and falls back to `index.html` for client routes; backend and database ports are not reachable from the host.
+- P1 merged on 2026-11-29 (D115): the owner confirmed that both Dev Containers attach, CI passed on the final commit, and PR #1 was squash-merged into `main` as `7faa875`. The `feat/p1-scaffold` branch is deleted.
 
 ## 13. Pending tasks
 
-- **P1 delivery** (D113, D114). PR #1 is open; CI and the local Docker verification pass.
-  1. The owner verifies in VS Code that both Dev Containers attach (`.devcontainer/backend` and `.devcontainer/frontend`). This needs the VS Code UI, so an agent cannot check it.
-  2. Merge with `gh pr merge --squash --delete-branch` once the owner confirms and CI is still green ([§4.4](#44-git-delivery-workflow)).
+- **P2 question batch** on `feat/p2-auth`: the owner answers the numbered P2 questions; record the answers as decisions before writing any P2 code.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
-- Next: after P1 merges, ask the P2 (authentication and policies) question batch.
 - Then phases P2–P10.
 
 ## 14. Open questions
 
 1. **Docker Hub access (for P10):** during the P1 Docker verification, Docker Hub (`registry-1.docker.io`, `auth.docker.io`) refused image pulls from the owner's network with `403 Forbidden` on several attempts before a later attempt succeeded. Four base images come from Docker Hub (`postgres:16-alpine`, `python:3.12-slim`, `node:24-alpine`, `nginx:stable-alpine`). Decide how the production VPS in Iran pulls them: a registry mirror, pre-loaded images, or another route.
 
-The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111. The next question batch is P2 (authentication and policies), asked after P1 merges.
+The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111. The P2 (authentication and policies) question batch is with the owner; its questions are added here once asked and removed as they are answered.
 
 ## 15. Decisions log
 
@@ -635,6 +633,7 @@ The five final Batch 10 questions (IDE tooling, clone location, health endpoint,
 | D112 | P1 delivery order: commit P1 locally on `feat/p1-scaffold` before the owner restarts Windows, with no push, `gh`, or Docker before the restart. After the owner confirms the restart:<br>1. `git push -u origin feat/p1-scaffold`;<br>2. `gh pr create`;<br>3. apply the repository settings from [§13](#13-pending-tasks) with `gh repo edit`: squash-only merging, automatic head-branch deletion, description, and topics;<br>4. verify the Docker build locally with `docker compose up -d --build`.<br>Merge only when CI passes **and** the containers run locally. |
 | D113 | The owner authorized pushing P1 commit `a7bb1c0` on `feat/p1-scaffold` before Docker verification; the branch and progress update have been pushed. Next create the PR, apply the approved repository settings, verify Docker locally, and wait for CI. Merge only if both Docker and CI pass. This updates D112's pause-on-restart gate for the current delivery; do not infer permission for unrelated external actions. |
 | D114 | P1 delivery record (2026-11-29). The owner approved opening PR #1 and applying the repository settings; both are done. The description is the README's opening sentence, since no wording was recorded earlier. CI failed once because `astral-sh/setup-uv` publishes no `v10` tag; the action is pinned to `@v10.4.0`. Pin third-party actions to a tag that exists and verify it before pushing. Docker verification passed for development and production from a clone at `F:\Projects\store-inventory-web` (still a Windows drive, as D108 requires). Dev Containers attach is left for the owner to confirm before the merge. |
+| D115 | P1 is complete (2026-11-29). The owner confirmed that both Dev Containers attach in VS Code and approved the merge. PR #1 was squash-merged into `main` as `7faa875` with both CI checks passing on the final commit, and `feat/p1-scaffold` was deleted. P2 starts on `feat/p2-auth` with a question batch; no P2 code is written before the answers are recorded. |
 
 ## 16. Instructions for the next agent
 
@@ -658,7 +657,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** the owner confirms that the Dev Containers attach, then squash-merge PR #1 ([§13](#13-pending-tasks)). After the merge, ask the P2 question batch.
+**Current next step:** on `feat/p2-auth`, get the owner's answers to the P2 (authentication and policies) question batch and record them as decisions. Then implement P2.
 
 Then ask the P2 (authentication and policies) question batch.
 

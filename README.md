@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 and P1 complete. Batches 1–14 are complete (D1–D131). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in its question phase on `feat/p2-auth`; no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 and P1 complete. Batches 1–15 are complete (D1–D135). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) has finished its question phase on `feat/p2-auth` and is ready to implement, backend first (D135); no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -507,10 +507,13 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 12 (P2 usernames and session rules) answered and recorded (D120–D123): look-alike usernames are one account, Developer CLI actions cut sessions off immediately, sessions renew on use, and lockout covers the whole account.
 - Q&A batch 13 (P2 request protection and login rules) answered and recorded (D124–D127): Strict cookies with an Origin and custom-header check for CSRF, forced password change at first login, Staff writes to Code or Supplier are rejected, and the lockout message shows the remaining time.
 - Q&A batch 14 (P2 CLI, event log, and screens) answered and recorded (D128–D131): the CLI command set including a guarded `delete-user`, a Developer-only security event log in the database, the login page at `/`, and no device-management UI.
+- Q&A batch 15 (P2 screen behaviour and delivery) answered and recorded (D132–D135): a Persian no-access page, return to the requested page after login, Developer-only display names, and delivery as two pull requests. The P2 question phase is complete (D116–D135).
 
 ## 13. Pending tasks
 
-- **P2 question batches** on `feat/p2-auth`: batches 11–14 are recorded. Still to ask before any P2 code: one short batch on the remaining screen behaviour (pages a role cannot open, landing page after login, editing one's own display name) and how P2 is delivered (one pull request or several).
+- **P2 implementation** (D116–D135); the question phase is complete.
+  1. Backend pull request on `feat/p2-auth`: accounts, login/refresh/logout API, CLI, security events, the RBAC and field-visibility policy module, and tests.
+  2. Frontend pull request on `feat/p2-auth-frontend`, after the backend merges: login, password change, Profile, no-access page, and route guards.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Then phases P2–P10.
 
@@ -520,7 +523,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111.
 
-The P2 (authentication and policies) question batches are in progress; batches 11–14 are answered (D116–D131) and the remaining topics are listed in [§13](#13-pending-tasks).
+The P2 (authentication and policies) question batches 11–15 are answered (D116–D135). No P2 questions are open.
 
 ## 15. Decisions log
 
@@ -657,6 +660,10 @@ The P2 (authentication and policies) question batches are in progress; batches 1
 | D129 | Security events (logins, failed logins, lockouts, password changes, and CLI account actions) are stored in a database table. Only the Developer reads them, through a CLI command. There is no security log in the Admin UI, consistent with D54. |
 | D130 | The site's main address (`/`) shows the **login page** to anyone who is not logged in. The public catalog is reached only through `/catalog` or its QR code (D88). |
 | D131 | No device-management UI in the initial release. The Profile page does not list logged-in devices; the 3-device limit (D116) and sign-out on password change (D117) cover it. |
+| D132 | Pages a role cannot use: their navigation links are hidden, and opening such an address directly shows a short Persian no-access page («شما به این بخش دسترسی ندارید») with a button back to the dashboard. The server refuses the data with `403 Forbidden` regardless of what the frontend shows. |
+| D133 | After login, a user who was sent to the login page from a specific page returns to that page; otherwise they land on the dashboard. An expired 15-minute access token is renewed silently from the refresh session and does not interrupt the user; the login page appears only when the refresh session has expired or been revoked. |
+| D134 | Only the Developer changes a display name, with `set-display-name` (D128). The Profile page is read-only apart from the password change, so names in change history cannot be altered by their owners. |
+| D135 | P2 is delivered as **two pull requests**. First the backend on `feat/p2-auth`: accounts, login/refresh/logout API, CLI, security events, the RBAC and field-visibility policy module, and tests. After it merges, the frontend on `feat/p2-auth-frontend`: login, forced and voluntary password change, Profile, no-access page, and route guards. |
 
 ## 16. Instructions for the next agent
 
@@ -680,7 +687,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** on `feat/p2-auth`, get the owner's answers to the P2 (authentication and policies) question batch and record them as decisions. Then implement P2.
+**Current next step:** implement the P2 backend on `feat/p2-auth` (D116–D135) and deliver it as the first of two pull requests (D135). Then build the P2 frontend on `feat/p2-auth-frontend`.
 
 Then ask the P2 (authentication and policies) question batch.
 

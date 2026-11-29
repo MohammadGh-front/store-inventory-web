@@ -1,0 +1,33 @@
+import { Moon, Sun } from 'lucide-react'
+import { useState } from 'react'
+import { updateThemeColor } from '../theme'
+
+export function ThemeToggle() {
+  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'))
+
+  function toggleTheme() {
+    const nextIsDark = !isDark
+    document.documentElement.classList.toggle('dark', nextIsDark)
+    updateThemeColor(nextIsDark)
+    setIsDark(nextIsDark)
+    try {
+      window.localStorage.setItem('store-inventory-theme', nextIsDark ? 'dark' : 'light')
+    } catch {
+      // The theme still works when the browser blocks storage.
+    }
+  }
+
+  const Icon = isDark ? Sun : Moon
+
+  return (
+    <button
+      type="button"
+      aria-label="حالت تاریک"
+      aria-pressed={isDark}
+      onClick={toggleTheme}
+      className="focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-charcoal/10 dark:hover:bg-text-dark/10"
+    >
+      <Icon size={21} aria-hidden="true" />
+    </button>
+  )
+}

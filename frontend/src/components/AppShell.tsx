@@ -1,0 +1,118 @@
+import { Boxes, Menu, Plus, UserRound } from 'lucide-react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router'
+import { desktopSecondaryNavigation, primaryNavigation } from '../navigation'
+import { MobileDrawer } from './MobileDrawer'
+import { NavigationLinks } from './NavigationLinks'
+import { ThemeToggle } from './ThemeToggle'
+
+interface AppShellProps {
+  title: string
+  children: ReactNode
+}
+
+export function AppShell({ title, children }: AppShellProps) {
+  const location = useLocation()
+  const [drawerRoute, setDrawerRoute] = useState<string | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const closeDrawer = useCallback(() => setDrawerRoute(null), [])
+
+  if (drawerRoute !== null && drawerRoute !== location.key) {
+    setDrawerRoute(null)
+  }
+  const drawerOpen = drawerRoute === location.key
+
+  return (
+    <>
+      <div inert={drawerOpen} aria-hidden={drawerOpen ? true : undefined}>
+        <a
+          href="#main-content"
+          className="focus-ring fixed start-4 top-4 z-50 -translate-y-24 rounded-xl bg-accent px-4 py-3 font-bold text-on-accent focus:translate-y-0"
+        >
+          پرش به محتوای اصلی
+        </a>
+        <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 flex-col border-e border-text-dark/10 bg-charcoal text-text-dark lg:flex">
+          <Link
+            to="/"
+            className="focus-ring-on-dark mx-4 mb-6 mt-6 flex min-h-14 items-center gap-3 rounded-xl px-3"
+            aria-label="موجودی فروشگاه، داشبورد"
+          >
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent">
+              <Boxes size={24} aria-hidden="true" />
+            </span>
+            <span className="text-base font-bold">موجودی فروشگاه</span>
+          </Link>
+          <nav aria-label="ناوبری اصلی" className="space-y-2 px-4">
+            <NavigationLinks items={primaryNavigation} />
+          </nav>
+          <nav
+            aria-label="مدیریت سیستم"
+            className="mx-4 mt-7 space-y-2 border-t border-text-dark/15 pt-5"
+          >
+            <NavigationLinks items={desktopSecondaryNavigation} />
+          </nav>
+          <div className="mx-7 mt-auto border-t border-text-dark/15 py-5 text-xs leading-6 text-slate-400">
+            مدیریت کالاها و موجودی فروشگاه
+          </div>
+        </aside>
+        <div className="min-h-dvh lg:ms-64">
+          <header className="sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal">
+            <div className="flex min-h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:min-h-20 lg:px-8">
+              <span className="min-w-0 text-sm font-bold leading-6 sm:text-base">{title}</span>
+              <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-2">
+                <Link to="/products/new" className="add-product me-3 hidden lg:inline-flex">
+                  <Plus size={20} aria-hidden="true" />
+                  افزودن کالا
+                </Link>
+                <ThemeToggle />
+                <Link
+                  to="/profile"
+                  aria-label="پروفایل کاربر"
+                  className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-300 px-2 hover:bg-charcoal/10 dark:border-text-dark/25 dark:hover:bg-text-dark/10 sm:px-3"
+                >
+                  <UserRound size={21} aria-hidden="true" />
+                  <span className="hidden text-sm font-medium sm:inline">پروفایل</span>
+                </Link>
+                <button
+                  ref={triggerRef}
+                  type="button"
+                  aria-label="باز کردن منوی کاربری"
+                  aria-expanded={drawerOpen}
+                  aria-controls={drawerOpen ? 'mobile-drawer' : undefined}
+                  onClick={() => setDrawerRoute(location.key)}
+                  className="focus-ring flex size-11 items-center justify-center rounded-xl hover:bg-charcoal/10 dark:hover:bg-text-dark/10 lg:hidden"
+                >
+                  <Menu size={23} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </header>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto max-w-7xl px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] pt-6 focus:outline-none sm:px-6 sm:pt-8 lg:px-8 lg:pb-10"
+          >
+            {children}
+          </main>
+        </div>
+        <Link
+          to="/products/new"
+          aria-label="افزودن کالا"
+          className="add-product fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-30 min-h-12 gap-2 rounded-2xl shadow-lg sm:end-6 lg:hidden"
+        >
+          <Plus size={23} aria-hidden="true" />
+          افزودن کالا
+        </Link>
+        <nav
+          aria-label="ناوبری پایین"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[env(safe-area-inset-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden"
+        >
+          <div className="mx-auto grid max-w-lg grid-cols-4 gap-1">
+            <NavigationLinks items={primaryNavigation} variant="bottom" />
+          </div>
+        </nav>
+      </div>
+      {drawerOpen ? <MobileDrawer onClose={closeDrawer} triggerRef={triggerRef} /> : null}
+    </>
+  )
+}

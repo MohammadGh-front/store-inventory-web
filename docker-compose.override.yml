@@ -1,0 +1,37 @@
+# Development only; automatically merged unless -f docker-compose.yml is specified.
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  backend:
+    build:
+      target: dev
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./backend:/app
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    restart: unless-stopped
+    environment:
+      VITE_DEV_API_PROXY_TARGET: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      # Renew this dependency volume with `docker compose up -d --build -V`.
+      - /app/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      # service_started (not healthy) keeps the dev UI and editor usable while the backend is broken.
+      backend:
+        condition: service_started
+
+  nginx:
+    profiles:
+      - prod

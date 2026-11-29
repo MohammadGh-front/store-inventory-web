@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–10 are complete (D1–D113). P1 (scaffold) is committed as `a7bb1c0` and pushed on `feat/p1-scaffold`; native checks, code review, and visual QA pass. P1 delivery is in progress: open a PR, apply the approved repository settings, verify Docker locally, and squash-merge only after both Docker and CI pass. Next: the P2 (authentication and policies) question batch. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 complete. Batches 1–10 are complete (D1–D114). P1 (scaffold) is on `feat/p1-scaffold` as PR #1; native checks, code review, visual QA, CI, and the local Docker verification pass, and the approved repository settings are applied (D114). Remaining before the squash-merge: the owner confirms that the Dev Containers attach in VS Code. Next: the P2 (authentication and policies) question batch. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -492,30 +492,30 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - frontend: Vite/React/TS RTL app shell with tokens, light/dark mode, and Vitest;
   - infra: Dockerfiles, Compose base and override, nginx, Dev Containers, `.vscode`, and CI.
 
-  Native lint/type/test/build checks pass: backend 9 tests, frontend 24 tests. An independent code review found no critical or major issues, and its minor findings were fixed and re-tested. Visual QA covered 320px, 390px, 1023px, and 1280px widths, both color modes, drawer focus and keyboard behaviour, and theme persistence. Docker verification and PR delivery remain pending ([§13](#13-pending-tasks)).
+  Native lint/type/test/build checks pass: backend 9 tests, frontend 24 tests. An independent code review found no critical or major issues, and its minor findings were fixed and re-tested. Visual QA covered 320px, 390px, 1023px, and 1280px widths, both color modes, drawer focus and keyboard behaviour, and theme persistence.
+- P1 delivery steps completed on 2026-11-29 (D114):
+  - PR #1 opened from `feat/p1-scaffold` to `main`;
+  - repository settings applied: squash-only merging, automatic head-branch deletion, description, and topics;
+  - CI fixed and green: `astral-sh/setup-uv@v10` does not exist, so the action is pinned to `@v10.4.0` (`a73f028`);
+  - Docker verified locally, development and production:
+    - dev: all services healthy, `alembic upgrade head` applies `0001_baseline`, `/api/health` returns 200 directly and through the Vite proxy, and 503 while `db` is stopped;
+    - dev: hot reload works on backend and frontend within about 2 seconds;
+    - prod (`-f docker-compose.yml`): nginx serves the RTL app with security headers and gzip, proxies `/api/health`, and falls back to `index.html` for client routes; backend and database ports are not reachable from the host.
 
 ## 13. Pending tasks
 
-- **P1 delivery** (D113). P1 commit `a7bb1c0` and the progress update are pushed to `feat/p1-scaffold`.
-  1. Open a PR to `main` with `gh pr create`.
-  2. With `gh repo edit`, apply the repository settings the owner approved:
-     - allow only squash merging and automatically delete head branches;
-     - set the description;
-     - add the topics inventory-management, fastapi, react, postgresql, rtl, persian.
-  3. Verify the Docker workflow in [§4.3](#43-developer-local-machine-setup-windows):
-     - `docker compose config` and `up -d --build`;
-     - healthy services, `alembic upgrade head`, and `/api/health`;
-     - hot reload on both services;
-     - the production `-f docker-compose.yml` build plus nginx routing.
-     - Verify that the Dev Containers attach.
-  4. Run `gh pr checks --watch`. Merge with `gh pr merge --squash --delete-branch` only if CI passes **and** Docker runs locally ([§4.4](#44-git-delivery-workflow)).
+- **P1 delivery** (D113, D114). PR #1 is open; CI and the local Docker verification pass.
+  1. The owner verifies in VS Code that both Dev Containers attach (`.devcontainer/backend` and `.devcontainer/frontend`). This needs the VS Code UI, so an agent cannot check it.
+  2. Merge with `gh pr merge --squash --delete-branch` once the owner confirms and CI is still green ([§4.4](#44-git-delivery-workflow)).
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Next: after P1 merges, ask the P2 (authentication and policies) question batch.
 - Then phases P2–P10.
 
 ## 14. Open questions
 
-None at the moment. The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111. The next question batch is P2 (authentication and policies), asked after P1 merges.
+1. **Docker Hub access (for P10):** during the P1 Docker verification, Docker Hub (`registry-1.docker.io`, `auth.docker.io`) refused image pulls from the owner's network with `403 Forbidden` on several attempts before a later attempt succeeded. Four base images come from Docker Hub (`postgres:16-alpine`, `python:3.12-slim`, `node:24-alpine`, `nginx:stable-alpine`). Decide how the production VPS in Iran pulls them: a registry mirror, pre-loaded images, or another route.
+
+The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111. The next question batch is P2 (authentication and policies), asked after P1 merges.
 
 ## 15. Decisions log
 
@@ -634,6 +634,7 @@ None at the moment. The five final Batch 10 questions (IDE tooling, clone locati
 | D111 | The owner installed and authenticated the GitHub CLI. Agents deliver every change with `gh pr create`, `gh pr checks --watch`, and `gh pr merge --squash --delete-branch`, merging only when every check passes ([§4.4](#44-git-delivery-workflow)). The golden rule is also recorded in `AGENTS.md`. |
 | D112 | P1 delivery order: commit P1 locally on `feat/p1-scaffold` before the owner restarts Windows, with no push, `gh`, or Docker before the restart. After the owner confirms the restart:<br>1. `git push -u origin feat/p1-scaffold`;<br>2. `gh pr create`;<br>3. apply the repository settings from [§13](#13-pending-tasks) with `gh repo edit`: squash-only merging, automatic head-branch deletion, description, and topics;<br>4. verify the Docker build locally with `docker compose up -d --build`.<br>Merge only when CI passes **and** the containers run locally. |
 | D113 | The owner authorized pushing P1 commit `a7bb1c0` on `feat/p1-scaffold` before Docker verification; the branch and progress update have been pushed. Next create the PR, apply the approved repository settings, verify Docker locally, and wait for CI. Merge only if both Docker and CI pass. This updates D112's pause-on-restart gate for the current delivery; do not infer permission for unrelated external actions. |
+| D114 | P1 delivery record (2026-11-29). The owner approved opening PR #1 and applying the repository settings; both are done. The description is the README's opening sentence, since no wording was recorded earlier. CI failed once because `astral-sh/setup-uv` publishes no `v10` tag; the action is pinned to `@v10.4.0`. Pin third-party actions to a tag that exists and verify it before pushing. Docker verification passed for development and production from a clone at `F:\Projects\store-inventory-web` (still a Windows drive, as D108 requires). Dev Containers attach is left for the owner to confirm before the merge. |
 
 ## 16. Instructions for the next agent
 
@@ -657,7 +658,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** create a PR for the pushed `feat/p1-scaffold` branch, then follow D113 and [§13](#13-pending-tasks): apply the approved repository settings, verify Docker locally, and squash-merge only when CI and Docker both pass.
+**Current next step:** the owner confirms that the Dev Containers attach, then squash-merge PR #1 ([§13](#13-pending-tasks)). After the merge, ask the P2 question batch.
 
 Then ask the P2 (authentication and policies) question batch.
 

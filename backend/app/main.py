@@ -1,11 +1,18 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response, status
+from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.db.session import dispose_engine
+
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+CSRF_HEADER = "X-Requested-With"
+CSRF_HEADER_VALUE = "XMLHttpRequest"
 
 
 @asynccontextmanager
@@ -16,9 +23,32 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await dispose_engine()
 
 
+async def csrf_guard(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Refuse state-changing requests that did not come from our own frontend (D124).
+
+    A cross-site page cannot set a custom header without a CORS preflight (none is
+    allowed here), and its Origin never equals our Host. The reverse proxy must pass
+    the browser's Host header through unchanged.
+    """
+    if request.method not in _SAFE_METHODS:
+        origin = urlsplit(request.headers.get("origin", "")).netloc.lower()
+        host = request.headers.get("host", "").lower()
+        same_origin = bool(origin) and origin == host
+        if not same_origin or request.headers.get(CSRF_HEADER) != CSRF_HEADER_VALUE:
+            return JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content={"detail": {"code": "csrf_failed"}},
+            )
+    return await call_next(request)
+
+
 def create_app() -> FastAPI:
     application = FastAPI(title="Store Inventory API", version=__version__, lifespan=lifespan)
+    application.middleware("http")(csrf_guard)
     application.include_router(health_router)
+    application.include_router(auth_router)
     return application
 
 

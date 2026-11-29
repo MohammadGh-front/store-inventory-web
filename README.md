@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 and P1 complete. Batches 1–11 are complete (D1–D119). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in its question phase on `feat/p2-auth`; no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 and P1 complete. Batches 1–12 are complete (D1–D123). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in its question phase on `feat/p2-auth`; no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -503,10 +503,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
     - prod (`-f docker-compose.yml`): nginx serves the RTL app with security headers and gzip, proxies `/api/health`, and falls back to `index.html` for client routes; backend and database ports are not reachable from the host.
 - P1 merged on 2026-11-29 (D115): the owner confirmed that both Dev Containers attach, CI passed on the final commit, and PR #1 was squash-merged into `main` as `7faa875`. The `feat/p1-scaffold` branch is deleted.
 - Q&A batch 11 (P2 accounts and sessions) answered and recorded (D116–D119): 3-device limit, password change signs out other devices, display names, and Persian or Latin usernames.
+- Q&A batch 12 (P2 usernames and session rules) answered and recorded (D120–D123): look-alike usernames are one account, Developer CLI actions cut sessions off immediately, sessions renew on use, and lockout covers the whole account.
 
 ## 13. Pending tasks
 
-- **P2 question batches** on `feat/p2-auth`: batch 11 (accounts and sessions) is recorded. Still to ask before any P2 code: username normalization, the remaining session rules (Developer reset, deactivation, role change), CSRF and cookie settings, Developer CLI commands, the RBAC policy map and Staff writes to hidden fields, and the login and change-password screens.
+- **P2 question batches** on `feat/p2-auth`: batches 11 and 12 (accounts, usernames, and sessions) are recorded. Still to ask before any P2 code: CSRF and cookie settings, Developer CLI commands, the RBAC policy map and Staff writes to hidden fields, and the login and change-password screens.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Then phases P2–P10.
 
@@ -514,9 +515,9 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 1. **Docker Hub access (for P10):** during the P1 Docker verification, Docker Hub (`registry-1.docker.io`, `auth.docker.io`) refused image pulls from the owner's network with `403 Forbidden` on several attempts before a later attempt succeeded. Four base images come from Docker Hub (`postgres:16-alpine`, `python:3.12-slim`, `node:24-alpine`, `nginx:stable-alpine`). Decide how the production VPS in Iran pulls them: a registry mirror, pre-loaded images, or another route.
 
-The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111. 2. **Username normalization (P2, follows D119):** with Persian or Latin usernames, decide which variants count as the same account: Arabic and Persian look-alikes (ي/ی, ك/ک), Persian and Latin digits, Latin letter case, and the zero-width non-joiner.
+The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111.
 
-The P2 (authentication and policies) question batches are in progress; batch 11 is answered (D116–D119) and the remaining topics are listed in [§13](#13-pending-tasks).
+The P2 (authentication and policies) question batches are in progress; batches 11 and 12 are answered (D116–D123) and the remaining topics are listed in [§13](#13-pending-tasks).
 
 ## 15. Decisions log
 
@@ -640,7 +641,11 @@ The P2 (authentication and policies) question batches are in progress; batch 11 
 | D116 | An account may be logged in on **up to 3 devices** at once. Each device has its own refresh session; when a fourth device logs in, the oldest session is revoked. |
 | D117 | When a user changes their own password, the device used for the change stays logged in and every other session of that account is revoked immediately. |
 | D118 | Each account has a **display name** (typically Persian, e.g. «علی رضایی») in addition to its login username. The Developer CLI asks for it at account creation. Change history and the app header show the display name. |
-| D119 | Login usernames may use **Persian or Latin** letters. Normalization rules that keep look-alike usernames from colliding are an open question ([§14](#14-open-questions)). |
+| D119 | Login usernames may use **Persian or Latin** letters. D120 defines how look-alike spellings are matched. |
+| D120 | Usernames are compared in a normalized form, so look-alike spellings are the same account: Arabic ي and ك equal Persian ی and ک, Persian/Arabic and Latin digits are equal, Latin letters are case-insensitive, and spaces and the zero-width non-joiner are ignored. The normalized form is unique in the database; the username as typed at creation is kept for display. |
+| D121 | A Developer CLI password reset, deactivation, or role change takes effect **immediately**: all of that account's sessions are revoked and its next request is refused. The server checks the account's state on every authenticated request instead of trusting the access token until it expires. |
+| D122 | The 7-day refresh session **renews on use** (sliding): each refresh extends it by 7 days, so only 7 days of inactivity logs a device out. There is no absolute cap (refines D49). |
+| D123 | The lockout in D52 applies to the **whole account**: 5 wrong passwords lock it for 15 minutes from every device and address. The Developer can unlock an account from the CLI. |
 
 ## 16. Instructions for the next agent
 

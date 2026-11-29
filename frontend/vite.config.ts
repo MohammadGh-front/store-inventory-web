@@ -8,7 +8,13 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     watch: { usePolling: true, interval: 1000 },
-    proxy: { '/api': process.env.VITE_DEV_API_PROXY_TARGET ?? 'http://backend:8000' },
+    proxy: {
+      '/api': {
+        target: process.env.VITE_DEV_API_PROXY_TARGET ?? 'http://backend:8000',
+        // Keep the browser's Host header: the API compares it with Origin for CSRF (D124).
+        changeOrigin: false,
+      },
+    },
   },
   test: {
     environment: 'jsdom',

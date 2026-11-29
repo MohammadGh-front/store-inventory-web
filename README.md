@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 complete. Batches 1–10 are complete (D1–D114). P1 (scaffold) is on `feat/p1-scaffold` as PR #1; native checks, code review, visual QA, CI, and the local Docker verification pass, and the approved repository settings are applied (D114). Remaining before the squash-merge: the owner confirms that the Dev Containers attach in VS Code. Next: the P2 (authentication and policies) question batch. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 and P1 complete. Batches 1–15 are complete (D1–D136). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in progress: the backend is built on `feat/p2-auth` (D136) and awaits its pull request and merge; the P2 frontend follows on `feat/p2-auth-frontend` (D135). Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -75,7 +75,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
    - **Guest:** unauthenticated, read-only public catalog. No session or token. Code and Supplier are never public.
 3. **Products:** create, read, update, and delete; optional single image; three non-negative integer prices (purchase, retail, wholesale) in Toman, each with its own Jalali date. Admin and Staff can view/edit/search/export all three prices and their dates; Guest can see only retail and wholesale prices. New products default all three dates to today's Jalali date. When a price changes, its own date defaults to today, can be manually overridden for historical data entry, and the other price dates remain unchanged. The backend accepts Jalali date strings and normalizes them to Gregorian `YYYY-MM-DD` for PostgreSQL storage.
 4. **Field-level confidentiality (Code, Supplier):** hidden from Staff **everywhere** and never exposed to Guest:
-   - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and ignored or rejected if Staff sends them.
+   - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and a Staff request that sends them is rejected as a whole (D126).
    - UI: no columns, inputs, filters, or placeholders.
    - Excel export: columns are removed from the file generated for Staff; Guest has no export endpoint access.
    - Search: Staff queries never match Code or Supplier. Numeric queries match only visible numeric fields (e.g. prices).
@@ -211,7 +211,7 @@ Local development runs entirely in Docker Compose (D97, D103). Editor tooling ru
   ```powershell
   Copy-Item .env.example .env
   ```
-  Development may keep the local defaults. Production must use strong, unique secrets. Compose stops with an error if `POSTGRES_PASSWORD` is missing.
+  Development may keep the local defaults. Production must use strong, unique secrets, including a freshly generated `JWT_SECRET` (the command is in `.env.example`). Compose stops with an error if `POSTGRES_PASSWORD` or `JWT_SECRET` is missing.
 - [ ] **4. Build and start the stack.**
   ```powershell
   docker compose up -d --build
@@ -224,10 +224,12 @@ Local development runs entirely in Docker Compose (D97, D103). Editor tooling ru
   - binds every port to `127.0.0.1` only.
 
   The production `nginx` service has the `prod` profile and does not start in development.
-- [ ] **5. Run the Alembic migrations inside the backend container.** The P1 baseline (`0001_baseline`) has no business tables.
+- [ ] **5. Run the Alembic migrations inside the backend container, then create the first Admin.** `0002_auth` adds the account, session, and security-event tables.
   ```powershell
   docker compose exec backend alembic upgrade head
+  docker compose exec backend python manage.py create-admin <username>
   ```
+  `create-admin` asks for a display name and a password; the account must change that password at its first login (D125). The other account commands are listed in [§7](#7-security-and-access-control-plan).
 - [ ] **6. Open the app.**
   - Frontend (Vite dev server): <http://localhost:5173>
   - API health: <http://localhost:8000/api/health>. It should return `{"status":"ok","version":"1.0.0","database":"connected"}`. The Vite dev server also proxies `/api` to the backend.
@@ -243,7 +245,7 @@ Local development runs entirely in Docker Compose (D97, D103). Editor tooling ru
 | Task | Command |
 |---|---|
 | Follow logs | `docker compose logs -f backend` |
-| Backend tests | `docker compose exec backend pytest` |
+| Backend tests | `docker compose exec backend pytest` (the auth tests create and use a separate `<POSTGRES_DB>_test` database, never the development data) |
 | Backend lint/format/type check | `docker compose exec backend ruff check .`, `docker compose exec backend ruff format --check .`, `docker compose exec backend mypy` |
 | Frontend lint | `docker compose exec frontend pnpm lint` |
 | Frontend type check | `docker compose exec frontend pnpm typecheck` |
@@ -317,8 +319,9 @@ Rules:
 - Product history records actor, timestamp, field, old value, and new value. Keep indefinitely and show on product detail. Admin and Staff can see purchase-price history; Staff receives no Code/Supplier history entries; Guest receives no history.
 
 ### Other entities (to be detailed)
-- `User` (username, password hash, role, active flag, must-change-password flag, timestamps)
-- `RefreshSession` (hashed refresh-token identifier, user, expiry, revoked timestamp)
+- `User` (username in Persian or Latin letters, display name, password hash, role, active flag, must-change-password flag, timestamps; D118–D119)
+- `RefreshSession` (one row per logged-in device: hashed refresh token, user, last-used time, expiry; at most 3 per user, D116; revoking a session deletes its row)
+- `SecurityEvent` (event type, account, timestamp, source address; Developer-only, D129)
 - `ProductHistory` (product, actor, action, field-level diff, timestamp)
 - `Setting` (key/value policy settings with audit)
 - `NotificationOutbox` (Bale message queue)
@@ -367,11 +370,11 @@ Rules:
 
 > These policies **will change over time**. Keep them configurable, centralized, and documented here.
 
-- **Authentication:** JWT-based login in secure httpOnly cookies. Access token lifetime is 15 minutes; persistent refresh token lifetime is 7 days. Closing the browser does not log the user out before refresh expiry; explicit logout clears both tokens. Passwords are hashed with Argon2id (planned).
+- **Authentication:** JWT-based login in secure httpOnly cookies. Access token lifetime is 15 minutes; persistent refresh token lifetime is 7 days. Closing the browser does not log the user out before refresh expiry; explicit logout clears both tokens. Passwords are hashed with Argon2id.
 - **Authorization (RBAC):** roles `admin`, `staff`, and unauthenticated `guest`. Permissions are defined in a single extensible policy map (role → allowed actions), not inline `if role == ...` checks. Guest has public read-only catalog access, with no session or token. Keep the model extensible for a future Read-Only Viewer.
 - **Field-level security:** one policy definition (role → hidden fields) drives:
   1. response serialization (fields omitted),
-  2. input validation (Staff writes to hidden fields are ignored or rejected),
+  2. input validation (a Staff write to a hidden field rejects the whole request, D126),
   3. search (hidden fields excluded from query construction),
   4. Excel export columns,
   5. history filtering,
@@ -379,13 +382,30 @@ Rules:
 - **Developer-only configuration:** password complexity, failed-login threshold and lockout duration, JWT secret, and database credentials are set through `.env`/backend configuration, never the App Admin UI.
 - **Admin operational settings:** Bale token/chat ID, backup schedule/retention, optional S3 endpoint/bucket/access credentials, and optional catalog visibility are managed through the Admin UI and persisted in the database. S3 credentials are encrypted with Fernet using a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory and mask saved secrets in the UI.
 - **Transport:** use self-signed HTTPS by server IP until a domain is available; browsers will show a certificate warning. Never silently send authenticated traffic over plain HTTP. Once a domain exists, use a trusted certificate as described in [§4.2](#42-adding-a-domain-and-https-later); secure headers via Nginx; CORS restricted.
-- **Cookie security:** use `Secure`, `HttpOnly`, and appropriate `SameSite` attributes. Because cookies authenticate requests automatically, protect state-changing endpoints against CSRF (exact mechanism to be selected during implementation).
+- **Cookie security:** use `Secure`, `HttpOnly`, and `SameSite=Strict` attributes. Because cookies authenticate requests automatically, protect state-changing endpoints against CSRF with an `Origin` check and a required custom request header (D124).
 - **Secrets:** never committed. A `.env.example` documents the variables.
 - **Auditing:** product changes and security-relevant admin actions are logged.
 
 **Password defaults:** minimum 8 characters, at least one uppercase letter, one lowercase letter, and one number; special character optional. Lock out after 5 failed attempts for 15 minutes. A successful login resets the counter. Password rules and lockout values are configurable through Developer-only environment/backend settings.
 
 **Account lifecycle:** only the Developer uses server-side CLI commands to create/deactivate accounts, change roles, and reset passwords. First Admin command: `docker compose exec backend python manage.py create-admin <username>`; it prompts for a password and stores only its hash. Reset command: `docker compose exec backend python manage.py reset-password <username>`. The Developer verifies identity and provides a temporary password securely; the account must change it at next login. No self-service reset, email/SMS reset, or App Admin password reset. Any logged-in user may change their own password after entering the current password.
+
+**Developer CLI (D128, D129):** run as `docker compose exec backend python manage.py <command>`.
+
+| Command | Effect |
+|---|---|
+| `create-admin <username>` | Create an Admin; asks for a display name and password |
+| `create-user <username> --role staff\|admin` | Create an account (default role: staff) |
+| `list-users` | Show every account with its role, state, and logged-in device count |
+| `set-role <username> staff\|admin` | Change the role and sign the account out everywhere |
+| `set-display-name <username>` | Change the display name |
+| `deactivate <username>` / `activate <username>` | Block or restore login; deactivating signs the account out |
+| `reset-password <username>` | Set a temporary password, clear any lockout, and sign the account out |
+| `unlock <username>` | Clear a failed-login lockout |
+| `delete-user <username>` | Delete a mistaken account; refused if it has change history |
+| `security-events [--limit N]` | Show the most recent security events |
+
+**API error codes:** auth endpoints return `{"detail": {"code": ...}}` with a stable code (`invalid_credentials`, `account_locked` with `retry_after_minutes`, `not_authenticated`, `forbidden`, `password_change_required`, `weak_password` with `problems`, `invalid_current_password`, `csrf_failed`). The frontend maps codes to Persian messages; the API returns no user-facing text.
 
 **MFA:** not in the initial release; keep the auth design extensible for TOTP later. Expected scale is 1–3 Admins and 5–10 Staff.
 
@@ -446,7 +466,7 @@ Rules:
 ## 11. Implementation phases and checklist
 
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
-- [ ] **P1: Scaffold** (branch `feat/p1-scaffold`, delivered by PR per D105). Includes:
+- [x] **P1: Scaffold** (merged as `7faa875` through PR #1, D115). Includes:
   - containerized FastAPI/Vite/PostgreSQL development with hot reload;
   - `/api/health` and the Alembic/ORM baseline;
   - the Persian RTL app shell with responsive placeholder cards and routes, fonts, tokens, and light/dark mode;
@@ -455,7 +475,7 @@ Rules:
   - the local setup guide ([§4.3](#43-developer-local-machine-setup-windows)).
 
   No authentication, API connection, real data, forms, or product features.
-- [ ] **P2: Auth and policies:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
+- [ ] **P2: Auth and policies** (backend built on `feat/p2-auth`, D136; frontend pending)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [ ] **P3: Products:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [ ] **P4: Search:** multi-word search with normalization, voice search
 - [ ] **P5: Admin:** Incomplete Products page, operational settings panel (no user management)
@@ -501,21 +521,36 @@ Each phase starts with a numbered question batch to the project owner (see [§16
     - dev: all services healthy, `alembic upgrade head` applies `0001_baseline`, `/api/health` returns 200 directly and through the Vite proxy, and 503 while `db` is stopped;
     - dev: hot reload works on backend and frontend within about 2 seconds;
     - prod (`-f docker-compose.yml`): nginx serves the RTL app with security headers and gzip, proxies `/api/health`, and falls back to `index.html` for client routes; backend and database ports are not reachable from the host.
+- P1 merged on 2026-11-29 (D115): the owner confirmed that both Dev Containers attach, CI passed on the final commit, and PR #1 was squash-merged into `main` as `7faa875`. The `feat/p1-scaffold` branch is deleted.
+- Q&A batch 11 (P2 accounts and sessions) answered and recorded (D116–D119): 3-device limit, password change signs out other devices, display names, and Persian or Latin usernames.
+- Q&A batch 12 (P2 usernames and session rules) answered and recorded (D120–D123): look-alike usernames are one account, Developer CLI actions cut sessions off immediately, sessions renew on use, and lockout covers the whole account.
+- Q&A batch 13 (P2 request protection and login rules) answered and recorded (D124–D127): Strict cookies with an Origin and custom-header check for CSRF, forced password change at first login, Staff writes to Code or Supplier are rejected, and the lockout message shows the remaining time.
+- Q&A batch 14 (P2 CLI, event log, and screens) answered and recorded (D128–D131): the CLI command set including a guarded `delete-user`, a Developer-only security event log in the database, the login page at `/`, and no device-management UI.
+- Q&A batch 15 (P2 screen behaviour and delivery) answered and recorded (D132–D135): a Persian no-access page, return to the requested page after login, Developer-only display names, and delivery as two pull requests. The P2 question phase is complete (D116–D135).
+- P2 backend built on `feat/p2-auth` (2026-11-29, D136):
+  - accounts, device sessions, and security events (`0002_auth` migration);
+  - `/api/auth` login, refresh, logout, me, and change-password, with lockout, the 3-device limit, and forced password change;
+  - CSRF guard, the `manage.py` Developer CLI, and the central policy module `app/core/policy.py`;
+  - 33 backend tests pass (24 new), including Staff/Guest never receiving Code or Supplier from the policy layer;
+  - verified against the running stacks: login, password change, refresh, and CLI commands in development (directly and through the Vite proxy) and through nginx in production, where a foreign origin or a missing header is refused.
+  - Fixed along the way: the Vite dev proxy rewrote `Host`, which made the CSRF check refuse every login in development; it now passes `Host` through, and nginx passes the full `$http_host`.
 
 ## 13. Pending tasks
 
-- **P1 delivery** (D113, D114). PR #1 is open; CI and the local Docker verification pass.
-  1. The owner verifies in VS Code that both Dev Containers attach (`.devcontainer/backend` and `.devcontainer/frontend`). This needs the VS Code UI, so an agent cannot check it.
-  2. Merge with `gh pr merge --squash --delete-branch` once the owner confirms and CI is still green ([§4.4](#44-git-delivery-workflow)).
+- **P2 implementation** (D116–D136).
+  1. Backend on `feat/p2-auth`: built and verified locally. Remaining: pull request, green CI, and squash-merge.
+  2. Frontend pull request on `feat/p2-auth-frontend`, after the backend merges: login, password change, Profile, no-access page, and route guards. Its HTTP client must send `X-Requested-With: XMLHttpRequest` on every request and call `/api/auth/refresh` once when a request returns `not_authenticated`.
+- **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
-- Next: after P1 merges, ask the P2 (authentication and policies) question batch.
 - Then phases P2–P10.
 
 ## 14. Open questions
 
 1. **Docker Hub access (for P10):** during the P1 Docker verification, Docker Hub (`registry-1.docker.io`, `auth.docker.io`) refused image pulls from the owner's network with `403 Forbidden` on several attempts before a later attempt succeeded. Four base images come from Docker Hub (`postgres:16-alpine`, `python:3.12-slim`, `node:24-alpine`, `nginx:stable-alpine`). Decide how the production VPS in Iran pulls them: a registry mirror, pre-loaded images, or another route.
 
-The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111. The next question batch is P2 (authentication and policies), asked after P1 merges.
+The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111.
+
+The P2 (authentication and policies) question batches 11–15 are answered (D116–D135). No P2 questions are open.
 
 ## 15. Decisions log
 
@@ -635,6 +670,28 @@ The five final Batch 10 questions (IDE tooling, clone location, health endpoint,
 | D112 | P1 delivery order: commit P1 locally on `feat/p1-scaffold` before the owner restarts Windows, with no push, `gh`, or Docker before the restart. After the owner confirms the restart:<br>1. `git push -u origin feat/p1-scaffold`;<br>2. `gh pr create`;<br>3. apply the repository settings from [§13](#13-pending-tasks) with `gh repo edit`: squash-only merging, automatic head-branch deletion, description, and topics;<br>4. verify the Docker build locally with `docker compose up -d --build`.<br>Merge only when CI passes **and** the containers run locally. |
 | D113 | The owner authorized pushing P1 commit `a7bb1c0` on `feat/p1-scaffold` before Docker verification; the branch and progress update have been pushed. Next create the PR, apply the approved repository settings, verify Docker locally, and wait for CI. Merge only if both Docker and CI pass. This updates D112's pause-on-restart gate for the current delivery; do not infer permission for unrelated external actions. |
 | D114 | P1 delivery record (2026-11-29). The owner approved opening PR #1 and applying the repository settings; both are done. The description is the README's opening sentence, since no wording was recorded earlier. CI failed once because `astral-sh/setup-uv` publishes no `v10` tag; the action is pinned to `@v10.4.0`. Pin third-party actions to a tag that exists and verify it before pushing. Docker verification passed for development and production from a clone at `F:\Projects\store-inventory-web` (still a Windows drive, as D108 requires). Dev Containers attach is left for the owner to confirm before the merge. |
+| D115 | P1 is complete (2026-11-29). The owner confirmed that both Dev Containers attach in VS Code and approved the merge. PR #1 was squash-merged into `main` as `7faa875` with both CI checks passing on the final commit, and `feat/p1-scaffold` was deleted. P2 starts on `feat/p2-auth` with a question batch; no P2 code is written before the answers are recorded. |
+| D116 | An account may be logged in on **up to 3 devices** at once. Each device has its own refresh session; when a fourth device logs in, the oldest session is revoked. |
+| D117 | When a user changes their own password, the device used for the change stays logged in and every other session of that account is revoked immediately. |
+| D118 | Each account has a **display name** (typically Persian, e.g. «علی رضایی») in addition to its login username. The Developer CLI asks for it at account creation. Change history and the app header show the display name. |
+| D119 | Login usernames may use **Persian or Latin** letters. D120 defines how look-alike spellings are matched. |
+| D120 | Usernames are compared in a normalized form, so look-alike spellings are the same account: Arabic ي and ك equal Persian ی and ک, Persian/Arabic and Latin digits are equal, Latin letters are case-insensitive, and spaces and the zero-width non-joiner are ignored. The normalized form is unique in the database; the username as typed at creation is kept for display. |
+| D121 | A Developer CLI password reset, deactivation, or role change takes effect **immediately**: all of that account's sessions are revoked and its next request is refused. The server checks the account's state on every authenticated request instead of trusting the access token until it expires. |
+| D122 | The 7-day refresh session **renews on use** (sliding): each refresh extends it by 7 days, so only 7 days of inactivity logs a device out. There is no absolute cap (refines D49). |
+| D123 | The lockout in D52 applies to the **whole account**: 5 wrong passwords lock it for 15 minutes from every device and address. The Developer can unlock an account from the CLI. |
+| D124 | CSRF protection (selects the mechanism left open in D49): auth cookies are `SameSite=Strict`, the server checks the `Origin` of every state-changing request, and such requests must carry a custom header that only the app's own frontend sends. No CSRF token is issued. |
+| D125 | An account created from the Developer CLI must change its password at first login, the same rule as after a reset (D51). This includes the first Admin. |
+| D126 | A Staff request that includes Code or Supplier is **rejected** as a whole and nothing is saved; the fields are not silently dropped. This resolves the "ignored or rejected" wording in §3.1 and §7. |
+| D127 | Login errors: a wrong username or password always shows the same generic message. A locked account (D123) shows that it is locked and how many minutes remain. |
+| D128 | Developer CLI account commands for P2 (finalizes D57), all run as `docker compose exec backend python manage.py <command>`: `create-admin <username>`, `create-user <username> --role staff\|admin`, `list-users`, `set-role <username> staff\|admin`, `set-display-name <username>`, `deactivate <username>`, `activate <username>`, `reset-password <username>`, `unlock <username>`, and `delete-user <username>`. `delete-user` exists to fix mistakes such as a typo in a new username; it **refuses** to delete an account that has any change history, so audit records never lose their author. Accounts with history are deactivated instead. |
+| D129 | Security events (logins, failed logins, lockouts, password changes, and CLI account actions) are stored in a database table. Only the Developer reads them, through a CLI command. There is no security log in the Admin UI, consistent with D54. |
+| D130 | The site's main address (`/`) shows the **login page** to anyone who is not logged in. The public catalog is reached only through `/catalog` or its QR code (D88). |
+| D131 | No device-management UI in the initial release. The Profile page does not list logged-in devices; the 3-device limit (D116) and sign-out on password change (D117) cover it. |
+| D132 | Pages a role cannot use: their navigation links are hidden, and opening such an address directly shows a short Persian no-access page («شما به این بخش دسترسی ندارید») with a button back to the dashboard. The server refuses the data with `403 Forbidden` regardless of what the frontend shows. |
+| D133 | After login, a user who was sent to the login page from a specific page returns to that page; otherwise they land on the dashboard. An expired 15-minute access token is renewed silently from the refresh session and does not interrupt the user; the login page appears only when the refresh session has expired or been revoked. |
+| D134 | Only the Developer changes a display name, with `set-display-name` (D128). The Profile page is read-only apart from the password change, so names in change history cannot be altered by their owners. |
+| D135 | P2 is delivered as **two pull requests**. First the backend on `feat/p2-auth`: accounts, login/refresh/logout API, CLI, security events, the RBAC and field-visibility policy module, and tests. After it merges, the frontend on `feat/p2-auth-frontend`: login, forced and voluntary password change, Profile, no-access page, and route guards. |
+| D136 | P2 backend implementation choices (2026-11-29). **Libraries:** `argon2-cffi` (Argon2id) and `PyJWT` (HS256). **Sessions:** the access JWT carries only the user id and the device-session id; every authenticated request re-reads the session row and the account, which is what makes D121 immediate. Revoking a session deletes its row. The refresh token is an opaque random value stored only as a SHA-256 hash; it is **not rotated** on refresh, so two browser tabs refreshing at once cannot sign each other out. **Cookies:** `access_token` on path `/api`, `refresh_token` on path `/api/auth`, both `HttpOnly`, `Secure`, `SameSite=Strict`. **CSRF (D124):** a state-changing request must have an `Origin` whose host equals the `Host` header and must send `X-Requested-With: XMLHttpRequest`, so every proxy in front of the API must pass the browser's `Host` through unchanged (nginx uses `$http_host`; the Vite dev proxy sets `changeOrigin: false`). **Policy:** `app/core/policy.py` is the only place that maps roles to actions and hidden fields; endpoints use `Depends(require(Action.X))`. **`delete-user` guard (D128):** enforced by the database; any table that references an account as an actor (for example `ProductHistory` in P3) must use a restricting foreign key, never `CASCADE` or `SET NULL`. **Tests:** the auth tests run against a real PostgreSQL in a separate `<POSTGRES_DB>_test` database; CI starts a PostgreSQL service for them. |
 
 ## 16. Instructions for the next agent
 
@@ -658,7 +715,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** the owner confirms that the Dev Containers attach, then squash-merge PR #1 ([§13](#13-pending-tasks)). After the merge, ask the P2 question batch.
+**Current next step:** deliver the P2 backend on `feat/p2-auth` as a pull request and squash-merge it once CI passes (D135). Then build the P2 frontend on `feat/p2-auth-frontend`.
 
 Then ask the P2 (authentication and policies) question batch.
 

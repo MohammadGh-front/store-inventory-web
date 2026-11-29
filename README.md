@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 and P1 complete. Batches 1–15 are complete (D1–D135). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) has finished its question phase on `feat/p2-auth` and is ready to implement, backend first (D135); no P2 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0 and P1 complete. Batches 1–15 are complete (D1–D136). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in progress: the backend is built on `feat/p2-auth` (D136) and awaits its pull request and merge; the P2 frontend follows on `feat/p2-auth-frontend` (D135). Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -211,7 +211,7 @@ Local development runs entirely in Docker Compose (D97, D103). Editor tooling ru
   ```powershell
   Copy-Item .env.example .env
   ```
-  Development may keep the local defaults. Production must use strong, unique secrets. Compose stops with an error if `POSTGRES_PASSWORD` is missing.
+  Development may keep the local defaults. Production must use strong, unique secrets, including a freshly generated `JWT_SECRET` (the command is in `.env.example`). Compose stops with an error if `POSTGRES_PASSWORD` or `JWT_SECRET` is missing.
 - [ ] **4. Build and start the stack.**
   ```powershell
   docker compose up -d --build
@@ -224,10 +224,12 @@ Local development runs entirely in Docker Compose (D97, D103). Editor tooling ru
   - binds every port to `127.0.0.1` only.
 
   The production `nginx` service has the `prod` profile and does not start in development.
-- [ ] **5. Run the Alembic migrations inside the backend container.** The P1 baseline (`0001_baseline`) has no business tables.
+- [ ] **5. Run the Alembic migrations inside the backend container, then create the first Admin.** `0002_auth` adds the account, session, and security-event tables.
   ```powershell
   docker compose exec backend alembic upgrade head
+  docker compose exec backend python manage.py create-admin <username>
   ```
+  `create-admin` asks for a display name and a password; the account must change that password at its first login (D125). The other account commands are listed in [§7](#7-security-and-access-control-plan).
 - [ ] **6. Open the app.**
   - Frontend (Vite dev server): <http://localhost:5173>
   - API health: <http://localhost:8000/api/health>. It should return `{"status":"ok","version":"1.0.0","database":"connected"}`. The Vite dev server also proxies `/api` to the backend.
@@ -243,7 +245,7 @@ Local development runs entirely in Docker Compose (D97, D103). Editor tooling ru
 | Task | Command |
 |---|---|
 | Follow logs | `docker compose logs -f backend` |
-| Backend tests | `docker compose exec backend pytest` |
+| Backend tests | `docker compose exec backend pytest` (the auth tests create and use a separate `<POSTGRES_DB>_test` database, never the development data) |
 | Backend lint/format/type check | `docker compose exec backend ruff check .`, `docker compose exec backend ruff format --check .`, `docker compose exec backend mypy` |
 | Frontend lint | `docker compose exec frontend pnpm lint` |
 | Frontend type check | `docker compose exec frontend pnpm typecheck` |
@@ -318,7 +320,7 @@ Rules:
 
 ### Other entities (to be detailed)
 - `User` (username in Persian or Latin letters, display name, password hash, role, active flag, must-change-password flag, timestamps; D118–D119)
-- `RefreshSession` (hashed refresh-token identifier, user, expiry, revoked timestamp; at most 3 active per user, D116)
+- `RefreshSession` (one row per logged-in device: hashed refresh token, user, last-used time, expiry; at most 3 per user, D116; revoking a session deletes its row)
 - `SecurityEvent` (event type, account, timestamp, source address; Developer-only, D129)
 - `ProductHistory` (product, actor, action, field-level diff, timestamp)
 - `Setting` (key/value policy settings with audit)
@@ -368,7 +370,7 @@ Rules:
 
 > These policies **will change over time**. Keep them configurable, centralized, and documented here.
 
-- **Authentication:** JWT-based login in secure httpOnly cookies. Access token lifetime is 15 minutes; persistent refresh token lifetime is 7 days. Closing the browser does not log the user out before refresh expiry; explicit logout clears both tokens. Passwords are hashed with Argon2id (planned).
+- **Authentication:** JWT-based login in secure httpOnly cookies. Access token lifetime is 15 minutes; persistent refresh token lifetime is 7 days. Closing the browser does not log the user out before refresh expiry; explicit logout clears both tokens. Passwords are hashed with Argon2id.
 - **Authorization (RBAC):** roles `admin`, `staff`, and unauthenticated `guest`. Permissions are defined in a single extensible policy map (role → allowed actions), not inline `if role == ...` checks. Guest has public read-only catalog access, with no session or token. Keep the model extensible for a future Read-Only Viewer.
 - **Field-level security:** one policy definition (role → hidden fields) drives:
   1. response serialization (fields omitted),
@@ -387,6 +389,23 @@ Rules:
 **Password defaults:** minimum 8 characters, at least one uppercase letter, one lowercase letter, and one number; special character optional. Lock out after 5 failed attempts for 15 minutes. A successful login resets the counter. Password rules and lockout values are configurable through Developer-only environment/backend settings.
 
 **Account lifecycle:** only the Developer uses server-side CLI commands to create/deactivate accounts, change roles, and reset passwords. First Admin command: `docker compose exec backend python manage.py create-admin <username>`; it prompts for a password and stores only its hash. Reset command: `docker compose exec backend python manage.py reset-password <username>`. The Developer verifies identity and provides a temporary password securely; the account must change it at next login. No self-service reset, email/SMS reset, or App Admin password reset. Any logged-in user may change their own password after entering the current password.
+
+**Developer CLI (D128, D129):** run as `docker compose exec backend python manage.py <command>`.
+
+| Command | Effect |
+|---|---|
+| `create-admin <username>` | Create an Admin; asks for a display name and password |
+| `create-user <username> --role staff\|admin` | Create an account (default role: staff) |
+| `list-users` | Show every account with its role, state, and logged-in device count |
+| `set-role <username> staff\|admin` | Change the role and sign the account out everywhere |
+| `set-display-name <username>` | Change the display name |
+| `deactivate <username>` / `activate <username>` | Block or restore login; deactivating signs the account out |
+| `reset-password <username>` | Set a temporary password, clear any lockout, and sign the account out |
+| `unlock <username>` | Clear a failed-login lockout |
+| `delete-user <username>` | Delete a mistaken account; refused if it has change history |
+| `security-events [--limit N]` | Show the most recent security events |
+
+**API error codes:** auth endpoints return `{"detail": {"code": ...}}` with a stable code (`invalid_credentials`, `account_locked` with `retry_after_minutes`, `not_authenticated`, `forbidden`, `password_change_required`, `weak_password` with `problems`, `invalid_current_password`, `csrf_failed`). The frontend maps codes to Persian messages; the API returns no user-facing text.
 
 **MFA:** not in the initial release; keep the auth design extensible for TOTP later. Expected scale is 1–3 Admins and 5–10 Staff.
 
@@ -456,7 +475,7 @@ Rules:
   - the local setup guide ([§4.3](#43-developer-local-machine-setup-windows)).
 
   No authentication, API connection, real data, forms, or product features.
-- [ ] **P2: Auth and policies:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
+- [ ] **P2: Auth and policies** (backend built on `feat/p2-auth`, D136; frontend pending)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [ ] **P3: Products:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [ ] **P4: Search:** multi-word search with normalization, voice search
 - [ ] **P5: Admin:** Incomplete Products page, operational settings panel (no user management)
@@ -508,12 +527,20 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 13 (P2 request protection and login rules) answered and recorded (D124–D127): Strict cookies with an Origin and custom-header check for CSRF, forced password change at first login, Staff writes to Code or Supplier are rejected, and the lockout message shows the remaining time.
 - Q&A batch 14 (P2 CLI, event log, and screens) answered and recorded (D128–D131): the CLI command set including a guarded `delete-user`, a Developer-only security event log in the database, the login page at `/`, and no device-management UI.
 - Q&A batch 15 (P2 screen behaviour and delivery) answered and recorded (D132–D135): a Persian no-access page, return to the requested page after login, Developer-only display names, and delivery as two pull requests. The P2 question phase is complete (D116–D135).
+- P2 backend built on `feat/p2-auth` (2026-11-29, D136):
+  - accounts, device sessions, and security events (`0002_auth` migration);
+  - `/api/auth` login, refresh, logout, me, and change-password, with lockout, the 3-device limit, and forced password change;
+  - CSRF guard, the `manage.py` Developer CLI, and the central policy module `app/core/policy.py`;
+  - 33 backend tests pass (24 new), including Staff/Guest never receiving Code or Supplier from the policy layer;
+  - verified against the running stacks: login, password change, refresh, and CLI commands in development (directly and through the Vite proxy) and through nginx in production, where a foreign origin or a missing header is refused.
+  - Fixed along the way: the Vite dev proxy rewrote `Host`, which made the CSRF check refuse every login in development; it now passes `Host` through, and nginx passes the full `$http_host`.
 
 ## 13. Pending tasks
 
-- **P2 implementation** (D116–D135); the question phase is complete.
-  1. Backend pull request on `feat/p2-auth`: accounts, login/refresh/logout API, CLI, security events, the RBAC and field-visibility policy module, and tests.
-  2. Frontend pull request on `feat/p2-auth-frontend`, after the backend merges: login, password change, Profile, no-access page, and route guards.
+- **P2 implementation** (D116–D136).
+  1. Backend on `feat/p2-auth`: built and verified locally. Remaining: pull request, green CI, and squash-merge.
+  2. Frontend pull request on `feat/p2-auth-frontend`, after the backend merges: login, password change, Profile, no-access page, and route guards. Its HTTP client must send `X-Requested-With: XMLHttpRequest` on every request and call `/api/auth/refresh` once when a request returns `not_authenticated`.
+- **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Then phases P2–P10.
 
@@ -664,6 +691,7 @@ The P2 (authentication and policies) question batches 11–15 are answered (D116
 | D133 | After login, a user who was sent to the login page from a specific page returns to that page; otherwise they land on the dashboard. An expired 15-minute access token is renewed silently from the refresh session and does not interrupt the user; the login page appears only when the refresh session has expired or been revoked. |
 | D134 | Only the Developer changes a display name, with `set-display-name` (D128). The Profile page is read-only apart from the password change, so names in change history cannot be altered by their owners. |
 | D135 | P2 is delivered as **two pull requests**. First the backend on `feat/p2-auth`: accounts, login/refresh/logout API, CLI, security events, the RBAC and field-visibility policy module, and tests. After it merges, the frontend on `feat/p2-auth-frontend`: login, forced and voluntary password change, Profile, no-access page, and route guards. |
+| D136 | P2 backend implementation choices (2026-11-29). **Libraries:** `argon2-cffi` (Argon2id) and `PyJWT` (HS256). **Sessions:** the access JWT carries only the user id and the device-session id; every authenticated request re-reads the session row and the account, which is what makes D121 immediate. Revoking a session deletes its row. The refresh token is an opaque random value stored only as a SHA-256 hash; it is **not rotated** on refresh, so two browser tabs refreshing at once cannot sign each other out. **Cookies:** `access_token` on path `/api`, `refresh_token` on path `/api/auth`, both `HttpOnly`, `Secure`, `SameSite=Strict`. **CSRF (D124):** a state-changing request must have an `Origin` whose host equals the `Host` header and must send `X-Requested-With: XMLHttpRequest`, so every proxy in front of the API must pass the browser's `Host` through unchanged (nginx uses `$http_host`; the Vite dev proxy sets `changeOrigin: false`). **Policy:** `app/core/policy.py` is the only place that maps roles to actions and hidden fields; endpoints use `Depends(require(Action.X))`. **`delete-user` guard (D128):** enforced by the database; any table that references an account as an actor (for example `ProductHistory` in P3) must use a restricting foreign key, never `CASCADE` or `SET NULL`. **Tests:** the auth tests run against a real PostgreSQL in a separate `<POSTGRES_DB>_test` database; CI starts a PostgreSQL service for them. |
 
 ## 16. Instructions for the next agent
 
@@ -687,7 +715,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** implement the P2 backend on `feat/p2-auth` (D116–D135) and deliver it as the first of two pull requests (D135). Then build the P2 frontend on `feat/p2-auth-frontend`.
+**Current next step:** deliver the P2 backend on `feat/p2-auth` as a pull request and squash-merge it once CI passes (D135). Then build the P2 frontend on `feat/p2-auth-frontend`.
 
 Then ask the P2 (authentication and policies) question batch.
 

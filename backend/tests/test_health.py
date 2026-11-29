@@ -17,6 +17,9 @@ from app.main import create_app
 
 @pytest.fixture
 def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
+    # These tests check the built-in defaults, so the environment must not override them.
+    for name in ("POSTGRES_HOST", "POSTGRES_PORT", "HEALTH_DB_TIMEOUT_SECONDS"):
+        monkeypatch.delenv(name, raising=False)
     configured = Settings(
         postgres_user="inventory-test",
         postgres_password=SecretStr("fake-test-password@/:?#%"),

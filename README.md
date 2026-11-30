@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0–P3 complete. Batches 1–17 are complete (D1–D150). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is in its question phase on `feat/p4-search`; no P4 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0–P3 complete. Batches 1–18 are complete (D1–D155). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) has finished its question phase on `feat/p4-search` and is ready to implement as one pull request (D155); no P4 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -569,10 +569,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - checked in a real browser on the **production build** through nginx: create with a picked date, edit with an image upload, history, list, duplicate-name warning, and delete.
   - Fixed along the way, both found only on the production build: the date picker crashed React because the production bundler wraps CommonJS default exports, and its injected stylesheets needed hashes in the CSP.
 - P3 completed on 2026-11-30 (D150): PR #5 was squash-merged into `main` as `b79db7d` with both CI checks passing, and both P3 branches are deleted.
+- Q&A batch 18 (P4 search) answered and recorded (D151–D155): words match anywhere in a name, numbers match exact prices, search while typing, voice search runs at once, and delivery is one pull request. The P4 question phase is complete.
 
 ## 13. Pending tasks
 
-- **P4 question batches** on `feat/p4-search`: the owner answers the numbered P4 questions; record the answers as decisions before writing any P4 code.
+- **P4 implementation** (D151–D155) on `feat/p4-search`, one pull request: a search option on the product list API, the search box with search-while-typing, and the voice button.
 - **Deferred to P9 (responsive polish):** pull-to-refresh on the mobile product list and the offline banner (D90). The list has a refresh button meanwhile.
 - **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
@@ -588,7 +589,7 @@ The P2 (authentication and policies) question batches 11–15 are answered (D116
 
 The P3 (products) question batches 16–17 are answered (D139–D146). No P3 questions are open.
 
-The P4 (search) question batches are in progress.
+The P4 (search) question batch 18 is answered (D151–D155). No P4 questions are open.
 
 ## 15. Decisions log
 
@@ -744,6 +745,11 @@ The P4 (search) question batches are in progress.
 | D148 | The P3 backend is merged (2026-11-30). The owner approved the merge; PR #4 was squash-merged into `main` as `7854019` with both CI checks passing, and `feat/p3-products` was deleted. The P3 frontend is built on `feat/p3-products-frontend`. |
 | D149 | P3 frontend implementation choices (2026-11-30). **Data:** TanStack Query (D33) loads the list (`useInfiniteQuery` on the API cursor), a product, and its history. All cached data is cleared on login, logout, and session loss, so the next person on a browser never sees the previous account's data. **Field visibility:** `/api/auth/login`, `/refresh`, and `/me` now return `hidden_fields`; the form and detail page use it (`sees('code')`), so the rule still lives only in the backend policy module. **Form:** add and edit are full-screen pages without the navigation shell (D87). An edit sends only the changed fields plus `version`. A changed price shows today's date until the user picks one, and only a picked date is sent. The form keeps the copy of the product it opened with, and waits for a fresh copy before opening, so a background refresh cannot hide a conflict (D143). The image is sent after the fields are saved; if only the image fails, the product page says so. **Date picker (D34):** `react-multi-date-picker` in its mobile overlay layout, pick-only (no typing), future days disabled. Two production-only requirements: (1) its packages are CommonJS and the production bundler wraps their default exports, so `src/jalali.ts` unwraps them; (2) it injects its stylesheets with `<style>` tags, so the nginx CSP allows exactly those by `sha256` hash instead of `'unsafe-inline'`. `src/csp.test.ts` fails with the new values if the library changes. **Always verify date-picker changes on the production build**, since the dev server and tests do not reproduce either issue. **Delete:** an inline confirmation step, not a browser dialog. **Labels:** «قیمت خرید», «قیمت خرده‌فروشی», «قیمت عمده‌فروشی»; the owner may change the wording. **Deferred to P9:** pull-to-refresh and the offline banner (D90). |
 | D150 | P3 is complete (2026-11-30). The owner approved both merges: PR #4 (backend) as `7854019` and PR #5 (frontend) as `b79db7d`, each with both CI checks passing; both branches were deleted. After a product is deleted, its page no longer re-requests it. One unreferenced test image may remain in the development `media` volume. P4 starts on `feat/p4-search` with a question batch; no P4 code is written before the answers are recorded. |
+| D151 | A search word matches **anywhere inside** a product name, compared in the normalized form (D120-style folding), so «شیر» finds «شیر کم چرب» and «شیرینی», and «کم‌چرب» matches whether or not it is written with a space or half-space. Every word of the query must match (D21). |
+| D152 | A number in the query matches a price only when it **equals** that price exactly («52000» finds a 52,000 price; «52» does not). It also matches the number inside a product name. For Admin it also matches a Code that equals it. Staff and Guest searches never match Code or Supplier (D18). |
+| D153 | The product list **searches while typing**: results update a short moment after the user stops typing, with no button to press. |
+| D154 | Voice search fills the search box with the recognised words and **runs the search at once**; the user can correct the text afterwards. |
+| D155 | P4 is delivered as **one pull request** on `feat/p4-search`, with backend and frontend together. |
 
 ## 16. Instructions for the next agent
 
@@ -767,7 +773,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** on `feat/p4-search`, get the owner's answers to the P4 (search) question batch and record them as decisions. Then implement P4.
+**Current next step:** implement P4 (search) on `feat/p4-search` (D151–D155) and deliver it as one pull request.
 
 Then ask the P2 (authentication and policies) question batch.
 

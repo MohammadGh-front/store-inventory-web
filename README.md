@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 and P1 complete. Batches 1–15 are complete (D1–D137). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in progress: the backend was squash-merged as `6da3257` through PR #2 (D136), and the frontend is built on `feat/p2-auth-frontend` (D137) and awaits its pull request and merge. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0, P1, and P2 complete. Batches 1–17 are complete (D1–D147). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is in progress: the backend is built on `feat/p3-products` (D147) and awaits its pull request and merge; the P3 frontend follows on `feat/p3-products-frontend` (D146). Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -122,7 +122,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 | Background jobs | **APScheduler** (backups and Bale outbox) | No Redis or Celery |
 | Testing | pytest + httpx · Vitest + RTL · Playwright | E2E includes RBAC and field-hiding checks |
 | Tooling | pre-commit (ruff, mypy) | |
-| Images | TBD | Local volume or object storage |
+| Images | Local persistent volume | Served by nginx; included in backups (D59). See [§4.1](#41-deployment) |
 | Deployment | **Docker Compose** on an Ubuntu LTS VPS in Iran; **Nginx** reverse proxy | See [§4.1](#41-deployment) |
 
 ### 4.1 Deployment
@@ -137,7 +137,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 | `backend` | FastAPI Dockerfile (uv) | Uvicorn (a single process in P1; revisit the worker count when deploying). Will run the APScheduler jobs (backups, Bale outbox). |
 | `db` | Official `postgres:16-alpine` | **No published port.** Reachable only on the internal Compose network as `db:5432`. Data lives in the named volume `pgdata`. |
 
-- **Persistence:** named volume `pgdata` for the database. Encrypted backup archives go to a host directory outside the web root; image uploads go to a separate persistent volume.
+- **Persistence:** named volume `pgdata` for the database and named volume `media` for product images (mounted in the backend at `/data/media`, served by the API at `/api/media/<file>`). Encrypted backup archives go to a host directory outside the web root.
 - **Configuration:** each environment copies the committed `.env.example` to a git-ignored `.env`. Development-only Compose settings live in `docker-compose.override.yml`. Commit only example files. The backend reads env vars through pydantic-settings:
   - **P1:** `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`. The asyncpg URL is built from these parts, so special characters in the password are safe.
   - **Later phases:** `JWT_SECRET`, `ALLOWED_HOSTS`/`CORS_ORIGINS`, Bale defaults, and the backup path.
@@ -224,7 +224,7 @@ Local development runs entirely in Docker Compose (D97, D103). Editor tooling ru
   - binds every port to `127.0.0.1` only.
 
   The production `nginx` service has the `prod` profile and does not start in development.
-- [ ] **5. Run the Alembic migrations inside the backend container, then create the first Admin.** `0002_auth` adds the account, session, and security-event tables.
+- [ ] **5. Run the Alembic migrations inside the backend container, then create the first Admin.** `0002_auth` adds the account, session, and security-event tables; `0003_products` adds the product and product-history tables.
   ```powershell
   docker compose exec backend alembic upgrade head
   docker compose exec backend python manage.py create-admin <username>
@@ -301,12 +301,13 @@ git pull origin main
 | `name` | text | **Required**, trimmed, non-empty | All |
 | `code` | integer | Optional (NULL allowed), **digits only**, **duplicates allowed** | **Admin only** |
 | `supplier` | text | Optional (NULL allowed), free text | **Admin only** |
-| `purchase_price` | integer (Toman) | ≥ 0 | Admin, Staff |
-| `purchase_price_date` | Jalali date | Updated only when `purchase_price` changes | Admin, Staff |
-| `retail_price` | integer (Toman) | ≥ 0 | All |
+| `purchase_price` | integer (Toman) | Optional (NULL allowed, D140), ≥ 0 | Admin, Staff |
+| `purchase_price_date` | Jalali date | NULL while the price is empty; updated only when `purchase_price` changes | Admin, Staff |
+| `retail_price` | integer (Toman) | **Required**, ≥ 0 | All |
 | `retail_price_date` | Jalali date | Updated only when `retail_price` changes; not returned to Guest API | Admin, Staff |
-| `wholesale_price` | integer (Toman) | ≥ 0 | All |
-| `wholesale_price_date` | Jalali date | Updated only when `wholesale_price` changes; not returned to Guest API | Admin, Staff |
+| `wholesale_price` | integer (Toman) | Optional (NULL allowed, D140), ≥ 0 | All |
+| `wholesale_price_date` | Jalali date | NULL while the price is empty; updated only when `wholesale_price` changes; not returned to Guest API | Admin, Staff |
+| `deleted_at` | timestamp | NULL for live products; set when a product is deleted (soft delete, D139) | Never returned |
 | `image` | path/URL | Optional | All |
 | `created_at`, `updated_at` | timestamp | System-managed; omitted from Guest API | Admin, Staff |
 
@@ -314,6 +315,10 @@ Rules:
 - When Staff creates a product, `code` and `supplier` are stored as NULL with no validation errors.
 - "Incomplete" = `code IS NULL OR supplier IS NULL OR trim(supplier) = ''`.
 - Prices are stored as non-negative integers in Toman. UI/export uses thousands separators; database values remain integers.
+- Only the retail price is required. An empty purchase or wholesale price is stored as NULL with a NULL date and shown as «—» everywhere, including the public catalog; its date is set when the price is first entered (D140).
+- Deleting a product is a soft delete: `deleted_at` is set, and the record, image, and history are kept. Every normal query (lists, detail, public catalog, search, export, incomplete products) excludes deleted products through one shared filter; only the Developer restore path reads them (D139).
+- Product names need not be unique. On create and on rename, the form warns when another live product has the same name (compared in a normalized form) and lets the user save anyway (D141).
+- The product list is ordered by most recently changed first (D142).
 - Price dates are Jalali in the UI and API input. On create, all default to today. On edit, a changed price defaults its own date to today, but the user may override it with the Jalali picker; unchanged price dates stay unchanged. Backend normalizes accepted Jalali strings (e.g. `1403/08/30`) to Gregorian `YYYY-MM-DD` for PostgreSQL.
 - Exactly one optional image per product. Accept `.jpg`, `.jpeg`, `.png`, `.webp` up to 5 MB; Pillow resizes/compresses to at most 1080×1080 and emits WebP (or optimized JPEG if needed). Store under a generated UUID filename, never the client filename; show a placeholder if absent.
 - Product history records actor, timestamp, field, old value, and new value. Keep indefinitely and show on product detail. Admin and Staff can see purchase-price history; Staff receives no Code/Supplier history entries; Guest receives no history.
@@ -322,7 +327,7 @@ Rules:
 - `User` (username in Persian or Latin letters, display name, password hash, role, active flag, must-change-password flag, timestamps; D118–D119)
 - `RefreshSession` (one row per logged-in device: hashed refresh token, user, last-used time, expiry; at most 3 per user, D116; revoking a session deletes its row)
 - `SecurityEvent` (event type, account, timestamp, source address; Developer-only, D129)
-- `ProductHistory` (product, actor, action, field-level diff, timestamp)
+- `ProductHistory` (product, actor, action `created`/`updated`/`deleted`/`restored`, field, old value, new value, timestamp; one row per changed field; the actor is empty for the Developer CLI)
 - `Setting` (key/value policy settings with audit)
 - `NotificationOutbox` (Bale message queue)
 - `BackupRecord` (file, size, checksum, status, trigger, timestamp)
@@ -404,8 +409,10 @@ Rules:
 | `unlock <username>` | Clear a failed-login lockout |
 | `delete-user <username>` | Delete a mistaken account; refused if it has change history |
 | `security-events [--limit N]` | Show the most recent security events |
+| `deleted-products` | List deleted products with their id and deletion time (D139) |
+| `restore-product <id>` | Bring a deleted product back; recorded in its history |
 
-**API error codes:** auth endpoints return `{"detail": {"code": ...}}` with a stable code (`invalid_credentials`, `account_locked` with `retry_after_minutes`, `not_authenticated`, `forbidden`, `password_change_required`, `weak_password` with `problems`, `invalid_current_password`, `csrf_failed`). The frontend maps codes to Persian messages; the API returns no user-facing text.
+**API error codes:** endpoints return `{"detail": {"code": ...}}` with a stable code. Auth: `invalid_credentials`, `account_locked` with `retry_after_minutes`, `not_authenticated`, `forbidden`, `password_change_required`, `weak_password` with `problems`, `invalid_current_password`, `csrf_failed`. Products: `product_not_found`, `hidden_field_write` with `fields`, `duplicate_name`, `version_conflict`, `retail_price_required`, `name_required`, `invalid_date` / `future_date` / `date_without_price` with `field`, `invalid_image`, `image_too_large`, `invalid_cursor`. The frontend maps codes to Persian messages; the API returns no user-facing text.
 
 **MFA:** not in the initial release; keep the auth design extensible for TOTP later. Expected scale is 1–3 Admins and 5–10 Staff.
 
@@ -475,8 +482,8 @@ Rules:
   - the local setup guide ([§4.3](#43-developer-local-machine-setup-windows)).
 
   No authentication, API connection, real data, forms, or product features.
-- [ ] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend built on `feat/p2-auth-frontend`, D137, awaiting merge)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
-- [ ] **P3: Products:** CRUD, per-price Jalali dates, images, change history (role-filtered)
+- [x] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend merged as `b74cfed`, D137–D138)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
+- [ ] **P3: Products** (backend built on `feat/p3-products`, D147; frontend pending)**:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [ ] **P4: Search:** multi-word search with normalization, voice search
 - [ ] **P5: Admin:** Incomplete Products page, operational settings panel (no user management)
 - [ ] **P6: Excel export:** role-aware columns
@@ -542,15 +549,25 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - the HTTP client sends the CSRF header and silently renews an expired access token once;
   - 41 frontend tests pass (17 new); lint, format, type check, and build pass;
   - checked in a real browser against the running development stack with temporary Staff and Admin accounts (deleted afterwards): wrong password, forced change with the server's rejection reasons in Persian, return to the requested page, Staff and Admin navigation, the no-access page, and logout.
+- P2 completed on 2026-11-30 (D138): PR #3 was squash-merged into `main` as `b74cfed` with both CI checks passing, and both P2 branches are deleted.
+- Q&A batch 16 (P3 product rules) answered and recorded (D139–D142): soft delete, only the retail price required, duplicate names allowed with a warning, and the list ordered by most recent change.
+- Q&A batch 17 (P3 editing, list, and delivery) answered and recorded (D143–D146): conflicting saves are refused with a message, the list loads 50 at a time, price dates cannot be in the future, and delivery is two pull requests. The P3 question phase is complete (D139–D146).
+- P3 backend built on `feat/p3-products` (2026-11-30, D147):
+  - `products` and `product_history` tables (`0003_products` migration), with a global soft-delete filter;
+  - `/api/products` list (50 at a time, most recently changed first), detail, create, edit, and delete; image upload and removal; role-filtered change history; public `/api/media/<file>`;
+  - Developer CLI commands `deleted-products` and `restore-product`;
+  - 44 backend tests pass (11 new), including Staff never receiving or writing Code or Supplier and the soft-delete filter hiding deleted products from ordinary queries;
+  - verified by hand on the development stack and through nginx on the production stack: Persian names, role-filtered responses and history, the duplicate-name warning, a stale save, image upload limits, delete and restore.
+  - Fixed along the way: the image volume must be owned by the non-root production user whichever image creates it first, so both Dockerfile targets now create `/data/media` with that owner.
 
 ## 13. Pending tasks
 
-- **P2 implementation** (D116–D137).
-  1. Backend: merged as `6da3257` (PR #2).
-  2. Frontend on `feat/p2-auth-frontend`: built and verified locally. Remaining: pull request, green CI, and squash-merge. That completes P2.
+- **P3 implementation** (D139–D147).
+  1. Backend on `feat/p3-products`: built and verified locally. Remaining: pull request, green CI, and squash-merge.
+  2. Frontend pull request on `feat/p3-products-frontend`, after the backend merges: list, detail, and the add/edit form. It adds TanStack Query (D33) and the Jalali date picker (D34).
 - **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
-- Then phases P2–P10.
+- Then phases P3–P10.
 
 ## 14. Open questions
 
@@ -559,6 +576,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111.
 
 The P2 (authentication and policies) question batches 11–15 are answered (D116–D135). No P2 questions are open.
+
+The P3 (products) question batches 16–17 are answered (D139–D146). No P3 questions are open.
 
 ## 15. Decisions log
 
@@ -701,6 +720,16 @@ The P2 (authentication and policies) question batches 11–15 are answered (D116
 | D135 | P2 is delivered as **two pull requests**. First the backend on `feat/p2-auth`: accounts, login/refresh/logout API, CLI, security events, the RBAC and field-visibility policy module, and tests. After it merges, the frontend on `feat/p2-auth-frontend`: login, forced and voluntary password change, Profile, no-access page, and route guards. |
 | D136 | P2 backend implementation choices (2026-11-29). **Libraries:** `argon2-cffi` (Argon2id) and `PyJWT` (HS256). **Sessions:** the access JWT carries only the user id and the device-session id; every authenticated request re-reads the session row and the account, which is what makes D121 immediate. Revoking a session deletes its row. The refresh token is an opaque random value stored only as a SHA-256 hash; it is **not rotated** on refresh, so two browser tabs refreshing at once cannot sign each other out. **Cookies:** `access_token` on path `/api`, `refresh_token` on path `/api/auth`, both `HttpOnly`, `Secure`, `SameSite=Strict`. **CSRF (D124):** a state-changing request must have an `Origin` whose host equals the `Host` header and must send `X-Requested-With: XMLHttpRequest`, so every proxy in front of the API must pass the browser's `Host` through unchanged (nginx uses `$http_host`; the Vite dev proxy sets `changeOrigin: false`). **Policy:** `app/core/policy.py` is the only place that maps roles to actions and hidden fields; endpoints use `Depends(require(Action.X))`. **`delete-user` guard (D128):** enforced by the database; any table that references an account as an actor (for example `ProductHistory` in P3) must use a restricting foreign key, never `CASCADE` or `SET NULL`. **Tests:** the auth tests run against a real PostgreSQL in a separate `<POSTGRES_DB>_test` database; CI starts a PostgreSQL service for them. |
 | D137 | P2 frontend implementation choices (2026-11-30). **HTTP client:** one Axios instance in `src/api.ts` with base URL `/api` and the `X-Requested-With` header on every request. When a request returns `not_authenticated`, it calls `/api/auth/refresh` once (shared by requests that fail together) and repeats the request; only a failed refresh sends the user to the login page (D133). **Auth state:** a React context (`AuthProvider`, `useAuth`) loaded from `/api/auth/me` at startup. TanStack Query (D33) is not added yet; it arrives with the first data pages in P3. **Access rules:** each entry in `src/navigation.ts` names the policy action it needs, and the frontend compares it with the `permissions` list the API returns for the account, so role rules are defined once, in the backend policy module. Hiding links and the no-access page are for usability; the API's `403` is the enforcement (D132). **Messages:** the frontend maps API error codes to Persian text. **Screens:** `/login` and the forced password change render without the app shell; a forced change offers only the form and logout. After an explicit logout, the next login opens the dashboard instead of the previous user's page. |
+| D138 | P2 is complete (2026-11-30). The owner approved both merges: PR #2 (backend) as `6da3257` and PR #3 (frontend) as `b74cfed`, each with both CI checks passing; both branches were deleted. The owner created the first Admin account with `create-admin`. P3 starts on `feat/p3-products` with a question batch; no P3 code is written before the answers are recorded. |
+| D139 | Deleting a product is a **soft delete**: the product gets a `deleted_at` timestamp and disappears at once from lists, detail, the public catalog, search, exports, and the incomplete-products list, while its record, image file, and change history are kept. The backend applies this through one shared filter so no standard query can return a deleted product unless it asks explicitly. Restoring a mistaken delete is a Developer action (CLI), not an app feature. |
+| D140 | Only the **retail price is required**. Purchase and wholesale prices may be left empty (stored as NULL, with a NULL date) and are shown as «—» until entered, including in the public catalog and Excel. A price's date is set when that price is first entered. This refines the "three non-negative integer prices" wording in §3.1 and the data model. |
+| D141 | Two products **may share a name**. When a new or renamed product matches the name of another live product (compared with Persian/Arabic look-alikes, digits, case, and spacing normalized), the form shows a warning and the user may save anyway. There is no database uniqueness constraint on the name. |
+| D142 | The product list is ordered by **most recently changed first** by default. |
+| D143 | Concurrent edits: a save carries the version of the product the user opened. If the product changed in the meantime, the save is refused with a conflict message and the user must reload before saving again; nobody's change is overwritten silently. |
+| D144 | The product list loads 50 products at a time, with a «نمایش بیشتر» button that loads the next 50. Same behaviour on phone and desktop. |
+| D145 | A price date must be **today or earlier**; future dates are rejected by the server and the form. |
+| D146 | P3 is delivered as **two pull requests**, like P2. First the backend on `feat/p3-products`: product API, images, change history, soft delete with the Developer restore command, and tests. After it merges, the frontend on `feat/p3-products-frontend`: list, detail, and the add/edit form. |
+| D147 | P3 backend implementation choices (2026-11-30). **Libraries:** `Pillow` (images) and `jdatetime` (Jalali conversion). **Soft-delete filter (D139):** a session-level hook in `app/models.py` adds `deleted_at IS NULL` to every ORM SELECT that touches `Product`, including joins and counts; a query sees deleted products only with `.execution_options(include_deleted=True)`, which only the CLI uses. Always load products with `select(Product)`, not `session.get`. **Dates:** the API takes and returns Jalali strings (`1405/09/09`; Persian or Latin digits and `/` or `-` accepted on input) and stores Gregorian dates. "Today" is computed at a fixed +03:30 offset. **Editing:** `PATCH` applies only the fields that are sent and must carry `version`; a stale version returns `version_conflict` (D143). An image change does not bump `version`, so it never blocks an open edit form. **Duplicate names (D141):** create or rename returns `duplicate_name` unless the request sets `confirm_duplicate_name`. **List:** `GET /api/products?cursor=…&limit=…` returns `items` and `next_cursor`; paging is by `(updated_at, id)`, so loading more never repeats a product. **Images (D68):** the upload is the raw request body (`PUT /api/products/{id}/image`), at most 5 MB (nginx allows 6 MB to the API), re-encoded to WebP at most 1080×1080, which also strips EXIF data. Files are served publicly by the API at `/api/media/<32-hex>.webp` with a one-year immutable cache, since the guest catalog shows them. Replacing or removing an image deletes the old file; deleting a product keeps its file. **History:** one `created` row per new product and one row per changed field after that; entries for fields a role cannot see are filtered in the query. The newest 200 entries are returned. **Restore (D139):** `manage.py deleted-products` and `restore-product <id>`. |
 
 ## 16. Instructions for the next agent
 
@@ -724,7 +753,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** deliver the P2 frontend on `feat/p2-auth-frontend` as a pull request and squash-merge it once CI passes (D135). That completes P2; then ask the P3 (products) question batch.
+**Current next step:** deliver the P3 backend on `feat/p3-products` as a pull request and squash-merge it once CI passes (D146). Then build the P3 frontend on `feat/p3-products-frontend`.
 
 Then ask the P2 (authentication and policies) question batch.
 

@@ -1,9 +1,27 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Uuid, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    Uuid,
+    event,
+    func,
+)
+from sqlalchemy.orm import (
+    Mapped,
+    ORMExecuteState,
+    Session,
+    mapped_column,
+    with_loader_criteria,
+)
 
+from app.core.security import now_utc
 from app.db.base import Base
 
 
@@ -57,3 +75,74 @@ class SecurityEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
+
+
+class Product(Base):
+    """A product. Deleting sets `deleted_at`; the row, image, and history are kept (D139)."""
+
+    __tablename__ = "products"
+    __table_args__ = (
+        CheckConstraint("purchase_price >= 0", name="purchase_price_non_negative"),
+        CheckConstraint("retail_price >= 0", name="retail_price_non_negative"),
+        CheckConstraint("wholesale_price >= 0", name="wholesale_price_non_negative"),
+        CheckConstraint("code >= 0", name="code_non_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    # Comparison form for the duplicate-name warning (D141) and, later, search.
+    name_normalized: Mapped[str] = mapped_column(String(200), index=True)
+    # Admin-only fields (README §3.1 item 4). NULL until an Admin fills them in.
+    code: Mapped[int | None] = mapped_column(BigInteger)
+    supplier: Mapped[str | None] = mapped_column(String(200))
+    # Prices are whole Toman. Only retail is required; an empty price has no date (D140).
+    purchase_price: Mapped[int | None] = mapped_column(BigInteger)
+    purchase_price_date: Mapped[date | None] = mapped_column(Date)
+    retail_price: Mapped[int] = mapped_column(BigInteger)
+    retail_price_date: Mapped[date] = mapped_column(Date)
+    wholesale_price: Mapped[int | None] = mapped_column(BigInteger)
+    wholesale_price_date: Mapped[date | None] = mapped_column(Date)
+    image: Mapped[str | None] = mapped_column(String(64))
+    # Incremented on every field edit; a save with a stale version is refused (D143).
+    version: Mapped[int] = mapped_column(default=1)
+    # Set in Python, not by the database, so the values are known without a re-read.
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, index=True
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ProductHistory(Base):
+    """Audit trail of product changes: one row per changed field (D70)."""
+
+    __tablename__ = "product_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    # RESTRICT is the `delete-user` guard: an account with history cannot be deleted (D128).
+    # NULL means the Developer CLI.
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    action: Mapped[str] = mapped_column(String(16))  # created, updated, deleted, restored
+    field: Mapped[str | None] = mapped_column(String(32))
+    old_value: Mapped[str | None] = mapped_column(Text)
+    new_value: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _hide_deleted_products(state: ORMExecuteState) -> None:
+    """Global soft-delete filter (D139): no SELECT returns a deleted product by accident.
+
+    It applies to every ORM query in every session, including joins and aliases. The
+    only way around it is to ask: `statement.execution_options(include_deleted=True)`.
+    """
+    if (
+        state.is_select
+        and not state.is_column_load
+        and not state.is_relationship_load
+        and not state.execution_options.get("include_deleted", False)
+    ):
+        state.statement = state.statement.options(
+            with_loader_criteria(Product, Product.deleted_at.is_(None), include_aliases=True)
+        )

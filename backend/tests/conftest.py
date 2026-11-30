@@ -89,7 +89,7 @@ async def _prepare(base: Settings, settings: Settings) -> None:
 
 
 @pytest.fixture(scope="session")
-def test_settings() -> Settings:
+def test_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     try:
         base = Settings()
     except ValidationError:
@@ -99,6 +99,7 @@ def test_settings() -> Settings:
             "postgres_db": f"{base.postgres_db}_test",
             "jwt_secret": SecretStr("test-only-secret-0123456789abcdef0123456789"),
             "cookie_secure": True,
+            "media_dir": str(tmp_path_factory.mktemp("media")),
         }
     )
     asyncio.run(_prepare(base, settings))

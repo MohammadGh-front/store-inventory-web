@@ -1,0 +1,411 @@
+"""Product API: list, detail, create, edit, soft delete, image, and change history.
+
+Role rules come from `app.core.policy`: responses pass through `strip_hidden`, and a
+write that names a hidden field is refused as a whole (D126).
+"""
+
+from datetime import date, datetime
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import and_, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from app.api.deps import SessionDep, SettingsDep, api_error, require
+from app.core import jalali
+from app.core.images import (
+    MAX_IMAGE_BYTES,
+    InvalidImageError,
+    image_path,
+    remove_image,
+    save_image,
+)
+from app.core.policy import (
+    Action,
+    HiddenFieldWriteError,
+    Role,
+    hidden_fields,
+    reject_hidden_writes,
+    strip_hidden,
+)
+from app.core.security import now_utc
+from app.core.text import normalize_name
+from app.models import Product, ProductHistory, User
+
+router = APIRouter(prefix="/api", tags=["products"])
+
+PRICES = ("purchase", "retail", "wholesale")
+PAGE_SIZE = 50  # D144
+_HISTORY_LIMIT = 200
+_MAX_AMOUNT = 10**15  # far above any real price or code, and well inside BIGINT
+
+Reader = Annotated[User, Depends(require(Action.PRODUCT_READ))]
+Writer = Annotated[User, Depends(require(Action.PRODUCT_WRITE))]
+Deleter = Annotated[User, Depends(require(Action.PRODUCT_DELETE))]
+HistoryReader = Annotated[User, Depends(require(Action.HISTORY_READ))]
+
+
+class ProductFields(BaseModel):
+    """Editable product fields. Only the fields a request actually sends are applied."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    code: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
+    supplier: str | None = Field(default=None, max_length=200)
+    purchase_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
+    retail_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
+    wholesale_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
+    # Jalali dates such as `1403/08/30`. Omitted or null means "today" for a changed price.
+    purchase_price_date: str | None = Field(default=None, max_length=10)
+    retail_price_date: str | None = Field(default=None, max_length=10)
+    wholesale_price_date: str | None = Field(default=None, max_length=10)
+    # Set after the user has seen the duplicate-name warning and chosen to save anyway (D141).
+    confirm_duplicate_name: bool = False
+
+
+class ProductCreate(ProductFields):
+    name: str = Field(min_length=1, max_length=200)
+    retail_price: int = Field(ge=0, le=_MAX_AMOUNT)
+
+
+class ProductUpdate(ProductFields):
+    # The version the user opened; a stale one means someone else saved first (D143).
+    version: int
+
+
+def _text(value: object) -> str | None:
+    """History stores values as text: dates as ISO Gregorian, numbers as digits."""
+    if value is None:
+        return None
+    return value.isoformat() if isinstance(value, date) else str(value)
+
+
+def _jalali(value: date | None) -> str | None:
+    return None if value is None else jalali.to_jalali(value)
+
+
+def product_out(product: Product, role: Role) -> dict[str, Any]:
+    """Serialize a product for `role`; hidden fields are omitted, not nulled."""
+    return strip_hidden(
+        role,
+        {
+            "id": product.id,
+            "name": product.name,
+            "code": product.code,
+            "supplier": product.supplier,
+            "purchase_price": product.purchase_price,
+            "purchase_price_date": _jalali(product.purchase_price_date),
+            "retail_price": product.retail_price,
+            "retail_price_date": _jalali(product.retail_price_date),
+            "wholesale_price": product.wholesale_price,
+            "wholesale_price_date": _jalali(product.wholesale_price_date),
+            "image": f"/api/media/{product.image}" if product.image else None,
+            "version": product.version,
+            "created_at": product.created_at.isoformat(),
+            "updated_at": product.updated_at.isoformat(),
+        },
+    )
+
+
+async def _get_product(session: AsyncSession, product_id: int, *, lock: bool = False) -> Product:
+    statement = select(Product).where(Product.id == product_id)
+    if lock:
+        statement = statement.with_for_update()
+    product = (await session.scalars(statement)).one_or_none()
+    if product is None:  # includes deleted products, through the global filter
+        raise api_error(status.HTTP_404_NOT_FOUND, "product_not_found")
+    return product
+
+
+def _record(
+    session: AsyncSession,
+    product: Product,
+    actor: User,
+    action: str,
+    field: str | None = None,
+    old: str | None = None,
+    new: str | None = None,
+) -> None:
+    session.add(
+        ProductHistory(
+            product_id=product.id,
+            actor_id=actor.id,
+            action=action,
+            field=field,
+            old_value=old,
+            new_value=new,
+        )
+    )
+
+
+async def _apply(
+    session: AsyncSession, product: Product, body: ProductFields, role: Role
+) -> list[tuple[str, str | None, str | None]]:
+    """Validate the sent fields, apply them, and return `(field, old, new)` per change.
+
+    Nothing is modified if any check fails.
+    """
+    sent = body.model_fields_set - {"version", "confirm_duplicate_name"}
+    try:
+        reject_hidden_writes(role, sent)
+    except HiddenFieldWriteError as error:
+        raise api_error(
+            status.HTTP_403_FORBIDDEN, "hidden_field_write", fields=error.fields
+        ) from error
+
+    values: dict[str, Any] = {}
+    if "name" in sent:
+        if body.name is None:
+            raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "name_required")
+        values["name"] = body.name
+    if "code" in sent:
+        values["code"] = body.code
+    if "supplier" in sent:
+        values["supplier"] = body.supplier or None  # blank counts as not set
+
+    today = jalali.today()
+    for price in PRICES:
+        amount_field, date_field = f"{price}_price", f"{price}_price_date"
+        current = getattr(product, amount_field)
+        amount = getattr(body, amount_field) if amount_field in sent else current
+        given = getattr(body, date_field) if date_field in sent else None
+        when: date | None
+        if amount is None:
+            if price == "retail":
+                raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "retail_price_required")
+            if given is not None:
+                raise api_error(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "date_without_price", field=date_field
+                )
+            when = None
+        elif given is not None:
+            try:
+                when = jalali.parse_jalali(given)
+            except ValueError:
+                raise api_error(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_date", field=date_field
+                ) from None
+            if when > today:  # D145
+                raise api_error(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "future_date", field=date_field
+                )
+        elif amount != current:
+            when = today  # a changed price is dated today unless the user says otherwise
+        else:
+            when = getattr(product, date_field)
+        values[amount_field] = amount
+        values[date_field] = when
+
+    if "name" in values:
+        normalized = normalize_name(values["name"])
+        if normalized != product.name_normalized and not body.confirm_duplicate_name:
+            taken = await session.scalar(
+                select(Product.id).where(Product.name_normalized == normalized).limit(1)
+            )
+            if taken is not None:
+                raise api_error(status.HTTP_409_CONFLICT, "duplicate_name")
+        product.name_normalized = normalized
+
+    changes = []
+    for field, value in values.items():
+        old = getattr(product, field)
+        if old != value:
+            changes.append((field, _text(old), _text(value)))
+            setattr(product, field, value)
+    return changes
+
+
+def _parse_cursor(cursor: str) -> tuple[datetime, int]:
+    try:
+        text, _, product_id = cursor.partition("|")
+        moment = datetime.fromisoformat(text)
+        if moment.tzinfo is None:
+            raise ValueError("Cursor time has no timezone")
+        return moment, int(product_id)
+    except ValueError:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_cursor") from None
+
+
+@router.get("/products")
+async def list_products(
+    user: Reader,
+    session: SessionDep,
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
+) -> dict[str, Any]:
+    """Most recently changed first (D142). `next_cursor` loads the following page (D144)."""
+    statement = select(Product).order_by(Product.updated_at.desc(), Product.id.desc())
+    if cursor is not None:
+        moment, last_id = _parse_cursor(cursor)
+        statement = statement.where(
+            or_(
+                Product.updated_at < moment,
+                and_(Product.updated_at == moment, Product.id < last_id),
+            )
+        )
+    products = (await session.scalars(statement.limit(limit + 1))).all()
+    page = products[:limit]
+    role = Role(user.role)
+    return {
+        "items": [product_out(product, role) for product in page],
+        "next_cursor": (
+            f"{page[-1].updated_at.isoformat()}|{page[-1].id}" if len(products) > limit else None
+        ),
+    }
+
+
+@router.post("/products", status_code=status.HTTP_201_CREATED)
+async def create_product(body: ProductCreate, user: Writer, session: SessionDep) -> dict[str, Any]:
+    role = Role(user.role)
+    product = Product(version=1)
+    # A new product has no prices yet, so every price that is sent gets a date.
+    await _apply(session, product, body, role)
+    session.add(product)
+    await session.flush()
+    _record(session, product, user, "created")
+    result = product_out(product, role)
+    await session.commit()
+    return result
+
+
+@router.get("/products/{product_id}")
+async def get_product(product_id: int, user: Reader, session: SessionDep) -> dict[str, Any]:
+    return product_out(await _get_product(session, product_id), Role(user.role))
+
+
+@router.patch("/products/{product_id}")
+async def update_product(
+    product_id: int, body: ProductUpdate, user: Writer, session: SessionDep
+) -> dict[str, Any]:
+    role = Role(user.role)
+    product = await _get_product(session, product_id, lock=True)
+    if product.version != body.version:
+        raise api_error(status.HTTP_409_CONFLICT, "version_conflict")
+    changes = await _apply(session, product, body, role)
+    if changes:
+        product.version += 1
+        product.updated_at = now_utc()
+        for field, old, new in changes:
+            _record(session, product, user, "updated", field, old, new)
+    result = product_out(product, role)
+    await session.commit()
+    return result
+
+
+@router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_product(product_id: int, user: Deleter, session: SessionDep) -> None:
+    """Soft delete (D139): the row, image file, and history stay; only the CLI restores."""
+    product = await _get_product(session, product_id, lock=True)
+    product.deleted_at = product.updated_at = now_utc()
+    _record(session, product, user, "deleted")
+    await session.commit()
+
+
+async def _read_image(request: Request) -> bytes:
+    """Read the request body, refusing anything over the size limit without buffering it."""
+    too_large = api_error(status.HTTP_413_CONTENT_TOO_LARGE, "image_too_large")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_IMAGE_BYTES:
+        raise too_large
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_IMAGE_BYTES:
+            raise too_large
+    return bytes(data)
+
+
+async def _set_image(
+    session: AsyncSession, product: Product, user: User, filename: str | None, media_dir: Path
+) -> None:
+    previous = product.image
+    product.image = filename
+    product.updated_at = now_utc()
+    _record(session, product, user, "updated", "image", previous, filename)
+    await session.commit()
+    if previous:
+        # The replaced file is no longer referenced by any product; history keeps its name.
+        await run_in_threadpool(remove_image, previous, media_dir)
+
+
+@router.put("/products/{product_id}/image")
+async def upload_image(
+    product_id: int, request: Request, user: Writer, session: SessionDep, settings: SettingsDep
+) -> dict[str, Any]:
+    """The request body is the image file itself (JPEG, PNG, or WebP, at most 5 MB)."""
+    data = await _read_image(request)
+    product = await _get_product(session, product_id, lock=True)
+    media_dir = Path(settings.media_dir)
+    try:
+        filename = await run_in_threadpool(save_image, data, media_dir)
+    except InvalidImageError:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_image") from None
+    await _set_image(session, product, user, filename, media_dir)
+    return product_out(product, Role(user.role))
+
+
+@router.delete("/products/{product_id}/image")
+async def delete_image(
+    product_id: int, user: Writer, session: SessionDep, settings: SettingsDep
+) -> dict[str, Any]:
+    product = await _get_product(session, product_id, lock=True)
+    if product.image:
+        await _set_image(session, product, user, None, Path(settings.media_dir))
+    return product_out(product, Role(user.role))
+
+
+@router.get("/products/{product_id}/history")
+async def product_history(
+    product_id: int, user: HistoryReader, session: SessionDep
+) -> list[dict[str, Any]]:
+    """Newest first. Entries for fields the role cannot see are left out entirely (D70)."""
+    product = await _get_product(session, product_id)
+    statement = (
+        select(ProductHistory, User.display_name)
+        .outerjoin(User, User.id == ProductHistory.actor_id)
+        .where(ProductHistory.product_id == product.id)
+        .order_by(ProductHistory.id.desc())
+        # ponytail: newest 200 entries, no paging. Add a cursor if a product outgrows it.
+        .limit(_HISTORY_LIMIT)
+    )
+    hidden = sorted(hidden_fields(Role(user.role)))
+    if hidden:
+        statement = statement.where(
+            or_(ProductHistory.field.is_(None), ProductHistory.field.not_in(hidden))
+        )
+
+    def shown(field: str | None, value: str | None) -> str | None:
+        if value is not None and field is not None and field.endswith("_date"):
+            return jalali.to_jalali(date.fromisoformat(value))
+        return value
+
+    return [
+        {
+            "id": entry.id,
+            "action": entry.action,
+            "field": entry.field,
+            "old_value": shown(entry.field, entry.old_value),
+            "new_value": shown(entry.field, entry.new_value),
+            "actor": actor,  # display name; null for the Developer CLI
+            "created_at": entry.created_at.isoformat(),
+        }
+        for entry, actor in await session.execute(statement)
+    ]
+
+
+@router.get("/media/{filename}")
+def media(filename: str, settings: SettingsDep) -> FileResponse:
+    """Product images are public (the guest catalog shows them); names are unguessable."""
+    path = image_path(filename, Path(settings.media_dir))
+    if path is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, "not_found")
+    return FileResponse(
+        path,
+        media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )

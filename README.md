@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0 and P1 complete. Batches 1–15 are complete (D1–D137). P1 (scaffold) was squash-merged into `main` as `7faa875` through PR #1 on 2026-11-29 (D115). P2 (authentication and policies) is in progress: the backend was squash-merged as `6da3257` through PR #2 (D136), and the frontend is built on `feat/p2-auth-frontend` (D137) and awaits its pull request and merge. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0, P1, and P2 complete. Batches 1–15 are complete (D1–D138). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is in its question phase on `feat/p3-products`; no P3 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -475,7 +475,7 @@ Rules:
   - the local setup guide ([§4.3](#43-developer-local-machine-setup-windows)).
 
   No authentication, API connection, real data, forms, or product features.
-- [ ] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend built on `feat/p2-auth-frontend`, D137, awaiting merge)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
+- [x] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend merged as `b74cfed`, D137–D138)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [ ] **P3: Products:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [ ] **P4: Search:** multi-word search with normalization, voice search
 - [ ] **P5: Admin:** Incomplete Products page, operational settings panel (no user management)
@@ -542,15 +542,14 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - the HTTP client sends the CSRF header and silently renews an expired access token once;
   - 41 frontend tests pass (17 new); lint, format, type check, and build pass;
   - checked in a real browser against the running development stack with temporary Staff and Admin accounts (deleted afterwards): wrong password, forced change with the server's rejection reasons in Persian, return to the requested page, Staff and Admin navigation, the no-access page, and logout.
+- P2 completed on 2026-11-30 (D138): PR #3 was squash-merged into `main` as `b74cfed` with both CI checks passing, and both P2 branches are deleted.
 
 ## 13. Pending tasks
 
-- **P2 implementation** (D116–D137).
-  1. Backend: merged as `6da3257` (PR #2).
-  2. Frontend on `feat/p2-auth-frontend`: built and verified locally. Remaining: pull request, green CI, and squash-merge. That completes P2.
+- **P3 question batches** on `feat/p3-products`: the owner answers the numbered P3 questions; record the answers as decisions before writing any P3 code.
 - **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
-- Then phases P2–P10.
+- Then phases P3–P10.
 
 ## 14. Open questions
 
@@ -559,6 +558,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 The five final Batch 10 questions (IDE tooling, clone location, health endpoint, Vitest, pull requests) were answered as D107–D111.
 
 The P2 (authentication and policies) question batches 11–15 are answered (D116–D135). No P2 questions are open.
+
+The P3 (products) question batches are in progress.
 
 ## 15. Decisions log
 
@@ -701,6 +702,7 @@ The P2 (authentication and policies) question batches 11–15 are answered (D116
 | D135 | P2 is delivered as **two pull requests**. First the backend on `feat/p2-auth`: accounts, login/refresh/logout API, CLI, security events, the RBAC and field-visibility policy module, and tests. After it merges, the frontend on `feat/p2-auth-frontend`: login, forced and voluntary password change, Profile, no-access page, and route guards. |
 | D136 | P2 backend implementation choices (2026-11-29). **Libraries:** `argon2-cffi` (Argon2id) and `PyJWT` (HS256). **Sessions:** the access JWT carries only the user id and the device-session id; every authenticated request re-reads the session row and the account, which is what makes D121 immediate. Revoking a session deletes its row. The refresh token is an opaque random value stored only as a SHA-256 hash; it is **not rotated** on refresh, so two browser tabs refreshing at once cannot sign each other out. **Cookies:** `access_token` on path `/api`, `refresh_token` on path `/api/auth`, both `HttpOnly`, `Secure`, `SameSite=Strict`. **CSRF (D124):** a state-changing request must have an `Origin` whose host equals the `Host` header and must send `X-Requested-With: XMLHttpRequest`, so every proxy in front of the API must pass the browser's `Host` through unchanged (nginx uses `$http_host`; the Vite dev proxy sets `changeOrigin: false`). **Policy:** `app/core/policy.py` is the only place that maps roles to actions and hidden fields; endpoints use `Depends(require(Action.X))`. **`delete-user` guard (D128):** enforced by the database; any table that references an account as an actor (for example `ProductHistory` in P3) must use a restricting foreign key, never `CASCADE` or `SET NULL`. **Tests:** the auth tests run against a real PostgreSQL in a separate `<POSTGRES_DB>_test` database; CI starts a PostgreSQL service for them. |
 | D137 | P2 frontend implementation choices (2026-11-30). **HTTP client:** one Axios instance in `src/api.ts` with base URL `/api` and the `X-Requested-With` header on every request. When a request returns `not_authenticated`, it calls `/api/auth/refresh` once (shared by requests that fail together) and repeats the request; only a failed refresh sends the user to the login page (D133). **Auth state:** a React context (`AuthProvider`, `useAuth`) loaded from `/api/auth/me` at startup. TanStack Query (D33) is not added yet; it arrives with the first data pages in P3. **Access rules:** each entry in `src/navigation.ts` names the policy action it needs, and the frontend compares it with the `permissions` list the API returns for the account, so role rules are defined once, in the backend policy module. Hiding links and the no-access page are for usability; the API's `403` is the enforcement (D132). **Messages:** the frontend maps API error codes to Persian text. **Screens:** `/login` and the forced password change render without the app shell; a forced change offers only the form and logout. After an explicit logout, the next login opens the dashboard instead of the previous user's page. |
+| D138 | P2 is complete (2026-11-30). The owner approved both merges: PR #2 (backend) as `6da3257` and PR #3 (frontend) as `b74cfed`, each with both CI checks passing; both branches were deleted. The owner created the first Admin account with `create-admin`. P3 starts on `feat/p3-products` with a question batch; no P3 code is written before the answers are recorded. |
 
 ## 16. Instructions for the next agent
 
@@ -724,7 +726,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** deliver the P2 frontend on `feat/p2-auth-frontend` as a pull request and squash-merge it once CI passes (D135). That completes P2; then ask the P3 (products) question batch.
+**Current next step:** on `feat/p3-products`, get the owner's answers to the P3 (products) question batches and record them as decisions. Then implement P3.
 
 Then ask the P2 (authentication and policies) question batch.
 

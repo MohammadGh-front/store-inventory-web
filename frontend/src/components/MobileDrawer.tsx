@@ -1,5 +1,6 @@
 import { LogOut, X } from 'lucide-react'
 import { useEffect, useRef, type RefObject } from 'react'
+import { useAuth } from '../auth-context'
 import { secondaryNavigation } from '../navigation'
 import { NavigationLinks } from './NavigationLinks'
 
@@ -9,6 +10,7 @@ interface MobileDrawerProps {
 }
 
 export function MobileDrawer({ onClose, triggerRef }: MobileDrawerProps) {
+  const { can, logout } = useAuth()
   const panelRef = useRef<HTMLElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
@@ -112,21 +114,19 @@ export function MobileDrawer({ onClose, triggerRef }: MobileDrawerProps) {
           </button>
         </div>
         <nav aria-label="منوی کاربری" className="space-y-2 p-4">
-          <NavigationLinks items={secondaryNavigation} onNavigate={onClose} />
+          <NavigationLinks
+            items={secondaryNavigation.filter((item) => can(item.permission))}
+            onNavigate={onClose}
+          />
         </nav>
         <div className="mt-auto border-t border-text-dark/15 p-4">
           <button
             type="button"
-            disabled
-            aria-label="خروج"
-            aria-describedby="logout-unavailable"
-            className="flex min-h-12 w-full cursor-not-allowed items-center gap-3 rounded-xl border border-dashed border-slate-500 px-4 py-3 text-sm text-slate-400"
+            onClick={() => void logout()}
+            className="focus-ring-on-dark flex min-h-12 w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium hover:bg-text-dark/10"
           >
             <LogOut size={21} aria-hidden="true" />
-            <span>خروج</span>
-            <span id="logout-unavailable" className="ms-auto text-xs">
-              به‌زودی
-            </span>
+            خروج
           </button>
         </div>
       </section>

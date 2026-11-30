@@ -1,34 +1,84 @@
-import { useEffect } from 'react'
-import { matchPath, Route, Routes, useLocation } from 'react-router'
+import { useEffect, type ReactNode } from 'react'
+import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router'
+import { useAuth } from './auth-context'
 import { AppShell } from './components/AppShell'
 import { pages } from './navigation'
+import { ChangePasswordPage, ForcedPasswordChangePage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { ProfilePage } from './pages/ProfilePage'
+
+const NO_ACCESS_TITLE = 'عدم دسترسی'
+
+// Pages that exist so far; the rest of `pages` still shows the under-construction notice.
+const implemented: Record<string, ReactNode> = {
+  '/': <DashboardPage />,
+  '/profile': <ProfilePage />,
+  '/change-password': <ChangePasswordPage />,
+}
 
 export default function App() {
-  const { pathname } = useLocation()
-  const title =
-    pages.find((page) => matchPath({ path: page.path, end: true }, pathname))?.title ??
-    'صفحه پیدا نشد'
+  const { state, can } = useAuth()
+  const location = useLocation()
+  const { pathname } = location
+  const here = pathname + location.search
+  const from = (location.state as { from?: string } | null)?.from
+  const page = pages.find((candidate) => matchPath({ path: candidate.path, end: true }, pathname))
+  const mustChangePassword = state.status === 'authenticated' && state.user.must_change_password
+
+  let title = 'صفحه پیدا نشد'
+  if (state.status === 'loading') title = 'در حال بارگذاری'
+  else if (state.status === 'anonymous') title = 'ورود'
+  else if (mustChangePassword) title = 'تغییر رمز عبور'
+  else if (page) title = can(page.permission) ? page.title : NO_ACCESS_TITLE
 
   useEffect(() => {
     document.title = `${title} | موجودی فروشگاه`
   }, [title])
 
+  if (state.status === 'loading') {
+    return (
+      <p role="status" className="flex min-h-dvh items-center justify-center text-sm">
+        در حال بارگذاری…
+      </p>
+    )
+  }
+
+  if (state.status === 'anonymous') {
+    // Every address shows the login page to visitors who are not signed in (D130).
+    if (pathname === '/login') return <LoginPage />
+    // Remember where the visitor was going, except after an explicit logout (D133).
+    return <Navigate to="/login" replace state={state.signedOut ? null : { from: here }} />
+  }
+
+  if (mustChangePassword) {
+    if (pathname === '/change-password') return <ForcedPasswordChangePage />
+    const target = pathname === '/login' ? from : here
+    return <Navigate to="/change-password" replace state={{ from: target }} />
+  }
+
+  if (pathname === '/login') return <Navigate to={from ?? '/'} replace />
+
   return (
     <AppShell title={title}>
       <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        {pages
-          .filter((page) => page.path !== '/')
-          .map((page) => (
-            <Route
-              key={page.path}
-              path={page.path}
-              element={<PlaceholderPage title={page.title} />}
-            />
-          ))}
-        <Route path="*" element={<PlaceholderPage title="صفحه پیدا نشد" notFound />} />
+        {pages.map((candidate) => (
+          <Route
+            key={candidate.path}
+            path={candidate.path}
+            element={
+              // Hiding a link is not enough: a typed address gets the no-access page (D132).
+              // The API refuses the data with 403 regardless.
+              can(candidate.permission) ? (
+                (implemented[candidate.path] ?? <PlaceholderPage title={candidate.title} />)
+              ) : (
+                <PlaceholderPage title={NO_ACCESS_TITLE} variant="noAccess" />
+              )
+            }
+          />
+        ))}
+        <Route path="*" element={<PlaceholderPage title="صفحه پیدا نشد" variant="notFound" />} />
       </Routes>
     </AppShell>
   )

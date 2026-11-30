@@ -2,11 +2,14 @@ import { useEffect, type ReactNode } from 'react'
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './auth-context'
 import { AppShell } from './components/AppShell'
-import { pages } from './navigation'
+import { pages, type Page } from './navigation'
 import { ChangePasswordPage, ForcedPasswordChangePage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { ProductDetailPage } from './pages/ProductDetailPage'
+import { ProductFormPage } from './pages/ProductFormPage'
+import { ProductsPage } from './pages/ProductsPage'
 import { ProfilePage } from './pages/ProfilePage'
 
 const NO_ACCESS_TITLE = 'عدم دسترسی'
@@ -16,7 +19,14 @@ const implemented: Record<string, ReactNode> = {
   '/': <DashboardPage />,
   '/profile': <ProfilePage />,
   '/change-password': <ChangePasswordPage />,
+  '/products': <ProductsPage />,
+  '/products/new': <ProductFormPage />,
+  '/products/:id': <ProductDetailPage />,
+  '/products/:id/edit': <ProductFormPage />,
 }
+
+// The add/edit form takes the whole screen, without the navigation shell (D87).
+const fullScreen = new Set(['/products/new', '/products/:id/edit'])
 
 export default function App() {
   const { state, can } = useAuth()
@@ -60,26 +70,33 @@ export default function App() {
 
   if (pathname === '/login') return <Navigate to={from ?? '/'} replace />
 
+  function element(candidate: Page): ReactNode {
+    // Hiding a link is not enough: a typed address gets the no-access page (D132).
+    // The API refuses the data with 403 regardless.
+    if (!can(candidate.permission)) {
+      return (
+        <AppShell title={title}>
+          <PlaceholderPage title={NO_ACCESS_TITLE} variant="noAccess" />
+        </AppShell>
+      )
+    }
+    const content = implemented[candidate.path] ?? <PlaceholderPage title={candidate.title} />
+    return fullScreen.has(candidate.path) ? content : <AppShell title={title}>{content}</AppShell>
+  }
+
   return (
-    <AppShell title={title}>
-      <Routes>
-        {pages.map((candidate) => (
-          <Route
-            key={candidate.path}
-            path={candidate.path}
-            element={
-              // Hiding a link is not enough: a typed address gets the no-access page (D132).
-              // The API refuses the data with 403 regardless.
-              can(candidate.permission) ? (
-                (implemented[candidate.path] ?? <PlaceholderPage title={candidate.title} />)
-              ) : (
-                <PlaceholderPage title={NO_ACCESS_TITLE} variant="noAccess" />
-              )
-            }
-          />
-        ))}
-        <Route path="*" element={<PlaceholderPage title="صفحه پیدا نشد" variant="notFound" />} />
-      </Routes>
-    </AppShell>
+    <Routes>
+      {pages.map((candidate) => (
+        <Route key={candidate.path} path={candidate.path} element={element(candidate)} />
+      ))}
+      <Route
+        path="*"
+        element={
+          <AppShell title={title}>
+            <PlaceholderPage title="صفحه پیدا نشد" variant="notFound" />
+          </AppShell>
+        }
+      />
+    </Routes>
   )
 }

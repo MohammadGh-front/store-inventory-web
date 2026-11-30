@@ -15,7 +15,7 @@ from app.api.deps import (
 )
 from app.core.accounts import find_user, record_event, revoke_sessions, start_session
 from app.core.config import Settings
-from app.core.policy import PERMISSIONS, Role
+from app.core.policy import PERMISSIONS, Role, hidden_fields
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -48,6 +48,8 @@ class UserOut(BaseModel):
     role: str
     must_change_password: bool
     permissions: list[str]
+    # Fields this account never receives or may write, so forms can leave them out.
+    hidden_fields: list[str]
 
 
 def _user_out(user: User) -> UserOut:
@@ -57,6 +59,7 @@ def _user_out(user: User) -> UserOut:
         role=user.role,
         must_change_password=user.must_change_password,
         permissions=sorted(PERMISSIONS[Role(user.role)]),
+        hidden_fields=sorted(hidden_fields(Role(user.role))),
     )
 
 

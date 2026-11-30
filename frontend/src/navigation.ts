@@ -55,4 +55,23 @@ export const addProductPage: Page = {
   permission: 'product:write',
 }
 
-export const pages: Page[] = [...primaryNavigation, ...secondaryNavigation, addProductPage]
+export const productDetailPage: Page = {
+  path: '/products/:id',
+  title: 'جزئیات کالا',
+  permission: 'product:read',
+}
+
+export const productEditPage: Page = {
+  path: '/products/:id/edit',
+  title: 'ویرایش کالا',
+  permission: 'product:write',
+}
+
+// `/products/new` comes before `/products/:id`, so the first match is the right page.
+export const pages: Page[] = [
+  ...primaryNavigation,
+  ...secondaryNavigation,
+  addProductPage,
+  productDetailPage,
+  productEditPage,
+]

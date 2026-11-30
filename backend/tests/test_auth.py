@@ -40,6 +40,7 @@ def test_login_sets_protected_cookies_and_returns_the_account(
                 "product:write",
             ]
         ),
+        "hidden_fields": ["code", "supplier"],
     }
     cookies = response.headers.get_list("set-cookie")
     assert len(cookies) == 2

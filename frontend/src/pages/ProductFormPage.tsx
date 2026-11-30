@@ -1,0 +1,450 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { ImageOff, X } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { errorDetail } from '../api'
+import { useAuth } from '../auth-context'
+import { DateField } from '../components/DateField'
+import { faDigits, faPrice, onlyDigits } from '../format'
+import { todayJalali } from '../jalali'
+import {
+  PRICES,
+  priceLabels,
+  PRODUCTS_KEY,
+  removeImage,
+  saveProduct,
+  uploadImage,
+  useProduct,
+  type Price,
+  type Product,
+  type ProductChanges,
+} from '../products'
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const MAX_DIGITS = 15
+
+const saveErrors: Record<string, string> = {
+  invalid_date: 'تاریخ واردشده معتبر نیست.',
+  future_date: 'تاریخ قیمت نمی‌تواند در آینده باشد.',
+  product_not_found: 'این کالا حذف شده است و دیگر قابل ویرایش نیست.',
+  network_error: 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.',
+}
+
+interface PriceState {
+  /** Latin digits, or empty when the price is not entered. */
+  amount: string
+  date: string
+  /** True once the user picks a date; until then a changed price is dated today (D67). */
+  dateTouched: boolean
+}
+
+function toAmount(digits: string): number | null {
+  return digits === '' ? null : Number(digits)
+}
+
+function cleanDigits(typed: string): string {
+  const digits = onlyDigits(typed).slice(0, MAX_DIGITS)
+  return digits === '' ? '' : String(Number(digits)) // no leading zeros
+}
+
+function FullScreen({ title, backTo, children }: FullScreenProps) {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal">
+        <div className="mx-auto flex min-h-16 w-full max-w-xl items-center gap-2 px-4">
+          <Link
+            to={backTo}
+            aria-label="بستن"
+            className="focus-ring flex size-11 items-center justify-center rounded-xl hover:bg-charcoal/10 dark:hover:bg-text-dark/10"
+          >
+            <X size={22} aria-hidden="true" />
+          </Link>
+          <h1 className="text-base font-bold">{title}</h1>
+        </div>
+      </header>
+      {children}
+    </div>
+  )
+}
+
+interface FullScreenProps {
+  title: string
+  backTo: string
+  children: ReactNode
+}
+
+interface ProductFormProps {
+  /** The product as loaded when the form opened; null when adding a product. */
+  initial: Product | null
+  /** Fetch the latest product and start the form again; used after a save conflict. */
+  onReload?: () => void
+}
+
+function ProductForm({ initial, onReload }: ProductFormProps) {
+  const { sees } = useAuth()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const today = todayJalali()
+  // Keep the copy the form was opened with. A background refresh must not swap in a newer
+  // version number under values the user is still looking at (D143).
+  const [product] = useState(initial)
+
+  const [name, setName] = useState(product?.name ?? '')
+  const [code, setCode] = useState(product?.code != null ? String(product.code) : '')
+  const [supplier, setSupplier] = useState(product?.supplier ?? '')
+  const [prices, setPrices] = useState(
+    () =>
+      Object.fromEntries(
+        PRICES.map((price) => {
+          const amount = product?.[`${price}_price`]
+          const state: PriceState = {
+            amount: amount == null ? '' : String(amount),
+            date: product?.[`${price}_price_date`] ?? '',
+            dateTouched: false,
+          }
+          return [price, state]
+        }),
+      ) as Record<Price, PriceState>,
+  )
+  const [file, setFile] = useState<File | null>(null)
+  const [imageRemoved, setImageRemoved] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [problem, setProblem] = useState<'duplicate' | 'conflict' | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => {
+    if (preview) return () => URL.revokeObjectURL(preview)
+  }, [preview])
+  const shownImage = preview ?? (imageRemoved ? null : (product?.image ?? null))
+
+  function setPrice(price: Price, change: Partial<PriceState>) {
+    setPrices((current) => ({ ...current, [price]: { ...current[price], ...change } }))
+  }
+
+  /** The date a price will be saved with: the picked one, else today for a changed price. */
+  function dateOf(price: Price): string {
+    const state = prices[price]
+    if (state.dateTouched) return state.date
+    const original = product?.[`${price}_price`] ?? null
+    return toAmount(state.amount) === original ? state.date : today
+  }
+
+  function chooseImage(chosen: File | undefined) {
+    if (!chosen) return
+    if (chosen.size > MAX_IMAGE_BYTES) {
+      setErrors((current) => ({ ...current, image: 'حجم تصویر بیش از ۵ مگابایت است.' }))
+      return
+    }
+    setErrors((current) => {
+      const rest = { ...current }
+      delete rest.image
+      return rest
+    })
+    setFile(chosen)
+    setImageRemoved(false)
+  }
+
+  async function save(confirmDuplicate: boolean) {
+    const trimmedName = name.trim()
+    const found: Record<string, string> = {}
+    if (!trimmedName) found.name = 'نام کالا را وارد کنید.'
+    if (prices.retail.amount === '') found.retail_price = 'قیمت خرده‌فروشی را وارد کنید.'
+    setErrors(found)
+    setProblem(null)
+    if (Object.keys(found).length > 0) return
+
+    // Send only what changed. Hidden fields are never in the form, so never in the request.
+    const changes: Record<string, unknown> = {}
+    if (trimmedName !== product?.name) changes.name = trimmedName
+    if (sees('code') && toAmount(code) !== (product?.code ?? null)) changes.code = toAmount(code)
+    if (sees('supplier') && (supplier.trim() || null) !== (product?.supplier ?? null)) {
+      changes.supplier = supplier.trim() || null
+    }
+    for (const price of PRICES) {
+      const amount = toAmount(prices[price].amount)
+      if (amount !== (product?.[`${price}_price`] ?? null)) changes[`${price}_price`] = amount
+      // Without a picked date the server dates a changed price today.
+      if (prices[price].dateTouched && amount !== null) {
+        changes[`${price}_price_date`] = prices[price].date
+      }
+    }
+    if (confirmDuplicate) changes.confirm_duplicate_name = true
+
+    setBusy(true)
+    let saved = product
+    try {
+      if (!product || Object.keys(changes).length > 0) {
+        saved = await saveProduct(product, changes as ProductChanges)
+      }
+    } catch (error) {
+      const { code: errorCode } = errorDetail(error)
+      if (errorCode === 'duplicate_name') setProblem('duplicate')
+      else if (errorCode === 'version_conflict') setProblem('conflict')
+      else setErrors({ form: saveErrors[errorCode] ?? 'ذخیره انجام نشد. دوباره تلاش کنید.' })
+      setBusy(false)
+      return
+    }
+    if (!saved) return
+
+    // The image is a separate request; the product itself is already saved at this point.
+    let imageFailed = false
+    try {
+      if (file) await uploadImage(saved.id, file)
+      else if (imageRemoved && product?.image) await removeImage(saved.id)
+    } catch {
+      imageFailed = true
+    }
+    await queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY })
+    navigate(`/products/${saved.id}`, {
+      replace: true,
+      state: imageFailed ? { notice: 'image_failed' } : null,
+    })
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    void save(false)
+  }
+
+  const fieldError = (field: string) =>
+    errors[field] ? (
+      <p id={`${field}-error`} className="mt-1 text-sm leading-6 text-red-700 dark:text-red-300">
+        {errors[field]}
+      </p>
+    ) : null
+  const invalid = (field: string) =>
+    errors[field] ? { 'aria-invalid': true, 'aria-describedby': `${field}-error` } : {}
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
+      <div className="mx-auto w-full max-w-xl flex-1 space-y-5 px-4 py-6">
+        <div>
+          <label htmlFor="name" className="field-label">
+            نام کالا
+          </label>
+          <input
+            id="name"
+            required
+            maxLength={200}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className="field-input"
+            {...invalid('name')}
+          />
+          {fieldError('name')}
+        </div>
+
+        {sees('code') ? (
+          <div>
+            <label htmlFor="code" className="field-label">
+              کد
+            </label>
+            <input
+              id="code"
+              inputMode="numeric"
+              value={faDigits(code)}
+              onChange={(event) => setCode(onlyDigits(event.target.value).slice(0, MAX_DIGITS))}
+              className="field-input"
+            />
+          </div>
+        ) : null}
+        {sees('supplier') ? (
+          <div>
+            <label htmlFor="supplier" className="field-label">
+              تأمین‌کننده
+            </label>
+            <input
+              id="supplier"
+              maxLength={200}
+              value={supplier}
+              onChange={(event) => setSupplier(event.target.value)}
+              className="field-input"
+            />
+          </div>
+        ) : null}
+
+        {PRICES.map((price) => (
+          <fieldset key={price} className="space-y-3">
+            <legend className="sr-only">{priceLabels[price]}</legend>
+            <div>
+              <label htmlFor={`${price}_price`} className="field-label">
+                {priceLabels[price]} (تومان){price === 'retail' ? '' : ' – اختیاری'}
+              </label>
+              <input
+                id={`${price}_price`}
+                inputMode="numeric"
+                required={price === 'retail'}
+                value={prices[price].amount === '' ? '' : faPrice(Number(prices[price].amount))}
+                onChange={(event) => setPrice(price, { amount: cleanDigits(event.target.value) })}
+                className="field-input"
+                {...invalid(`${price}_price`)}
+              />
+              {fieldError(`${price}_price`)}
+            </div>
+            {/* A price that is not entered has no date (D140). */}
+            {prices[price].amount === '' ? null : (
+              <div>
+                <label htmlFor={`${price}_price_date`} className="field-label">
+                  تاریخ {priceLabels[price]}
+                </label>
+                <DateField
+                  id={`${price}_price_date`}
+                  value={dateOf(price)}
+                  onChange={(date) => setPrice(price, { date, dateTouched: true })}
+                />
+              </div>
+            )}
+          </fieldset>
+        ))}
+
+        <div>
+          <p className="field-label">تصویر</p>
+          <div className="flex items-center gap-4">
+            <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-text-dark/25 dark:bg-charcoal">
+              {shownImage ? (
+                <img src={shownImage} alt="تصویر کالا" className="size-full object-contain" />
+              ) : (
+                <ImageOff size={28} className="text-slate-500" aria-hidden="true" />
+              )}
+            </div>
+            <div className="flex flex-1 flex-col gap-2">
+              {/* A native file input: phones offer the camera and the gallery (D87). */}
+              <input
+                id="image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="peer sr-only"
+                onChange={(event) => {
+                  chooseImage(event.target.files?.[0])
+                  event.target.value = '' // let the same file be chosen again
+                }}
+                {...invalid('image')}
+              />
+              <label
+                htmlFor="image"
+                className="secondary-button cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-charcoal dark:peer-focus-visible:ring-accent"
+              >
+                انتخاب تصویر
+              </label>
+              {shownImage ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFile(null)
+                    setImageRemoved(true)
+                  }}
+                  className="secondary-button"
+                >
+                  حذف تصویر
+                </button>
+              ) : null}
+            </div>
+          </div>
+          {fieldError('image')}
+        </div>
+
+        {errors.form ? (
+          <p role="alert" className="form-error">
+            {errors.form}
+          </p>
+        ) : null}
+        {problem === 'duplicate' ? (
+          <div role="alert" className="form-error">
+            <p>کالای دیگری با همین نام ثبت شده است.</p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void save(true)}
+                className="focus-ring min-h-11 rounded-xl border border-current px-4 text-sm font-bold"
+              >
+                ذخیره با همین نام
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProblem(null)
+                  document.getElementById('name')?.focus()
+                }}
+                className="focus-ring min-h-11 rounded-xl px-4 text-sm font-medium underline"
+              >
+                تغییر نام
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {problem === 'conflict' ? (
+          <div role="alert" className="form-error">
+            <p>
+              این کالا هم‌زمان توسط شخص دیگری تغییر کرده است. برای دیدن آخرین اطلاعات، فرم را دوباره
+              بارگذاری کنید. تغییرات ذخیره‌نشده شما از بین می‌رود.
+            </p>
+            <button
+              type="button"
+              onClick={onReload}
+              className="focus-ring mt-3 min-h-11 rounded-xl border border-current px-4 text-sm font-bold"
+            >
+              بارگذاری دوباره
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="sticky bottom-0 border-t border-slate-200 bg-surface-light px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 dark:border-text-dark/15 dark:bg-charcoal">
+        <button type="submit" disabled={busy} className="primary-button mx-auto max-w-xl">
+          {busy ? 'در حال ذخیره…' : 'ذخیره'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function EditProduct({ id }: { id: number }) {
+  const query = useProduct(id)
+  const [attempt, setAttempt] = useState(0)
+  const backTo = `/products/${id}`
+
+  if (query.isError) {
+    const missing = errorDetail(query.error).code === 'product_not_found' || Number.isNaN(id)
+    return (
+      <FullScreen title="ویرایش کالا" backTo="/products">
+        <div className="mx-auto w-full max-w-xl px-4 py-6">
+          <p role="alert" className="form-error">
+            {missing ? 'کالا پیدا نشد.' : 'کالا بارگذاری نشد. دوباره تلاش کنید.'}
+          </p>
+        </div>
+      </FullScreen>
+    )
+  }
+  // Wait for a fresh copy: a form opened on stale data would carry a new version number
+  // with old values and overwrite someone else's change without a conflict (D143).
+  if (!query.data || !query.isFetchedAfterMount) {
+    return (
+      <FullScreen title="ویرایش کالا" backTo={backTo}>
+        <p role="status" className="px-4 py-6 text-center text-sm">
+          در حال بارگذاری کالا…
+        </p>
+      </FullScreen>
+    )
+  }
+  return (
+    <FullScreen title="ویرایش کالا" backTo={backTo}>
+      <ProductForm
+        key={attempt}
+        initial={query.data}
+        onReload={() => void query.refetch().then(() => setAttempt((count) => count + 1))}
+      />
+    </FullScreen>
+  )
+}
+
+export function ProductFormPage() {
+  const { id } = useParams()
+  if (id !== undefined) return <EditProduct id={Number(id)} />
+  return (
+    <FullScreen title="افزودن کالا" backTo="/products">
+      <ProductForm initial={null} />
+    </FullScreen>
+  )
+}

@@ -1,25 +1,14 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { StrictMode } from 'react'
-import { MemoryRouter } from 'react-router'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import App from './App'
-import { AuthProvider } from './AuthProvider'
 import { pages } from './navigation'
+import { renderApp as renderRoute } from './test/render'
 import { admin, serve } from './test/server'
 import { setMediaQueryMatches } from './test/setup'
 import { themeColors } from './theme'
 
 async function renderApp(path = '/') {
   serve({ 'GET /auth/me': { status: 200, data: admin } })
-  const view = render(
-    <StrictMode>
-      <MemoryRouter initialEntries={[path]}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </MemoryRouter>
-    </StrictMode>,
-  )
+  const view = renderRoute(path, { strict: true })
   // The shell appears once the signed-in account has loaded.
   await screen.findByRole('main')
   // The title is set just after the page renders; wait until it has left the loading state.
@@ -28,7 +17,15 @@ async function renderApp(path = '/') {
 }
 
 // Pages with real content; the rest still show the under-construction notice.
-const implemented = ['/', '/profile', '/change-password']
+const implemented = [
+  '/',
+  '/profile',
+  '/change-password',
+  '/products',
+  '/products/new',
+  '/products/:id',
+  '/products/:id/edit',
+]
 
 describe('پوسته برنامه', () => {
   it('داشبورد را در مسیر اصلی نمایش می‌دهد', async () => {

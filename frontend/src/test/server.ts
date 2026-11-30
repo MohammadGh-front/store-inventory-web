@@ -24,6 +24,7 @@ export const admin: User = {
     'product:write',
     'settings:manage',
   ],
+  hidden_fields: [],
 }
 
 export const staff: User = {
@@ -39,6 +40,7 @@ export const staff: User = {
     'product:read',
     'product:write',
   ],
+  hidden_fields: ['code', 'supplier'],
 }
 
 export const notAuthenticated: Reply = {

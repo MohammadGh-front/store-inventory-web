@@ -12,7 +12,8 @@ export function NavigationLinks({ items, onNavigate, variant = 'vertical' }: Nav
     <NavLink
       key={path}
       to={path}
-      end
+      // "Products" stays highlighted on a product's own pages; the dashboard matches exactly.
+      end={path === '/'}
       onClick={onNavigate}
       className={({ isActive }) =>
         variant === 'bottom'

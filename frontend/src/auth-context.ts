@@ -7,6 +7,8 @@ export interface User {
   must_change_password: boolean
   /** Action names from the API's policy map, e.g. `settings:manage`. */
   permissions: string[]
+  /** Product fields this account never receives and may not send, e.g. `code`. */
+  hidden_fields: string[]
 }
 
 export type AuthState =
@@ -22,6 +24,8 @@ export interface AuthValue {
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   /** True when the signed-in user may use a page or action; no permission means everyone. */
   can: (permission?: string) => boolean
+  /** True when the signed-in user may see and edit a product field. */
+  sees: (field: string) => boolean
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)

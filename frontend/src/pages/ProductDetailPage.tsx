@@ -1,0 +1,251 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, ImageOff, Pencil, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { errorDetail } from '../api'
+import { useAuth } from '../auth-context'
+import { EMPTY, faDate, faDateTime, faDigits, toman } from '../format'
+import {
+  deleteProduct,
+  PRICES,
+  priceLabels,
+  PRODUCTS_KEY,
+  useProduct,
+  useProductHistory,
+  type HistoryEntry,
+} from '../products'
+import { PlaceholderPage } from './PlaceholderPage'
+
+const card =
+  'rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal'
+
+const fieldLabels: Record<string, string> = {
+  name: 'نام',
+  code: 'کد',
+  supplier: 'تأمین‌کننده',
+  image: 'تصویر',
+  ...Object.fromEntries(
+    PRICES.flatMap((price) => [
+      [`${price}_price`, priceLabels[price]],
+      [`${price}_price_date`, `تاریخ ${priceLabels[price]}`],
+    ]),
+  ),
+}
+
+function historyValue(field: string, value: string | null): string {
+  if (value === null) return EMPTY
+  if (field.endsWith('_price')) return toman(Number(value))
+  if (field.endsWith('_date')) return faDate(value)
+  return field === 'code' ? faDigits(value) : value
+}
+
+function describe(entry: HistoryEntry): string {
+  if (entry.action === 'created') return 'کالا ثبت شد.'
+  if (entry.action === 'deleted') return 'کالا حذف شد.'
+  if (entry.action === 'restored') return 'کالا بازیابی شد.'
+  const field = entry.field ?? ''
+  const label = fieldLabels[field] ?? field
+  if (field === 'image') {
+    return entry.new_value === null ? 'تصویر حذف شد.' : 'تصویر تغییر کرد.'
+  }
+  return `${label}: از ${historyValue(field, entry.old_value)} به ${historyValue(field, entry.new_value)}`
+}
+
+export function ProductDetailPage() {
+  const id = Number(useParams().id)
+  const { can, sees } = useAuth()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
+  const query = useProduct(id)
+  const history = useProductHistory(id, can('history:read') && query.isSuccess)
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
+
+  if (query.isPending) {
+    return (
+      <p role="status" className="text-sm leading-7">
+        در حال بارگذاری کالا…
+      </p>
+    )
+  }
+  if (query.isError) {
+    if (errorDetail(query.error).code === 'product_not_found' || Number.isNaN(id)) {
+      return <PlaceholderPage title="کالا پیدا نشد" variant="notFound" />
+    }
+    return (
+      <div role="alert" className="form-error flex flex-wrap items-center gap-3">
+        <span>کالا بارگذاری نشد.</span>
+        <button type="button" onClick={() => void query.refetch()} className="font-bold underline">
+          تلاش دوباره
+        </button>
+      </div>
+    )
+  }
+  const product = query.data
+
+  async function remove() {
+    setDeleting(true)
+    setDeleteFailed(false)
+    try {
+      await deleteProduct(product.id)
+    } catch (error) {
+      // Someone else already deleted it: the outcome the user wanted.
+      if (errorDetail(error).code !== 'product_not_found') {
+        setDeleteFailed(true)
+        setDeleting(false)
+        return
+      }
+    }
+    // Leave first, so this page does not ask the server again for a product that is gone.
+    navigate('/products', { replace: true })
+    queryClient.removeQueries({ queryKey: [...PRODUCTS_KEY, 'detail', product.id] })
+    queryClient.removeQueries({ queryKey: [...PRODUCTS_KEY, 'history', product.id] })
+    void queryClient.invalidateQueries({ queryKey: [...PRODUCTS_KEY, 'list'] })
+  }
+
+  return (
+    <section>
+      <Link
+        to="/products"
+        className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-accent-strong dark:text-accent"
+      >
+        <ArrowRight size={18} aria-hidden="true" />
+        فهرست کالاها
+      </Link>
+      <h1 className="mt-2 text-2xl font-bold leading-tight lg:text-3xl">{product.name}</h1>
+
+      {notice === 'image_failed' ? (
+        <p role="alert" className="form-error mt-4">
+          کالا ذخیره شد، اما تصویر بارگذاری نشد. از صفحه ویرایش دوباره تلاش کنید.
+        </p>
+      ) : null}
+
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-6">
+        <div
+          className={`${card} flex aspect-square w-full max-w-72 items-center justify-center overflow-hidden`}
+        >
+          {product.image ? (
+            <img
+              src={product.image}
+              alt={`تصویر ${product.name}`}
+              className="size-full object-contain"
+            />
+          ) : (
+            <div className="flex flex-col items-center gap-2 text-slate-500 dark:text-text-dark">
+              <ImageOff size={36} aria-hidden="true" />
+              <span className="text-sm">بدون تصویر</span>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <dl className={`${card} divide-y divide-slate-200 dark:divide-text-dark/15`}>
+            {/* Code and Supplier exist only for accounts that may see them. */}
+            {sees('code') ? (
+              <div className="flex items-center justify-between gap-4 px-5 py-4">
+                <dt className="text-sm text-slate-600 dark:text-text-dark">کد</dt>
+                <dd className="text-sm font-bold">
+                  {product.code == null ? EMPTY : <bdi>{faDigits(String(product.code))}</bdi>}
+                </dd>
+              </div>
+            ) : null}
+            {sees('supplier') ? (
+              <div className="flex items-center justify-between gap-4 px-5 py-4">
+                <dt className="text-sm text-slate-600 dark:text-text-dark">تأمین‌کننده</dt>
+                <dd className="text-sm font-bold">{product.supplier ?? EMPTY}</dd>
+              </div>
+            ) : null}
+            {PRICES.map((price) => (
+              <div key={price} className="flex items-center justify-between gap-4 px-5 py-4">
+                <dt className="text-sm text-slate-600 dark:text-text-dark">{priceLabels[price]}</dt>
+                <dd className="text-end">
+                  <span className="block text-sm font-bold">
+                    {toman(product[`${price}_price`])}
+                  </span>
+                  {product[`${price}_price_date`] ? (
+                    <span className="block text-xs leading-6 text-slate-600 dark:text-text-dark">
+                      تاریخ: <bdi>{faDate(product[`${price}_price_date`])}</bdi>
+                    </span>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+            {can('product:write') ? (
+              <Link to={`/products/${product.id}/edit`} className="primary-button sm:w-auto">
+                <Pencil size={20} aria-hidden="true" />
+                ویرایش
+              </Link>
+            ) : null}
+            {can('product:delete') && !confirming ? (
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                className="secondary-button sm:w-auto"
+              >
+                <Trash2 size={20} aria-hidden="true" />
+                حذف
+              </button>
+            ) : null}
+          </div>
+          {confirming ? (
+            <div role="group" aria-label="تأیید حذف" className="form-error mt-4">
+              <p>این کالا از فهرست حذف شود؟</p>
+              <div className="mt-3 flex gap-3">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => void remove()}
+                  className="focus-ring min-h-11 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-60"
+                >
+                  {deleting ? 'در حال حذف…' : 'بله، حذف شود'}
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setConfirming(false)}
+                  className="focus-ring min-h-11 rounded-xl border border-current px-4 text-sm font-medium"
+                >
+                  انصراف
+                </button>
+              </div>
+              {deleteFailed ? <p className="mt-3">حذف انجام نشد. دوباره تلاش کنید.</p> : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {can('history:read') ? (
+        <section aria-labelledby="history-title" className="mt-8">
+          <h2 id="history-title" className="text-lg font-bold">
+            تاریخچه تغییرات
+          </h2>
+          {history.isPending ? (
+            <p role="status" className="mt-3 text-sm leading-7">
+              در حال بارگذاری تاریخچه…
+            </p>
+          ) : history.isError ? (
+            <p role="alert" className="form-error mt-3">
+              تاریخچه بارگذاری نشد.
+            </p>
+          ) : (
+            <ol className={`${card} mt-3 divide-y divide-slate-200 dark:divide-text-dark/15`}>
+              {history.data.map((entry) => (
+                <li key={entry.id} className="px-5 py-3">
+                  <p className="text-sm leading-7">{describe(entry)}</p>
+                  <p className="text-xs leading-6 text-slate-600 dark:text-text-dark">
+                    {entry.actor ?? 'توسعه‌دهنده'} · {faDateTime(entry.created_at)}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      ) : null}
+    </section>
+  )
+}

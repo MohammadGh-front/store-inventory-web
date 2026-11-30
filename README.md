@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0, P1, and P2 complete. Batches 1–17 are complete (D1–D147). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is in progress: the backend is built on `feat/p3-products` (D147) and awaits its pull request and merge; the P3 frontend follows on `feat/p3-products-frontend` (D146). Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0, P1, and P2 complete. Batches 1–17 are complete (D1–D149). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is in progress: the backend is on `main` as `7854019` (PR #4, D148), and the frontend is built on `feat/p3-products-frontend` (D149) and awaits its pull request and merge. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -483,7 +483,7 @@ Rules:
 
   No authentication, API connection, real data, forms, or product features.
 - [x] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend merged as `b74cfed`, D137–D138)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
-- [ ] **P3: Products** (backend built on `feat/p3-products`, D147; frontend pending)**:** CRUD, per-price Jalali dates, images, change history (role-filtered)
+- [ ] **P3: Products** (backend merged as `7854019`, D147–D148; frontend built on `feat/p3-products-frontend`, D149, awaiting merge)**:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [ ] **P4: Search:** multi-word search with normalization, voice search
 - [ ] **P5: Admin:** Incomplete Products page, operational settings panel (no user management)
 - [ ] **P6: Excel export:** role-aware columns
@@ -559,12 +559,22 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - 44 backend tests pass (11 new), including Staff never receiving or writing Code or Supplier and the soft-delete filter hiding deleted products from ordinary queries;
   - verified by hand on the development stack and through nginx on the production stack: Persian names, role-filtered responses and history, the duplicate-name warning, a stale save, image upload limits, delete and restore.
   - Fixed along the way: the image volume must be owned by the non-root production user whichever image creates it first, so both Dockerfile targets now create `/data/media` with that owner.
+- P3 backend merged on 2026-11-30 (D148): PR #4 was squash-merged into `main` as `7854019` with both CI checks passing.
+- P3 frontend built on `feat/p3-products-frontend` (2026-11-30, D149):
+  - product list with a «نمایش بیشتر» button, loading skeleton, empty and error states, and the Admin-only Code badge;
+  - product detail with image, prices and their Jalali dates, Code and Supplier for Admin only, change history, and delete with a confirmation step;
+  - full-screen add/edit form with the Jalali date picker, image choice from camera or gallery, the duplicate-name warning, and the conflict message for a stale save;
+  - the account response now lists `hidden_fields`, so forms leave out fields the role may not send;
+  - 55 frontend tests pass (14 new) and 44 backend tests pass; lint, format, type check, and build pass;
+  - checked in a real browser on the **production build** through nginx: create with a picked date, edit with an image upload, history, list, duplicate-name warning, and delete.
+  - Fixed along the way, both found only on the production build: the date picker crashed React because the production bundler wraps CommonJS default exports, and its injected stylesheets needed hashes in the CSP.
 
 ## 13. Pending tasks
 
-- **P3 implementation** (D139–D147).
-  1. Backend on `feat/p3-products`: built and verified locally. Remaining: pull request, green CI, and squash-merge.
-  2. Frontend pull request on `feat/p3-products-frontend`, after the backend merges: list, detail, and the add/edit form. It adds TanStack Query (D33) and the Jalali date picker (D34).
+- **P3 implementation** (D139–D149).
+  1. Backend: merged as `7854019` (PR #4).
+  2. Frontend on `feat/p3-products-frontend`: built and verified locally. Remaining: pull request, green CI, and squash-merge. That completes P3.
+- **Deferred to P9 (responsive polish):** pull-to-refresh on the mobile product list and the offline banner (D90). The list has a refresh button meanwhile.
 - **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Then phases P3–P10.
@@ -730,6 +740,8 @@ The P3 (products) question batches 16–17 are answered (D139–D146). No P3 que
 | D145 | A price date must be **today or earlier**; future dates are rejected by the server and the form. |
 | D146 | P3 is delivered as **two pull requests**, like P2. First the backend on `feat/p3-products`: product API, images, change history, soft delete with the Developer restore command, and tests. After it merges, the frontend on `feat/p3-products-frontend`: list, detail, and the add/edit form. |
 | D147 | P3 backend implementation choices (2026-11-30). **Libraries:** `Pillow` (images) and `jdatetime` (Jalali conversion). **Soft-delete filter (D139):** a session-level hook in `app/models.py` adds `deleted_at IS NULL` to every ORM SELECT that touches `Product`, including joins and counts; a query sees deleted products only with `.execution_options(include_deleted=True)`, which only the CLI uses. Always load products with `select(Product)`, not `session.get`. **Dates:** the API takes and returns Jalali strings (`1405/09/09`; Persian or Latin digits and `/` or `-` accepted on input) and stores Gregorian dates. "Today" is computed at a fixed +03:30 offset. **Editing:** `PATCH` applies only the fields that are sent and must carry `version`; a stale version returns `version_conflict` (D143). An image change does not bump `version`, so it never blocks an open edit form. **Duplicate names (D141):** create or rename returns `duplicate_name` unless the request sets `confirm_duplicate_name`. **List:** `GET /api/products?cursor=…&limit=…` returns `items` and `next_cursor`; paging is by `(updated_at, id)`, so loading more never repeats a product. **Images (D68):** the upload is the raw request body (`PUT /api/products/{id}/image`), at most 5 MB (nginx allows 6 MB to the API), re-encoded to WebP at most 1080×1080, which also strips EXIF data. Files are served publicly by the API at `/api/media/<32-hex>.webp` with a one-year immutable cache, since the guest catalog shows them. Replacing or removing an image deletes the old file; deleting a product keeps its file. **History:** one `created` row per new product and one row per changed field after that; entries for fields a role cannot see are filtered in the query. The newest 200 entries are returned. **Restore (D139):** `manage.py deleted-products` and `restore-product <id>`. |
+| D148 | The P3 backend is merged (2026-11-30). The owner approved the merge; PR #4 was squash-merged into `main` as `7854019` with both CI checks passing, and `feat/p3-products` was deleted. The P3 frontend is built on `feat/p3-products-frontend`. |
+| D149 | P3 frontend implementation choices (2026-11-30). **Data:** TanStack Query (D33) loads the list (`useInfiniteQuery` on the API cursor), a product, and its history. All cached data is cleared on login, logout, and session loss, so the next person on a browser never sees the previous account's data. **Field visibility:** `/api/auth/login`, `/refresh`, and `/me` now return `hidden_fields`; the form and detail page use it (`sees('code')`), so the rule still lives only in the backend policy module. **Form:** add and edit are full-screen pages without the navigation shell (D87). An edit sends only the changed fields plus `version`. A changed price shows today's date until the user picks one, and only a picked date is sent. The form keeps the copy of the product it opened with, and waits for a fresh copy before opening, so a background refresh cannot hide a conflict (D143). The image is sent after the fields are saved; if only the image fails, the product page says so. **Date picker (D34):** `react-multi-date-picker` in its mobile overlay layout, pick-only (no typing), future days disabled. Two production-only requirements: (1) its packages are CommonJS and the production bundler wraps their default exports, so `src/jalali.ts` unwraps them; (2) it injects its stylesheets with `<style>` tags, so the nginx CSP allows exactly those by `sha256` hash instead of `'unsafe-inline'`. `src/csp.test.ts` fails with the new values if the library changes. **Always verify date-picker changes on the production build**, since the dev server and tests do not reproduce either issue. **Delete:** an inline confirmation step, not a browser dialog. **Labels:** «قیمت خرید», «قیمت خرده‌فروشی», «قیمت عمده‌فروشی»; the owner may change the wording. **Deferred to P9:** pull-to-refresh and the offline banner (D90). |
 
 ## 16. Instructions for the next agent
 
@@ -753,7 +765,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** deliver the P3 backend on `feat/p3-products` as a pull request and squash-merge it once CI passes (D146). Then build the P3 frontend on `feat/p3-products-frontend`.
+**Current next step:** deliver the P3 frontend on `feat/p3-products-frontend` as a pull request and squash-merge it once CI passes (D146). That completes P3; then ask the P4 (search) question batch.
 
 Then ask the P2 (authentication and policies) question batch.
 

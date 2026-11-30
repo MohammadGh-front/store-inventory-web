@@ -1,10 +1,10 @@
-"""Developer CLI for account administration (README §7, D128, D129).
+"""Developer CLI for account administration and product recovery (README §7, D128, D129, D139).
 
 Run inside the backend container:
 
     docker compose exec backend python manage.py <command> [arguments]
 
-Account management is Developer-only; nothing here is reachable from the Admin UI.
+These actions are Developer-only; nothing here is reachable from the Admin UI.
 """
 
 import argparse
@@ -22,7 +22,7 @@ from app.core.config import get_settings
 from app.core.policy import ACCOUNT_ROLES, Role
 from app.core.security import hash_password, now_utc, password_problems, validate_username
 from app.db.session import dispose_engine, get_session_factory
-from app.models import RefreshSession, SecurityEvent, User
+from app.models import Product, ProductHistory, RefreshSession, SecurityEvent, User
 
 _SOURCE = "cli"
 
@@ -178,6 +178,44 @@ async def security_events(session: AsyncSession, limit: int) -> str:
     )
 
 
+async def deleted_products(session: AsyncSession) -> str:
+    """List soft-deleted products; the one place that opts out of the global filter."""
+    products = (
+        await session.scalars(
+            select(Product)
+            .where(Product.deleted_at.is_not(None))
+            .order_by(Product.deleted_at.desc())
+            .execution_options(include_deleted=True)
+        )
+    ).all()
+    return (
+        "\n".join(
+            f"{product.id}\t{product.deleted_at:%Y-%m-%d %H:%M:%S%z}\t{product.name}"
+            for product in products
+        )
+        or "No deleted products."
+    )
+
+
+async def restore_product(session: AsyncSession, product_id: int) -> str:
+    product = (
+        await session.scalars(
+            select(Product)
+            .where(Product.id == product_id)
+            .with_for_update()
+            .execution_options(include_deleted=True)
+        )
+    ).one_or_none()
+    if product is None:
+        raise CommandError(f"No product with id {product_id}.")
+    if product.deleted_at is None:
+        raise CommandError(f"Product {product_id} ({product.name!r}) is not deleted.")
+    product.deleted_at = None
+    product.updated_at = now_utc()
+    session.add(ProductHistory(product_id=product.id, actor_id=None, action="restored"))
+    return f"Restored product {product_id} ({product.name!r})."
+
+
 def _prompt_password() -> str:
     password = getpass.getpass("Password: ")
     if getpass.getpass("Repeat password: ") != password:
@@ -211,6 +249,10 @@ def _build_parser() -> argparse.ArgumentParser:
     add("security-events", "Show recent security events", username=False).add_argument(
         "--limit", type=int, default=50
     )
+    add("deleted-products", "List deleted products that can be restored", username=False)
+    add("restore-product", "Restore a deleted product", username=False).add_argument(
+        "product_id", type=int
+    )
     return parser
 
 
@@ -236,6 +278,10 @@ def _plan(args: argparse.Namespace) -> Callable[[AsyncSession], Awaitable[str]]:
         return list_users
     if command == "security-events":
         return lambda session: security_events(session, args.limit)
+    if command == "deleted-products":
+        return deleted_products
+    if command == "restore-product":
+        return lambda session: restore_product(session, args.product_id)
     simple: dict[str, Callable[[AsyncSession], Awaitable[str]]] = {
         "set-role": lambda session: set_role(session, args.username, args.role),
         "deactivate": lambda session: set_active(session, args.username, False),

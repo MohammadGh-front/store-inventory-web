@@ -33,6 +33,9 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       # Only nginx can reach the backend, so its X-Forwarded-For is trusted for the security log.
       FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      # Product images. Back this volume up together with the database.
+      - media:/data/media
     depends_on:
       db:
         condition: service_healthy
@@ -60,3 +63,4 @@ services:
 
 volumes:
   pgdata:
+  media:

@@ -1,6 +1,5 @@
 import hashlib
 import secrets
-import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -9,6 +8,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.core.config import Settings
+from app.core.text import fold
 
 _hasher = PasswordHasher()  # Argon2id with the library's current recommended parameters
 _DUMMY_HASH = _hasher.hash("dummy-password-for-timing")
@@ -17,16 +17,6 @@ _JWT_ALGORITHM = "HS256"
 USERNAME_MIN_LENGTH = 3
 USERNAME_MAX_LENGTH = 32
 _USERNAME_PUNCTUATION = "._-"
-# Arabic letters that look identical to their Persian forms, and digit forms (D120).
-_LOOKALIKES = str.maketrans(
-    {
-        "ي": "ی",
-        "ى": "ی",
-        "ك": "ک",
-        **{chr(0x06F0 + i): str(i) for i in range(10)},  # Persian digits
-        **{chr(0x0660 + i): str(i) for i in range(10)},  # Arabic-Indic digits
-    }
-)
 
 
 def now_utc() -> datetime:
@@ -35,11 +25,7 @@ def now_utc() -> datetime:
 
 def normalize_username(raw: str) -> str:
     """Return the comparison form of a username; look-alike spellings collapse to one."""
-    text = unicodedata.normalize("NFKC", raw).translate(_LOOKALIKES).casefold()
-    # Drop whitespace and invisible format characters such as the zero-width non-joiner.
-    return "".join(
-        char for char in text if not char.isspace() and unicodedata.category(char) != "Cf"
-    )
+    return "".join(fold(raw).split())
 
 
 def validate_username(raw: str) -> str:

@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     lockout_minutes: int = Field(default=15, gt=0)
     # Keep true everywhere except plain-HTTP development from another device on the LAN.
     cookie_secure: bool = True
+    # Product images. A persistent volume in Compose; included in backups.
+    media_dir: str = "/data/media"
 
     @property
     def database_url(self) -> URL:

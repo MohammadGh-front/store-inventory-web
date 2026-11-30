@@ -37,4 +37,25 @@
   .add-product {
     @apply focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-bold text-on-accent hover:bg-amber-400 active:bg-amber-500;
   }
+
+  .field-label {
+    @apply mb-2 block text-sm font-medium;
+  }
+
+  /* 16px text keeps iOS from zooming the page when a field is focused. */
+  .field-input {
+    @apply focus-ring block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-base text-charcoal dark:border-text-dark/25 dark:bg-charcoal dark:text-text-dark;
+  }
+
+  .primary-button {
+    @apply focus-ring flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-bold text-on-accent hover:bg-amber-400 active:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .secondary-button {
+    @apply focus-ring flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-charcoal/10 dark:border-text-dark/25 dark:hover:bg-text-dark/10;
+  }
+
+  .form-error {
+    @apply rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800 dark:border-red-400/40 dark:bg-red-950/40 dark:text-red-200;
+  }
 }

@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import and_, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -231,15 +231,59 @@ def _parse_cursor(cursor: str) -> tuple[datetime, int]:
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_cursor") from None
 
 
+_SEARCH_MAX_LENGTH = 100
+_SEARCH_MAX_WORDS = 10
+# The database-side twin of `app.core.text.fold` for columns stored as typed: Arabic
+# letter forms and Persian/Arabic digits are mapped, and spaces and the zero-width
+# non-joiner are removed (characters past the end of the second string are deleted).
+_FOLD_FROM = "يىك" + "۰۱۲۳۴۵۶۷۸۹" + "٠١٢٣٤٥٦٧٨٩" + " ‌"
+_FOLD_TO = "ییک" + "0123456789" * 2
+
+
+def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
+    """One condition per word of `query`; a product must satisfy all of them (D21).
+
+    A word matches anywhere inside the name, ignoring spaces, so «کم‌چرب» and «کم چرب»
+    find each other (D151). A number also matches a price it equals exactly (D152).
+    Fields the role cannot see are never searched (D18), so a search cannot be used
+    to probe Code or Supplier.
+    """
+    hidden = hidden_fields(role)
+    name = func.replace(Product.name_normalized, " ", "")
+    conditions = []
+    for word in normalize_name(query).split()[:_SEARCH_MAX_WORDS]:
+        matches: list[ColumnElement[bool]] = [name.contains(word, autoescape=True)]
+        if "supplier" not in hidden:
+            supplier = func.translate(func.lower(Product.supplier), _FOLD_FROM, _FOLD_TO)
+            matches.append(supplier.contains(word, autoescape=True))
+        number = word.replace(",", "").replace("٬", "")  # typed thousands separators
+        if number.isascii() and number.isdigit() and len(number) <= 15:
+            exact = ("code", *(f"{price}_price" for price in PRICES))
+            matches += [
+                getattr(Product, field) == int(number) for field in exact if field not in hidden
+            ]
+        conditions.append(or_(*matches))
+    return conditions
+
+
 @router.get("/products")
 async def list_products(
     user: Reader,
     session: SessionDep,
+    q: Annotated[str | None, Query(max_length=_SEARCH_MAX_LENGTH)] = None,
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
 ) -> dict[str, Any]:
-    """Most recently changed first (D142). `next_cursor` loads the following page (D144)."""
+    """Most recently changed first (D142). `next_cursor` loads the following page (D144).
+
+    `q` narrows the list to products that match every word of the search.
+    """
+    role = Role(user.role)
     statement = select(Product).order_by(Product.updated_at.desc(), Product.id.desc())
+    if q:
+        # ponytail: unindexed substring scan, fine for a single store's catalog.
+        # Add a pg_trgm index on the folded name if the product count reaches tens of thousands.
+        statement = statement.where(*_search_conditions(q, role))
     if cursor is not None:
         moment, last_id = _parse_cursor(cursor)
         statement = statement.where(
@@ -250,7 +294,6 @@ async def list_products(
         )
     products = (await session.scalars(statement.limit(limit + 1))).all()
     page = products[:limit]
-    role = Role(user.role)
     return {
         "items": [product_out(product, role) for product in page],
         "next_cursor": (

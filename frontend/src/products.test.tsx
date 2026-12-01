@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DateField } from './components/DateField'
 import { faDate, faDigits, faPrice, onlyDigits, toman } from './format'
 import { todayJalali } from './jalali'
@@ -132,6 +132,119 @@ describe('فهرست کالاها', () => {
     // The next person on this browser must not be shown an Admin's cached Code values.
     await screen.findByRole('heading', { name: 'ورود', level: 1 })
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+  })
+})
+
+describe('جستجوی کالا', () => {
+  class FakeRecognition {
+    static last: FakeRecognition
+    lang = ''
+    onresult: ((event: unknown) => void) | null = null
+    onerror: ((event: unknown) => void) | null = null
+    onend: (() => void) | null = null
+    start = () => {
+      FakeRecognition.last = this
+    }
+    abort = () => this.onend?.()
+  }
+
+  /** Every product whose name contains the search; records what was searched for. */
+  function searchable(searches: unknown[], ...items: Product[]) {
+    return (config: { params?: unknown }): Reply => {
+      const q = (config.params as { q?: string }).q
+      searches.push(q)
+      return list(...items.filter((item) => item.name.includes(q ?? '')))
+    }
+  }
+
+  const box = () => screen.getByRole('searchbox', { name: 'جستجوی کالا' })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('هنگام تایپ جستجو می‌کند و نبودِ نتیجه را از فهرست خالی جدا نشان می‌دهد', async () => {
+    const searches: unknown[] = []
+    serve({ ...me(staff), 'GET /products': searchable(searches, milk, yogurt) })
+    renderApp('/products')
+    await screen.findByText('ماست')
+    expect(box()).toHaveAttribute('placeholder', 'نام یا قیمت کالا')
+    // This browser has no speech recognition, so there is no microphone button (D92).
+    expect(screen.queryByRole('button', { name: 'جستجوی صوتی' })).not.toBeInTheDocument()
+
+    fireEvent.change(box(), { target: { value: 'ش' } })
+    fireEvent.change(box(), { target: { value: ' شیر ' } })
+
+    await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
+    expect(screen.getByText('شیر کم چرب')).toBeInTheDocument()
+    expect(searches).toEqual([undefined, 'شیر']) // one request, after the typing stopped
+
+    fireEvent.change(box(), { target: { value: 'پنیر' } })
+    expect(await screen.findByText('کالایی با این جستجو پیدا نشد.')).toBeInTheDocument()
+    expect(screen.queryByText('هنوز کالایی ثبت نشده است.')).not.toBeInTheDocument()
+
+    // The «کالاها» link shows the whole list again and empties the box.
+    fireEvent.click(screen.getAllByRole('link', { name: 'کالاها' })[0]!)
+    expect(await screen.findByText('ماست')).toBeInTheDocument()
+    expect(box()).toHaveValue('')
+  })
+
+  it('جستجوی نشانی صفحه را در کادر نشان می‌دهد و راهنمای مدیر کد را هم نام می‌برد', async () => {
+    const searches: unknown[] = []
+    serve({ ...me(admin), 'GET /products': searchable(searches, milk, yogurt) })
+    renderApp('/products?q=ماست')
+
+    expect(await screen.findByText('ماست')).toBeInTheDocument()
+    expect(box()).toHaveValue('ماست')
+    expect(box()).toHaveAttribute('placeholder', 'نام، قیمت، کد یا تأمین‌کننده')
+    expect(searches).toEqual(['ماست'])
+  })
+
+  it('گفتار را در کادر می‌نویسد و بی‌درنگ جستجو می‌کند', async () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+    const searches: unknown[] = []
+    serve({ ...me(staff), 'GET /products': searchable(searches, milk, yogurt) })
+    renderApp('/products')
+    await screen.findByText('ماست')
+
+    fireEvent.click(screen.getByRole('button', { name: 'جستجوی صوتی' }))
+    expect(FakeRecognition.last.lang).toBe('fa-IR')
+    expect(screen.getByRole('button', { name: 'توقف جستجوی صوتی' })).toBeInTheDocument()
+    act(() => {
+      FakeRecognition.last.onresult?.({ results: [[{ transcript: 'شیر' }]] })
+      FakeRecognition.last.onend?.()
+    })
+
+    expect(box()).toHaveValue('شیر')
+    await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
+    expect(searches).toEqual([undefined, 'شیر'])
+    expect(screen.getByRole('button', { name: 'جستجوی صوتی' })).toBeInTheDocument()
+  })
+
+  it('اگر میکروفون اجازه نداشته باشد پیام می‌دهد و جستجوی متنی می‌ماند', async () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+    serve({ ...me(staff), 'GET /products': searchable([], milk, yogurt) })
+    renderApp('/products')
+    await screen.findByText('ماست')
+
+    fireEvent.click(screen.getByRole('button', { name: 'جستجوی صوتی' }))
+    act(() => {
+      FakeRecognition.last.onerror?.({ error: 'not-allowed' })
+      FakeRecognition.last.onend?.()
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '⚠️ دسترسی به میکروفون داده نشد. لطفاً از جستجوی متنی استفاده کنید.',
+    )
+    fireEvent.change(box(), { target: { value: 'شیر' } })
+    await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
+
+    // A new attempt clears the old message; silence is not reported as a problem.
+    fireEvent.click(screen.getByRole('button', { name: 'جستجوی صوتی' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    act(() => {
+      FakeRecognition.last.onerror?.({ error: 'no-speech' })
+      FakeRecognition.last.onend?.()
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
 

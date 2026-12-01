@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0–P3 complete. Batches 1–18 are complete (D1–D155). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) has finished its question phase on `feat/p4-search` and is ready to implement as one pull request (D155); no P4 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0–P3 complete. Batches 1–18 are complete (D1–D155). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is built on `feat/p4-search` as one pull request (D155, D156) and waits for CI and the owner's approval to merge. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -466,7 +466,7 @@ Rules:
 
 - **Multi-word search:** the query is split into keywords, and a product matches only if **every** keyword matches a visible field (AND semantics). Example: «شیر کم چرب». Guest search is text-only and searches only the public catalog fields.
 - **Normalization:** Arabic and Persian characters (ي→ی, ك→ک), Persian, Arabic, and Latin digits, ZWNJ, and extra whitespace.
-- **Role-aware:** Admin search may include Code and Supplier. Staff search uses only visible fields. Numeric keywords match visible numeric fields (prices), never Code. Guest search uses only the public catalog fields, never Code, Supplier, purchase price, history, or internal metadata.
+- **Role-aware:** Admin search may include Code and Supplier. Staff search uses only visible fields. Numeric keywords match visible numeric fields when equal (prices for everyone, Code for Admin only; D152). Guest search uses only the public catalog fields, never Code, Supplier, purchase price, history, or internal metadata.
 - **Voice search:** Admin/Staff microphone button using the browser's Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, `lang = "fa-IR"`). Hide the button when the API is unsupported. If microphone permission is denied, show: «⚠️ دسترسی به میکروفون داده نشد. لطفاً از جستجوی متنی استفاده کنید.» and keep text search available.
 - **Privacy:** use browser-native speech-to-text; do not upload or store audio. Send only the resulting text query to the normal search API. Guest catalog has no voice search.
 
@@ -484,7 +484,7 @@ Rules:
   No authentication, API connection, real data, forms, or product features.
 - [x] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend merged as `b74cfed`, D137–D138)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [x] **P3: Products** (backend merged as `7854019`, D147–D148; frontend merged as `b79db7d`, D149–D150)**:** CRUD, per-price Jalali dates, images, change history (role-filtered)
-- [ ] **P4: Search:** multi-word search with normalization, voice search
+- [ ] **P4: Search** (built on `feat/p4-search`, D156; waiting for merge)**:** multi-word search with normalization, voice search
 - [ ] **P5: Admin:** Incomplete Products page, operational settings panel (no user management)
 - [ ] **P6: Excel export:** role-aware columns
 - [ ] **P7: Bale notifications:** outbox, Admin settings, graceful skip, no Code or Supplier
@@ -570,14 +570,21 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - Fixed along the way, both found only on the production build: the date picker crashed React because the production bundler wraps CommonJS default exports, and its injected stylesheets needed hashes in the CSP.
 - P3 completed on 2026-11-30 (D150): PR #5 was squash-merged into `main` as `b79db7d` with both CI checks passing, and both P3 branches are deleted.
 - Q&A batch 18 (P4 search) answered and recorded (D151–D155): words match anywhere in a name, numbers match exact prices, search while typing, voice search runs at once, and delivery is one pull request. The P4 question phase is complete.
+- P4 (search) built on `feat/p4-search` (2026-12-01, D156):
+  - `GET /api/products?q=…` narrows the list: every word must match, words match anywhere in the name, look-alike spellings match, and a number matches an equal price;
+  - Admin searches also match Supplier and an equal Code; Staff searches never reach either, with tests;
+  - the product list has a search box that searches while typing and keeps the search in the page address, a separate "nothing found" message, and a microphone button for voice search;
+  - 59 frontend tests pass (4 new) and 47 backend tests pass (3 new); lint, format, type check, and build pass;
+  - checked in a real browser on the development stack: typing, Arabic-letter spellings, a Staff search for a hidden Code, back from a product page, the «کالاها» link, and the microphone-denied message. Recognising real speech could not be checked there, because that browser has no microphone.
 
 ## 13. Pending tasks
 
-- **P4 implementation** (D151–D155) on `feat/p4-search`, one pull request: a search option on the product list API, the search box with search-while-typing, and the voice button.
+- **P4 merge:** the pull request from `feat/p4-search` waits for CI and the owner's approval.
+- **Voice search on a phone:** the owner should try speaking a search once the app is reachable over HTTPS (P10); browsers give the microphone only to HTTPS pages and `localhost`.
 - **Deferred to P9 (responsive polish):** pull-to-refresh on the mobile product list and the offline banner (D90). The list has a refresh button meanwhile.
 - **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
-- Then phases P4–P10.
+- Then phases P5–P10.
 
 ## 14. Open questions
 
@@ -750,6 +757,7 @@ The P4 (search) question batch 18 is answered (D151–D155). No P4 questions are
 | D153 | The product list **searches while typing**: results update a short moment after the user stops typing, with no button to press. |
 | D154 | Voice search fills the search box with the recognised words and **runs the search at once**; the user can correct the text afterwards. |
 | D155 | P4 is delivered as **one pull request** on `feat/p4-search`, with backend and frontend together. |
+| D156 | P4 implementation choices (2026-12-01). **API:** search is the `q` option of the existing list, `GET /api/products?q=…` (at most 100 characters, the first 10 words), so paging and the role rules are shared with the list. No new endpoint, library, or migration. **Matching (D151, D152):** the query is folded like product names (D120) and split into words; each word must be found in the name with spaces ignored, or (Admin only) in the Supplier, or equal a visible price or (Admin only) the Code. Thousands separators in a typed number are ignored. The fields a role cannot see are left out of the query itself (`hidden_fields`), so a Staff search cannot be used to test for a Code or Supplier value. Search text is matched literally; `%` and `_` are not wildcards. **Speed:** the search is a plain scan with no index, which is enough for one store's catalog; add a `pg_trgm` index if the catalog reaches tens of thousands of products. **Search box (D153):** it searches 300 ms after typing stops and keeps the previous results on screen while loading. The search is kept in the page address (`/products?q=…`), so going back from a product page returns to the same results; the «کالاها» link clears it. **Voice (D154, D92):** `src/components/VoiceButton.tsx` uses the browser's speech recognition with `fa-IR`; the button is not shown where the browser has none. Recognised text fills the box and searches without the typing delay. A refused microphone shows the D92 message; another failure shows «⚠️ جستجوی صوتی انجام نشد. لطفاً از جستجوی متنی استفاده کنید.»; silence shows nothing. No audio reaches this app's server. **Not done here:** the guest catalog search belongs to the catalog's own phase. |
 
 ## 16. Instructions for the next agent
 
@@ -773,9 +781,9 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** implement P4 (search) on `feat/p4-search` (D151–D155) and deliver it as one pull request.
+**Current next step:** the P4 (search) pull request from `feat/p4-search` waits for CI and the owner's approval to merge.
 
-Then ask the P2 (authentication and policies) question batch.
+Then record P4 as complete and ask the P5 (Admin) question batch.
 
 ## License
 

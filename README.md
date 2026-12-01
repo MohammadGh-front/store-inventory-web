@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0–P4 complete. Batches 1–18 are complete (D1–D157). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin) is in its question phase on `feat/p5-admin`; no P5 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0–P4 complete. Batches 1–19 are complete (D1–D161). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin) is in its question phase on `feat/p5-admin`; no P5 code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -485,10 +485,10 @@ Rules:
 - [x] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend merged as `b74cfed`, D137–D138)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [x] **P3: Products** (backend merged as `7854019`, D147–D148; frontend merged as `b79db7d`, D149–D150)**:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [x] **P4: Search** (merged as `5453dfe`, D156–D157)**:** multi-word search with normalization, voice search
-- [ ] **P5: Admin:** Incomplete Products page, operational settings panel (no user management)
+- [ ] **P5: Admin and guest catalog** (question phase, D158–D161)**:** Incomplete Products page (first pull request); public guest catalog with its Admin visibility switch and QR code (second pull request). No settings panel in this phase: each Admin setting is built with the feature that uses it (D158). No user management.
 - [ ] **P6: Excel export:** role-aware columns
 - [ ] **P7: Bale notifications:** outbox, Admin settings, graceful skip, no Code or Supplier
-- [ ] **P8: Server-side backups:** scheduler, retention, Admin dashboard, restore procedure
+- [ ] **P8: Server-side backups:** scheduler, retention, Admin dashboard, backup and S3 settings (D158), restore procedure
 - [ ] **P9: Responsive polish and QA:** compact mobile UI, accessibility, end-to-end tests
 - [ ] **P10: Production deployment:** reverse proxy, TLS, monitoring, operations documentation
 
@@ -578,10 +578,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - 60 frontend tests pass (5 new) and 48 backend tests pass (4 new); lint, format, type check, and build pass;
   - checked in a real browser on the development stack: typing, Arabic-letter spellings, a Staff search for a hidden Code, back from a product page, the «کالاها» link, and the microphone-denied message. Recognising real speech could not be checked there, because that browser has no microphone.
 - P4 completed on 2026-12-01 (D157): PR #6 was squash-merged into `main` as `5453dfe` with both CI checks passing, and `feat/p4-search` is deleted. The owner confirmed in their own browser that going back from a product page keeps the search.
+- Q&A batch 19 (P5 scope) answered and recorded (D158–D161): no settings panel in P5, since each setting is built with its feature; the guest catalog is built in P5 as a second pull request; the Incomplete Products page opens the existing edit form; the count of incomplete products is shown on that page only.
 
 ## 13. Pending tasks
 
-- **P5 question phase** on `feat/p5-admin`: question batch 19 and any follow-ups, before any P5 code.
+- **P5 question phase** on `feat/p5-admin`: batch 19 is answered (D158–D161). Batch 20 (catalog details and the Settings navigation item) is next, before any P5 code.
 - **Voice search on a phone:** the owner should try speaking a search once the app is reachable over HTTPS (P10); browsers give the microphone only to HTTPS pages and `localhost`.
 - **Deferred to P9 (responsive polish):** pull-to-refresh on the mobile product list and the offline banner (D90). The list has a refresh button meanwhile.
 - **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
@@ -599,6 +600,8 @@ The P2 (authentication and policies) question batches 11–15 are answered (D116
 The P3 (products) question batches 16–17 are answered (D139–D146). No P3 questions are open.
 
 The P4 (search) question batch 18 is answered (D151–D155). No P4 questions are open.
+
+The P5 question batch 19 is answered (D158–D161). Batch 20 is still to be asked: catalog details and the Settings navigation item.
 
 ## 15. Decisions log
 
@@ -761,6 +764,10 @@ The P4 (search) question batch 18 is answered (D151–D155). No P4 questions are
 | D155 | P4 is delivered as **one pull request** on `feat/p4-search`, with backend and frontend together. |
 | D156 | P4 implementation choices (2026-12-01). **API:** search is the `q` option of the existing list, `GET /api/products?q=…` (at most 100 characters, the first 10 words), so paging and the role rules are shared with the list. No new endpoint, library, or migration. **Matching (D151, D152):** the query is folded like product names (D120) and split into words; each word must be found in the name with spaces ignored, or (Admin only) in the Supplier, or equal a visible price or (Admin only) the Code. Thousands separators in a typed number are ignored. The fields a role cannot see are left out of the query itself (`hidden_fields`), so a Staff search cannot be used to test for a Code or Supplier value. Search text is matched literally; `%` and `_` are not wildcards. **Speed:** the search is a plain scan with no index, which is enough for one store's catalog; add a `pg_trgm` index if the catalog reaches tens of thousands of products. **Search box (D153):** it searches 300 ms after typing stops and keeps the previous results on screen while loading. The search is kept in the page address (`/products?q=…`), so going back from a product page returns to the same results; the «کالاها» link clears it. **Voice (D154, D92):** `src/components/VoiceButton.tsx` uses the browser's speech recognition with `fa-IR`; the button is not shown where the browser has none. Recognised text fills the box and searches without the typing delay. A refused microphone shows the D92 message; another failure shows «⚠️ جستجوی صوتی انجام نشد. لطفاً از جستجوی متنی استفاده کنید.»; silence shows nothing. No audio reaches this app's server. **Unstorable text:** PostgreSQL text cannot hold a NUL character; `app/main.py` turns that database error into `422 invalid_text` for every endpoint, which also fixes product names and login usernames from P2 and P3. **Not done here:** the guest catalog search belongs to the catalog's own phase. |
 | D157 | P4 is complete (2026-12-01). The owner approved the merge; PR #6 was squash-merged into `main` as `5453dfe` with both CI checks passing, and `feat/p4-search` was deleted. Before the merge, a code review of the pull request (the `code-review-and-quality` skill from `addyosmani/agent-skills`) found three faults, which were fixed with tests (see D156 and §12). The owner tested in their own browser that going back from a product page to the list keeps the search. Still untested: recognising real speech (needs a microphone and HTTPS, P10), and the back step after the «کالاها» link has cleared a search, which is covered by an automated test only. P5 starts on `feat/p5-admin` with a question batch; no P5 code is written before the answers are recorded. |
+| D158 | **No settings panel in P5.** Each Admin setting (D54) is built in the phase of the feature that uses it, so nothing is built before it can be used: Bale settings in P7, backup schedule, retention, and S3 settings in P8, and catalog visibility with the catalog (D159). This changes only the timing of D54, not its content. |
+| D159 | The **guest catalog** (D88) was not assigned to any phase. It is built in P5 as a **second pull request**: the public `/catalog` page, `/api/public/products`, the Admin switch that shows or hides the catalog, and the QR code download. |
+| D160 | On the Incomplete Products page, each row **opens the existing product edit form**. After saving, the Admin returns to the incomplete list. There is no second form on the list itself. |
+| D161 | The number of incomplete products is shown **on the Incomplete Products page only**. The navigation shows no count badge. |
 
 ## 16. Instructions for the next agent
 
@@ -784,7 +791,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** ask the P5 (Admin) question batch 19 on `feat/p5-admin` and record the answers before writing any P5 code.
+**Current next step:** ask the P5 question batch 20 (catalog details and the Settings navigation item) on `feat/p5-admin` and record the answers before writing any P5 code.
 
 ## License
 

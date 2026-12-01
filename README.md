@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0–P4 complete. Batches 1–20 are complete (D1–D166). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog): the first pull request, the Incomplete Products page, is built on `feat/p5-admin` (D166) and waits for CI and the owner's approval to merge; the guest catalog follows as the second pull request. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0–P4 complete. Batches 1–20 are complete (D1–D167). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog): the first pull request, the Incomplete Products page, is on `main` as `6ba14de` (PR #7, D167). The second, the guest catalog, is in its question phase on `feat/p5-catalog`; no catalog code yet. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -485,7 +485,7 @@ Rules:
 - [x] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend merged as `b74cfed`, D137–D138)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [x] **P3: Products** (backend merged as `7854019`, D147–D148; frontend merged as `b79db7d`, D149–D150)**:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [x] **P4: Search** (merged as `5453dfe`, D156–D157)**:** multi-word search with normalization, voice search
-- [ ] **P5: Admin and guest catalog** (first pull request built on `feat/p5-admin`, D166; guest catalog not started)**:** Incomplete Products page (first pull request); public guest catalog with its Admin visibility switch and QR code (second pull request). No settings panel in this phase: each Admin setting is built with the feature that uses it (D158). No user management.
+- [ ] **P5: Admin and guest catalog** (first pull request merged as `6ba14de`, D166–D167; guest catalog in its question phase)**:** Incomplete Products page (first pull request); public guest catalog with its Admin visibility switch and QR code (second pull request). No settings panel in this phase: each Admin setting is built with the feature that uses it (D158). No user management.
 - [ ] **P6: Excel export:** role-aware columns
 - [ ] **P7: Bale notifications:** outbox, Admin settings, graceful skip, no Code or Supplier
 - [ ] **P8: Server-side backups:** scheduler, retention, Admin dashboard, backup and S3 settings (D158), restore procedure
@@ -584,13 +584,14 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - the «تنظیمات» navigation item and its placeholder page are removed until P7 (D162);
   - 59 frontend tests pass (2 new; 3 placeholder-page tests went with their pages) and 49 backend tests pass (1 new); lint, format, type check, and build pass;
   - checked in a real browser on the development stack as an Admin: the list and count, completing a product through the edit form, and the return to the list. A Staff request to the API is refused with 403.
+- P5 first pull request merged on 2026-12-01 (D167): PR #7 was squash-merged into `main` as `6ba14de` with both CI checks passing, and `feat/p5-admin` is deleted.
 - Q&A batch 20 (Settings item and catalog behaviour) answered and recorded (D162–D165): the «تنظیمات» item is hidden until P7; the catalog starts hidden, shows a short message while off, and lists products by name.
 - Q&A batch 19 (P5 scope) answered and recorded (D158–D161): no settings panel in P5, since each setting is built with its feature; the guest catalog is built in P5 as a second pull request; the Incomplete Products page opens the existing edit form; the count of incomplete products is shown on that page only.
 
 ## 13. Pending tasks
 
-- **P5, first pull request** from `feat/p5-admin` (the Incomplete Products page, D166) waits for CI and the owner's approval to merge.
-- **P5, second pull request:** the guest catalog (D159, D163–D165), after two open questions are answered ([§14](#14-open-questions), items 2 and 3).
+- **Incomplete Products page as Staff:** not yet opened in a real browser as a Staff account; the refusal is covered by automated tests only (D167).
+- **P5, second pull request** on `feat/p5-catalog`: the guest catalog (D159, D163–D165), after two open questions are answered ([§14](#14-open-questions), items 2 and 3).
 - **Back button on the product list:** the P4 back-button fix (D157) still needs a check in a real browser: search, press «کالاها», press Back, and confirm the search returns to the box and the list.
 - **Voice search on a phone:** the owner should try speaking a search once the app is reachable over HTTPS (P10); browsers give the microphone only to HTTPS pages and `localhost`.
 - **Deferred to P9 (responsive polish):** pull-to-refresh on the mobile product list and the offline banner (D90). The list has a refresh button meanwhile.
@@ -784,6 +785,7 @@ The P5 question batches 19–20 are answered (D158–D165). No questions are ope
 | D164 | While the catalog is switched off, `/catalog` shows a **short Persian message** that the catalog is not available. It shows no login form and no link into the app, and the public API returns no products. |
 | D165 | The guest catalog lists products **alphabetically by name**. |
 | D166 | P5 first pull request, implementation choices (2026-12-01). The owner approved the plan: 50 per page, recently changed first, and each row shows what is missing. **API (D73):** `GET /api/products/incomplete`, allowed only by the `product:incomplete` action (Admin). A product is incomplete when its Code is empty, or its Supplier is empty or only spaces. The response has the same shape and paging as the product list, plus `total`, the count of all incomplete products (D161). Deleted products are left out by the shared filter (D139). The route is declared before `/api/products/{id}`. **Page:** `/incomplete-products` shows the count, and per product the badges «بدون کد» and «بدون تأمین‌کننده» and a «تکمیل» link to the existing edit form (D160). The link marks the visit in the browser's history state; the form then returns to this list after saving and from its close button. If only the image upload failed, the form goes to the product page instead, where that is reported. **Settings (D162):** the «تنظیمات» item and its placeholder page are removed from `src/navigation.ts`; `/settings` shows the not-found page until P7 adds it back. No migration and no new library. |
+| D167 | The first P5 pull request is merged (2026-12-01). The owner approved the merge; PR #7 was squash-merged into `main` as `6ba14de` with both CI checks passing, and `feat/p5-admin` was deleted. It was checked in a real browser as an Admin only; the Staff view is covered by automated tests only. The guest catalog starts on `feat/p5-catalog` with its open questions; no catalog code is written before the answers are recorded. |
 
 ## 16. Instructions for the next agent
 
@@ -807,7 +809,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** the first P5 pull request from `feat/p5-admin` (the Incomplete Products page, D166) waits for CI and the owner's approval to merge. Then ask the two open catalog questions ([§14](#14-open-questions)) and build the guest catalog as the second pull request.
+**Current next step:** on `feat/p5-catalog`, ask the two open catalog questions ([§14](#14-open-questions)) and build the guest catalog as the second pull request.
 
 ## License
 

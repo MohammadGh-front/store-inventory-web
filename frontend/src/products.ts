@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from './api'
 
 export const PRICES = ['purchase', 'retail', 'wholesale'] as const
@@ -70,17 +70,20 @@ export type ProductChanges = Partial<
 /** Every product query starts with this key, so one invalidation refreshes them all. */
 export const PRODUCTS_KEY = ['products'] as const
 
-export function useProducts() {
+/** `search` is the text of the search box; empty lists every product. */
+export function useProducts(search = '') {
   return useInfiniteQuery({
-    queryKey: [...PRODUCTS_KEY, 'list'],
+    queryKey: [...PRODUCTS_KEY, 'list', search],
     queryFn: async ({ pageParam }) =>
       (
         await api.get<ProductPage>('/products', {
-          params: pageParam ? { cursor: pageParam } : undefined,
+          params: { q: search || undefined, cursor: pageParam ?? undefined },
         })
       ).data,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor,
+    // Keep the previous results on screen while the next search loads.
+    placeholderData: keepPreviousData,
   })
 }
 

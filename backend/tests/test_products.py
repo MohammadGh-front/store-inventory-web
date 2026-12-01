@@ -335,6 +335,99 @@ def test_list_is_recent_first_and_pages_with_a_cursor(client: TestClient, db: Da
     assert client.get(PRODUCTS, params={"limit": 101}).status_code == 422
 
 
+def test_search_matches_names_and_exact_prices(client: TestClient, db: Database) -> None:
+    db.make_user("ali", "staff")
+    login(client, "ali")
+    milk = create(client, name="شیر کم‌چرب ۲۰۰ گرمی", retail_price=52000)["id"]
+    cheese = create(client, name="پنیر لیقوان Tabriz", retail_price=200, wholesale_price=180)["id"]
+    percent = create(client, name="ماست 100% طبیعی", retail_price=520000)["id"]
+    gone = create(client, name="شیر کاکائو", retail_price=1)["id"]
+    assert client.delete(f"{PRODUCTS}/{gone}").status_code == 204
+
+    def found(q: str) -> list[int]:
+        response = client.get(PRODUCTS, params={"q": q})
+        assert response.status_code == 200, response.text
+        return sorted(item["id"] for item in response.json()["items"])
+
+    everything = [milk, cheese, percent]
+    assert found("") == everything
+    assert found("   ") == everything
+    assert found("شیر") == [milk]  # the deleted product is not found
+    assert found("یقو") == [cheese]  # anywhere inside the name (D151)
+    assert found("چرب شیر") == [milk]  # every word, in any order (D21)
+    assert found("شیر پنیر") == []
+    # Look-alike spellings: Arabic letters, half-space or space or nothing, digits, case.
+    assert found("شير كم چرب") == [milk]
+    assert found("کمچرب") == [milk]
+    assert found("کم‌چرب") == [milk]
+    assert found("TABRIZ") == [cheese]
+    # A number matches a price only when equal, and a number inside a name (D152).
+    assert found("۲۰۰") == [milk, cheese]
+    assert found("52000") == [milk]
+    assert found("52,000") == [milk]
+    assert found("5200") == []
+    assert found("180") == [cheese]
+    # The search text is data, not a pattern.
+    assert found("100%") == [percent]
+    assert found("%") == [percent]
+    assert found("_") == []
+
+    assert client.get(PRODUCTS, params={"q": "x" * 101}).status_code == 422
+
+
+def test_search_never_reaches_fields_the_role_cannot_see(client: TestClient, db: Database) -> None:
+    db.make_user("boss", "admin")
+    db.make_user("ali", "staff")
+    login(client, "boss")
+    create(client, code=SECRET_CODE, supplier=SECRET_SUPPLIER)
+    create(client, name="پنیر", retail_price=1)
+
+    def found(q: str) -> list[int]:
+        return [item["id"] for item in client.get(PRODUCTS, params={"q": q}).json()["items"]]
+
+    hidden_searches = (str(SECRET_CODE), SECRET_SUPPLIER, "البرز", "پخش‌البرز", "شیر البرز")
+    for q in hidden_searches:
+        assert found(q) == [1], q
+    assert found("98765432") == []  # a Code matches only when equal
+
+    login(client, "ali")
+    for q in hidden_searches:
+        assert found(q) == [], q
+    assert found("شیر") == [1]
+
+
+def test_text_the_database_cannot_store_is_refused_not_a_server_error(
+    client: TestClient, db: Database
+) -> None:
+    db.make_user("ali", "staff")
+    login(client, "ali")
+    nul = "شیر\x00"
+    for response in (
+        client.get(PRODUCTS, params={"q": nul}),
+        client.post(PRODUCTS, json={"name": nul, "retail_price": 1}),
+        client.post("/api/auth/login", json={"username": nul, "password": "x" * 12}),
+    ):
+        assert response.status_code == 422, response.text
+        assert error_code(response) == "invalid_text"
+    assert client.get(PRODUCTS).json()["items"] == []  # and the connection still works
+
+
+def test_search_pages_with_the_cursor(client: TestClient, db: Database) -> None:
+    db.make_user("ali", "staff")
+    login(client, "ali")
+    for number in range(1, 4):
+        create(client, name=f"شیر {number}")
+        create(client, name=f"پنیر {number}")
+
+    first = client.get(PRODUCTS, params={"q": "شیر", "limit": 2}).json()
+    rest = client.get(
+        PRODUCTS, params={"q": "شیر", "limit": 2, "cursor": first["next_cursor"]}
+    ).json()
+    assert [item["id"] for item in first["items"]] == [5, 3]
+    assert [item["id"] for item in rest["items"]] == [1]
+    assert rest["next_cursor"] is None
+
+
 def test_image_upload_replace_and_remove(client: TestClient, db: Database) -> None:
     db.make_user("ali", "staff")
     login(client, "ali")

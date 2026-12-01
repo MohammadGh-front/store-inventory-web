@@ -1,6 +1,8 @@
-import { ChevronLeft, PackageOpen, Plus, RefreshCw } from 'lucide-react'
-import { Link } from 'react-router'
+import { ChevronLeft, PackageOpen, Plus, RefreshCw, SearchX } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useAuth } from '../auth-context'
+import { VoiceButton, type VoiceProblem } from '../components/VoiceButton'
 import { faDigits, faPrice } from '../format'
 import { addProductPage } from '../navigation'
 import { PRICES, priceShortLabels, useProducts } from '../products'
@@ -24,10 +26,45 @@ function Skeleton() {
   )
 }
 
+const SEARCH_DELAY = 300 // milliseconds of quiet typing before the search runs (D153)
+const SEARCH_MAX = 100 // the API's limit for `q`
+const address = (search: string): Record<string, string> => (search ? { q: search } : {})
+// Marks an address change made by the search box, as opposed to a link or the back button.
+const fromSearchBox = { replace: true, state: { fromSearchBox: true } }
+
+const voiceProblems: Record<VoiceProblem, string> = {
+  denied: '⚠️ دسترسی به میکروفون داده نشد. لطفاً از جستجوی متنی استفاده کنید.',
+  failed: '⚠️ جستجوی صوتی انجام نشد. لطفاً از جستجوی متنی استفاده کنید.',
+}
+
 export function ProductsPage() {
-  const { can } = useAuth()
-  const query = useProducts()
+  const { can, sees } = useAuth()
+  // The search lives in the address (`?q=`), so the browser's back button returns to it.
+  const [params, setParams] = useSearchParams()
+  const search = params.get('q') ?? ''
+  const [text, setText] = useState(search)
+  const [voiceProblem, setVoiceProblem] = useState<VoiceProblem | null>(null)
+  const query = useProducts(search)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
+
+  // When something else changes the address (the «کالاها» link clears it, the back button
+  // restores it), the box follows. A history entry keeps the box's own mark, so a step
+  // back or forward is always followed.
+  const location = useLocation()
+  const steppedThroughHistory = useNavigationType() === 'POP'
+  const [seenLocation, setSeenLocation] = useState(location.key)
+  if (seenLocation !== location.key) {
+    setSeenLocation(location.key)
+    const ownChange = (location.state as { fromSearchBox?: boolean } | null)?.fromSearchBox
+    if (steppedThroughHistory || !ownChange) setText(search)
+  }
+
+  useEffect(() => {
+    const typed = text.trim()
+    if (typed === search) return
+    const timer = setTimeout(() => setParams(address(typed), fromSearchBox), SEARCH_DELAY)
+    return () => clearTimeout(timer)
+  }, [text, search, setParams])
 
   return (
     <section>
@@ -53,6 +90,37 @@ export function ProductsPage() {
         </button>
       </div>
 
+      <div role="search" className="mt-4 flex gap-2">
+        <label htmlFor="product-search" className="sr-only">
+          جستجوی کالا
+        </label>
+        <input
+          id="product-search"
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          maxLength={SEARCH_MAX}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={sees('code') ? 'نام، قیمت، کد یا تأمین‌کننده' : 'نام یا قیمت کالا'}
+          className="field-input"
+        />
+        <VoiceButton
+          onProblem={setVoiceProblem}
+          onText={(spoken) => {
+            // Voice search runs at once, without the typing delay (D154).
+            const said = spoken.trim().slice(0, SEARCH_MAX)
+            setText(said)
+            setParams(address(said), fromSearchBox)
+          }}
+        />
+      </div>
+      {voiceProblem ? (
+        <p role="alert" className="form-error mt-3">
+          {voiceProblems[voiceProblem]}
+        </p>
+      ) : null}
+
       {query.isPending ? (
         <>
           <p role="status" className="sr-only">
@@ -70,6 +138,17 @@ export function ProductsPage() {
           >
             تلاش دوباره
           </button>
+        </div>
+      ) : products.length === 0 && search ? (
+        <div className={`${panel} flex min-h-64 flex-col items-center justify-center px-6 py-10`}>
+          <SearchX
+            size={36}
+            className="mb-4 text-accent-strong dark:text-accent"
+            aria-hidden="true"
+          />
+          <p role="status" className="text-sm leading-7 text-slate-600 dark:text-text-dark">
+            کالایی با این جستجو پیدا نشد.
+          </p>
         </div>
       ) : products.length === 0 ? (
         <div className={`${panel} flex min-h-64 flex-col items-center justify-center px-6 py-10`}>

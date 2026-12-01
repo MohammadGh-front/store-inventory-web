@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 
 from app import __version__
 from app.api.auth import router as auth_router
@@ -14,6 +15,7 @@ from app.db.session import dispose_engine
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 CSRF_HEADER = "X-Requested-With"
 CSRF_HEADER_VALUE = "XMLHttpRequest"
+_CHARACTER_NOT_IN_REPERTOIRE = "22021"  # PostgreSQL error code
 
 
 @asynccontextmanager
@@ -45,9 +47,22 @@ async def csrf_guard(
     return await call_next(request)
 
 
+async def refuse_unstorable_text(_: Request, error: Exception) -> Response:
+    """PostgreSQL text cannot hold a NUL character. Wherever one is sent (a search, a
+    product name, a username), answer like other invalid input instead of a server error.
+    """
+    if getattr(getattr(error, "orig", None), "sqlstate", None) != _CHARACTER_NOT_IN_REPERTOIRE:
+        raise error
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": {"code": "invalid_text"}},
+    )
+
+
 def create_app() -> FastAPI:
     application = FastAPI(title="Store Inventory API", version=__version__, lifespan=lifespan)
     application.middleware("http")(csrf_guard)
+    application.add_exception_handler(DBAPIError, refuse_unstorable_text)
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(products_router)

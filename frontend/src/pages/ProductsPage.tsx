@@ -1,6 +1,6 @@
 import { ChevronLeft, PackageOpen, Plus, RefreshCw, SearchX } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useAuth } from '../auth-context'
 import { VoiceButton, type VoiceProblem } from '../components/VoiceButton'
 import { faDigits, faPrice } from '../format'
@@ -27,6 +27,7 @@ function Skeleton() {
 }
 
 const SEARCH_DELAY = 300 // milliseconds of quiet typing before the search runs (D153)
+const SEARCH_MAX = 100 // the API's limit for `q`
 const address = (search: string): Record<string, string> => (search ? { q: search } : {})
 // Marks an address change made by the search box, as opposed to a link or the back button.
 const fromSearchBox = { replace: true, state: { fromSearchBox: true } }
@@ -46,12 +47,16 @@ export function ProductsPage() {
   const query = useProducts(search)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
 
-  // When something else changes the address (the «کالاها» link clears it), the box follows.
+  // When something else changes the address (the «کالاها» link clears it, the back button
+  // restores it), the box follows. A history entry keeps the box's own mark, so a step
+  // back or forward is always followed.
   const location = useLocation()
+  const steppedThroughHistory = useNavigationType() === 'POP'
   const [seenLocation, setSeenLocation] = useState(location.key)
   if (seenLocation !== location.key) {
     setSeenLocation(location.key)
-    if (!(location.state as { fromSearchBox?: boolean } | null)?.fromSearchBox) setText(search)
+    const ownChange = (location.state as { fromSearchBox?: boolean } | null)?.fromSearchBox
+    if (steppedThroughHistory || !ownChange) setText(search)
   }
 
   useEffect(() => {
@@ -94,7 +99,7 @@ export function ProductsPage() {
           type="search"
           enterKeyHint="search"
           autoComplete="off"
-          maxLength={100}
+          maxLength={SEARCH_MAX}
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder={sees('code') ? 'نام، قیمت، کد یا تأمین‌کننده' : 'نام یا قیمت کالا'}
@@ -104,8 +109,9 @@ export function ProductsPage() {
           onProblem={setVoiceProblem}
           onText={(spoken) => {
             // Voice search runs at once, without the typing delay (D154).
-            setText(spoken)
-            setParams(address(spoken.trim()), fromSearchBox)
+            const said = spoken.trim().slice(0, SEARCH_MAX)
+            setText(said)
+            setParams(address(said), fromSearchBox)
           }}
         />
       </div>

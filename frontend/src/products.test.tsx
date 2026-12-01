@@ -1,5 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { AuthProvider } from './AuthProvider'
 import { DateField } from './components/DateField'
 import { faDate, faDigits, faPrice, onlyDigits, toman } from './format'
 import { todayJalali } from './jalali'
@@ -187,6 +191,42 @@ describe('جستجوی کالا', () => {
     expect(box()).toHaveValue('')
   })
 
+  it('با دکمه بازگشت مرورگر، جستجوی قبلی را به کادر و فهرست برمی‌گرداند', async () => {
+    function Back() {
+      const navigate = useNavigate()
+      return (
+        <button type="button" onClick={() => void navigate(-1)}>
+          بازگشت مرورگر
+        </button>
+      )
+    }
+    serve({ ...me(staff), 'GET /products': searchable([], milk, yogurt) })
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <QueryClientProvider client={new QueryClient()}>
+          <AuthProvider>
+            <Back />
+            <App />
+          </AuthProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText('ماست')
+    fireEvent.change(box(), { target: { value: 'شیر' } })
+    await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
+    fireEvent.click(screen.getAllByRole('link', { name: 'کالاها' })[0]!)
+    expect(await screen.findByText('ماست')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'بازگشت مرورگر' }))
+
+    await waitFor(() => expect(box()).toHaveValue('شیر'))
+    await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
+    // The box and the address agree, so no delayed search undoes the step back.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(box()).toHaveValue('شیر')
+    expect(screen.queryByText('ماست')).not.toBeInTheDocument()
+  })
+
   it('جستجوی نشانی صفحه را در کادر نشان می‌دهد و راهنمای مدیر کد را هم نام می‌برد', async () => {
     const searches: unknown[] = []
     serve({ ...me(admin), 'GET /products': searchable(searches, milk, yogurt) })
@@ -217,6 +257,15 @@ describe('جستجوی کالا', () => {
     await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
     expect(searches).toEqual([undefined, 'شیر'])
     expect(screen.getByRole('button', { name: 'جستجوی صوتی' })).toBeInTheDocument()
+
+    // A long sentence is cut to what the search accepts, like typed text.
+    fireEvent.click(screen.getByRole('button', { name: 'جستجوی صوتی' }))
+    act(() => {
+      FakeRecognition.last.onresult?.({ results: [[{ transcript: 'ب'.repeat(150) }]] })
+      FakeRecognition.last.onend?.()
+    })
+    expect(box()).toHaveValue('ب'.repeat(100))
+    await waitFor(() => expect(searches.at(-1)).toBe('ب'.repeat(100)))
   })
 
   it('اگر میکروفون اجازه نداشته باشد پیام می‌دهد و جستجوی متنی می‌ماند', async () => {

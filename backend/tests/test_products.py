@@ -396,6 +396,22 @@ def test_search_never_reaches_fields_the_role_cannot_see(client: TestClient, db:
     assert found("شیر") == [1]
 
 
+def test_text_the_database_cannot_store_is_refused_not_a_server_error(
+    client: TestClient, db: Database
+) -> None:
+    db.make_user("ali", "staff")
+    login(client, "ali")
+    nul = "شیر\x00"
+    for response in (
+        client.get(PRODUCTS, params={"q": nul}),
+        client.post(PRODUCTS, json={"name": nul, "retail_price": 1}),
+        client.post("/api/auth/login", json={"username": nul, "password": "x" * 12}),
+    ):
+        assert response.status_code == 422, response.text
+        assert error_code(response) == "invalid_text"
+    assert client.get(PRODUCTS).json()["items"] == []  # and the connection still works
+
+
 def test_search_pages_with_the_cursor(client: TestClient, db: Database) -> None:
     db.make_user("ali", "staff")
     login(client, "ali")

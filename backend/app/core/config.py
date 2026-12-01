@@ -1,6 +1,7 @@
 from functools import lru_cache
+from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -27,6 +28,21 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     # Product images. A persistent volume in Compose; included in backups.
     media_dir: str = "/data/media"
+    # The address customers reach the app at, such as http://192.168.1.10 or
+    # https://shop.example.com. The guest catalog's QR code points to it (D169).
+    public_app_url: str = ""
+
+    @field_validator("public_app_url")
+    @classmethod
+    def _clean_public_app_url(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if value:
+            parts = urlsplit(value)
+            if parts.scheme not in ("http", "https") or not parts.netloc:
+                raise ValueError("must look like http://192.168.1.10 or https://shop.example.com")
+            if parts.query or parts.fragment:
+                raise ValueError("must not contain `?` or `#`")
+        return value
 
     @property
     def database_url(self) -> URL:

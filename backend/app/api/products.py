@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import SessionDep, SettingsDep, api_error, require
 from app.core import jalali
+from app.core.app_settings import CATALOG_ENABLED, get_flag
 from app.core.images import (
     MAX_IMAGE_BYTES,
     InvalidImageError,
@@ -221,13 +222,20 @@ async def _apply(
     return changes
 
 
+def _cursor_id(text: str) -> int:
+    """The product id inside a cursor. Anything that cannot be one is a ValueError."""
+    if not (text.isascii() and text.isdigit() and len(text) <= 9):
+        raise ValueError("Cursor id is not a product id")
+    return int(text)
+
+
 def _parse_cursor(cursor: str) -> tuple[datetime, int]:
     try:
         text, _, product_id = cursor.partition("|")
         moment = datetime.fromisoformat(text)
         if moment.tzinfo is None:
             raise ValueError("Cursor time has no timezone")
-        return moment, int(product_id)
+        return moment, _cursor_id(product_id)
     except ValueError:
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_cursor") from None
 
@@ -327,6 +335,55 @@ async def incomplete_products(
     result = await _page(session, select(Product).where(missing), Role(user.role), cursor, limit)
     result["total"] = await session.scalar(select(func.count(Product.id)).where(missing))
     return result
+
+
+_CATALOG_FIELDS = ("id", "name", "image", "retail_price", "wholesale_price")  # D88: exactly these
+# PostgreSQL's Persian collation. The database's own order puts «پ» after «ی».
+_PERSIAN = "fa-x-icu"
+
+
+@router.get("/public/products")
+async def public_products(
+    session: SessionDep,
+    q: Annotated[str | None, Query(max_length=_SEARCH_MAX_LENGTH)] = None,
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
+) -> dict[str, Any]:
+    """The guest catalog: no login (D88), alphabetical by name (D165).
+
+    The Guest role decides what a search may match; the allow-list decides what is returned.
+    """
+    if not await get_flag(session, CATALOG_ENABLED):
+        raise api_error(status.HTTP_404_NOT_FOUND, "catalog_unavailable")  # D164
+    name = Product.name_normalized.collate(_PERSIAN)
+    statement = select(Product).order_by(name, Product.id)
+    if q:
+        statement = statement.where(*_search_conditions(q, Role.GUEST))
+    if cursor is not None:
+        id_text, _, last_name = cursor.partition("|")
+        try:
+            last_id = _cursor_id(id_text)
+        except ValueError:
+            raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_cursor") from None
+        statement = statement.where(
+            or_(
+                name > last_name,
+                and_(Product.name_normalized == last_name, Product.id > last_id),
+            )
+        )
+    products = (await session.scalars(statement.limit(limit + 1))).all()
+    page = products[:limit]
+
+    def item(product: Product) -> dict[str, Any]:
+        visible = product_out(product, Role.GUEST)
+        return {field: visible[field] for field in _CATALOG_FIELDS}
+
+    return {
+        "items": [item(product) for product in page],
+        "next_cursor": (
+            f"{page[-1].id}|{page[-1].name_normalized}" if len(products) > limit else None
+        ),
+    }
 
 
 @router.post("/products", status_code=status.HTTP_201_CREATED)

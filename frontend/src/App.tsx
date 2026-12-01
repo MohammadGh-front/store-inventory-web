@@ -12,6 +12,7 @@ import { ProductDetailPage } from './pages/ProductDetailPage'
 import { ProductFormPage } from './pages/ProductFormPage'
 import { ProductsPage } from './pages/ProductsPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { SettingsPage } from './pages/SettingsPage'
 
 const NO_ACCESS_TITLE = 'عدم دسترسی'
 
@@ -25,6 +26,7 @@ const implemented: Record<string, ReactNode> = {
   '/products/:id': <ProductDetailPage />,
   '/products/:id/edit': <ProductFormPage />,
   '/incomplete-products': <IncompleteProductsPage />,
+  '/settings': <SettingsPage />,
 }
 
 // The add/edit form takes the whole screen, without the navigation shell (D87).

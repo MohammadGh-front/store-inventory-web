@@ -10,6 +10,7 @@ from app import __version__
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.api.products import router as products_router
+from app.api.settings import router as settings_router
 from app.db.session import dispose_engine
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(products_router)
+    application.include_router(settings_router)
     return application
 
 

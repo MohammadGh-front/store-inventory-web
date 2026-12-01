@@ -31,6 +31,7 @@ services:
       POSTGRES_PORT: "5432"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
       # Only nginx can reach the backend, so its X-Forwarded-For is trusted for the security log.
       FORWARDED_ALLOW_IPS: "*"
     volumes:

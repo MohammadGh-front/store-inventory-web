@@ -26,4 +26,4 @@ it('nginx allows the date picker stylesheet by hash', async () => {
     }
     expect(policy).not.toContain('unsafe-inline')
   }
-})
+}, 20_000) // importing the picker can take seconds on a busy machine

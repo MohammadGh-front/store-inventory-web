@@ -26,6 +26,7 @@ const implemented = [
   '/products/:id',
   '/products/:id/edit',
   '/incomplete-products',
+  '/settings',
 ]
 
 describe('پوسته برنامه', () => {

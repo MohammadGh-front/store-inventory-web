@@ -77,6 +77,15 @@ class SecurityEvent(Base):
     )
 
 
+class AppSetting(Base):
+    """Admin operational settings (D54). Read and written through `app.core.app_settings`."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+
+
 class Product(Base):
     """A product. Deleting sets `deleted_at`; the row, image, and history are kept (D139)."""
 

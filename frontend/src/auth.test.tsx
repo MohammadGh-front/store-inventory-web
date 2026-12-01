@@ -105,7 +105,7 @@ describe('دسترسی بر اساس نقش', () => {
     ])
   })
 
-  it.each(['/incomplete-products', '/backups', '/bale-outbox'])(
+  it.each(['/settings', '/incomplete-products', '/backups', '/bale-outbox'])(
     'نشانی %s را برای کارمند با پیام عدم دسترسی نشان می‌دهد',
     async (path) => {
       serve({ 'GET /auth/me': { status: 200, data: staff } })
@@ -128,13 +128,12 @@ describe('دسترسی بر اساس نقش', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'مدیریت سیستم' })).toBeInTheDocument()
     const bottom = within(screen.getByRole('navigation', { name: 'ناوبری پایین' }))
-    // «تنظیمات» is not offered until there is a setting to change (D162).
     expect(bottom.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'داشبورد',
       'کالاها',
       'کالاهای ناقص',
+      'تنظیمات',
     ])
-    expect(screen.queryByRole('link', { name: 'تنظیمات' })).not.toBeInTheDocument()
   })
 })
 

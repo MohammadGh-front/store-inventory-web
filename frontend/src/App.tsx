@@ -5,6 +5,7 @@ import { AppShell } from './components/AppShell'
 import { pages, type Page } from './navigation'
 import { ChangePasswordPage, ForcedPasswordChangePage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { IncompleteProductsPage } from './pages/IncompleteProductsPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { ProductDetailPage } from './pages/ProductDetailPage'
@@ -23,6 +24,7 @@ const implemented: Record<string, ReactNode> = {
   '/products/new': <ProductFormPage />,
   '/products/:id': <ProductDetailPage />,
   '/products/:id/edit': <ProductFormPage />,
+  '/incomplete-products': <IncompleteProductsPage />,
 }
 
 // The add/edit form takes the whole screen, without the navigation shell (D87).

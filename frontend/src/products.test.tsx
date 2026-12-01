@@ -297,6 +297,75 @@ describe('جستجوی کالا', () => {
   })
 })
 
+describe('کالاهای ناقص', () => {
+  const noCode: Product = { ...milk, id: 2, name: 'ماست', code: null }
+  const noSupplier: Product = { ...milk, id: 3, name: 'پنیر', supplier: null }
+  const neither: Product = { ...milk, id: 4, name: 'دوغ', code: null, supplier: null }
+
+  it('کمبود هر کالا را نشان می‌دهد و پس از تکمیل در فرم ویرایش به همین فهرست برمی‌گردد', async () => {
+    let remaining = [noCode, neither]
+    const bodies: unknown[] = []
+    serve({
+      ...me(admin),
+      'GET /products/incomplete': () =>
+        ok({ items: remaining, next_cursor: null, total: remaining.length }),
+      'GET /products/2': ok(noCode),
+      'PATCH /products/2': (config) => {
+        bodies.push(JSON.parse(config.data as string))
+        remaining = [neither]
+        return ok({ ...noCode, code: 77, version: 4 })
+      },
+    })
+    renderApp('/incomplete-products')
+
+    expect(await screen.findByText('۲ کالا کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    const row = screen.getByText('ماست').closest('li')!
+    expect(within(row).getByText('بدون کد')).toBeInTheDocument()
+    expect(within(row).queryByText('بدون تأمین‌کننده')).not.toBeInTheDocument()
+    const other = screen.getByText('دوغ').closest('li')!
+    expect(within(other).getByText('بدون کد')).toBeInTheDocument()
+    expect(within(other).getByText('بدون تأمین‌کننده')).toBeInTheDocument()
+
+    fireEvent.click(within(row).getByRole('link', { name: 'تکمیل ماست' }))
+    expect(await screen.findByLabelText('نام کالا')).toHaveValue('ماست')
+    expect(screen.getByRole('link', { name: 'بستن' })).toHaveAttribute(
+      'href',
+      '/incomplete-products',
+    )
+    fill('کد', '77')
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
+
+    expect(await screen.findByText('۱ کالا کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(screen.queryByText('ماست')).not.toBeInTheDocument()
+    expect(bodies).toEqual([{ code: 77, version: 3 }])
+  })
+
+  it('صفحه بعد را بارگذاری می‌کند و فهرست خالی را با پیام نشان می‌دهد', async () => {
+    let empty = false
+    serve({
+      ...me(admin),
+      'GET /products/incomplete': (config) => {
+        if (empty) return ok({ items: [], next_cursor: null, total: 0 })
+        return (config.params as { cursor?: string }).cursor
+          ? ok({ items: [noSupplier], next_cursor: null, total: 2 })
+          : ok({ items: [noCode], next_cursor: 'next-page', total: 2 })
+      },
+    })
+    const { queryClient } = renderApp('/incomplete-products')
+
+    await screen.findByText('ماست')
+    fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
+    const row = (await screen.findByText('پنیر')).closest('li')!
+    expect(within(row).getByText('بدون تأمین‌کننده')).toBeInTheDocument()
+    expect(screen.getByText('۲ کالا کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+
+    empty = true
+    await act(() => queryClient.resetQueries())
+    expect(await screen.findByText('همه کالاها کد و تأمین‌کننده دارند.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /تکمیل/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('جزئیات کالا', () => {
   const history: HistoryEntry[] = [
     {

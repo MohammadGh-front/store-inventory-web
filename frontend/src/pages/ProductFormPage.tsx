@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ImageOff, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { errorDetail } from '../api'
 import { useAuth } from '../auth-context'
 import { DateField } from '../components/DateField'
 import { faDigits, faPrice, onlyDigits } from '../format'
 import { todayJalali } from '../jalali'
+import { incompleteProductsPath } from '../navigation'
 import {
   PRICES,
   priceLabels,
@@ -47,6 +48,11 @@ function cleanDigits(typed: string): string {
   return digits === '' ? '' : String(Number(digits)) // no leading zeros
 }
 
+/** True when the form was opened from the Incomplete Products list, which it then returns to (D160). */
+function useCameFromIncomplete(): boolean {
+  return (useLocation().state as { fromIncomplete?: boolean } | null)?.fromIncomplete === true
+}
+
 function FullScreen({ title, backTo, children }: FullScreenProps) {
   return (
     <div className="flex min-h-dvh flex-col">
@@ -83,6 +89,7 @@ interface ProductFormProps {
 function ProductForm({ initial, onReload }: ProductFormProps) {
   const { sees } = useAuth()
   const navigate = useNavigate()
+  const fromIncomplete = useCameFromIncomplete()
   const queryClient = useQueryClient()
   const today = todayJalali()
   // Keep the copy the form was opened with. A background refresh must not swap in a newer
@@ -196,7 +203,8 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
       imageFailed = true
     }
     await queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY })
-    navigate(`/products/${saved.id}`, {
+    // A failed image is reported on the product's own page, so go there in that case.
+    navigate(fromIncomplete && !imageFailed ? incompleteProductsPath : `/products/${saved.id}`, {
       replace: true,
       state: imageFailed ? { notice: 'image_failed' } : null,
     })
@@ -403,7 +411,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
 function EditProduct({ id }: { id: number }) {
   const query = useProduct(id)
   const [attempt, setAttempt] = useState(0)
-  const backTo = `/products/${id}`
+  const backTo = useCameFromIncomplete() ? incompleteProductsPath : `/products/${id}`
 
   if (query.isError) {
     const missing = errorDetail(query.error).code === 'product_not_found' || Number.isNaN(id)

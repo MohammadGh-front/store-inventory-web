@@ -26,7 +26,8 @@ services:
       # Renew this dependency volume with `docker compose up -d --build -V`.
       - /app/node_modules
     ports:
-      - "127.0.0.1:5173:5173"
+      # This PC only, unless DEV_FRONTEND_BIND=0.0.0.0 in .env opens it to the local network.
+      - "${DEV_FRONTEND_BIND:-127.0.0.1}:5173:5173"
     depends_on:
       # service_started (not healthy) keeps the dev UI and editor usable while the backend is broken.
       backend:

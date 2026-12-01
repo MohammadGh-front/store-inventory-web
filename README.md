@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0–P4 complete. Batches 1–21 are complete (D1–D172). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog): the first pull request, the Incomplete Products page, is on `main` as `6ba14de` (PR #7, D167). The second, the guest catalog with the Settings page, is built on `feat/p5-catalog` (D172) and waits for CI and the owner's approval to merge. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0–P5 complete. Batches 1–21 are complete (D1–D174). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog) is on `main` as `6ba14de` (Incomplete Products page, PR #7) and `d455969` (guest catalog and Settings page, PR #8), completed on 2026-12-01 (D173). P6 (Excel export) has not started. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -486,7 +486,7 @@ Rules:
 - [x] **P2: Auth and policies** (backend merged as `6da3257`, D136; frontend merged as `b74cfed`, D137–D138)**:** Developer CLI account lifecycle, Admin/Staff/Guest roles, cookie JWT, password change/reset, centralized RBAC and field-visibility policy module
 - [x] **P3: Products** (backend merged as `7854019`, D147–D148; frontend merged as `b79db7d`, D149–D150)**:** CRUD, per-price Jalali dates, images, change history (role-filtered)
 - [x] **P4: Search** (merged as `5453dfe`, D156–D157)**:** multi-word search with normalization, voice search
-- [ ] **P5: Admin and guest catalog** (first pull request merged as `6ba14de`, D166–D167; guest catalog built on `feat/p5-catalog`, D172, waiting for merge)**:** Incomplete Products page (first pull request); public guest catalog with its Admin visibility switch and QR code on the Settings page (second pull request). Each Admin setting is built with the feature that uses it (D158), so the Settings page starts with the catalog section only (D168). No user management.
+- [x] **P5: Admin and guest catalog** (merged as `6ba14de`, D166–D167, and `d455969`, D172–D173)**:** Incomplete Products page (first pull request); public guest catalog with its Admin visibility switch and QR code on the Settings page (second pull request). Each Admin setting is built with the feature that uses it (D158), so the Settings page starts with the catalog section only (D168). No user management.
 - [ ] **P6: Excel export:** role-aware columns
 - [ ] **P7: Bale notifications:** outbox, Admin settings, graceful skip, no Code or Supplier
 - [ ] **P8: Server-side backups:** scheduler, retention, Admin dashboard, backup and S3 settings (D158), restore procedure
@@ -585,6 +585,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
   - the «تنظیمات» navigation item and its placeholder page are removed until P7 (D162);
   - 59 frontend tests pass (2 new; 3 placeholder-page tests went with their pages) and 49 backend tests pass (1 new); lint, format, type check, and build pass;
   - checked in a real browser on the development stack as an Admin: the list and count, completing a product through the edit form, and the return to the list. A Staff request to the API is refused with 403.
+- P5 completed on 2026-12-01 (D173): PR #8 was squash-merged into `main` as `d455969` with both CI checks passing, and `feat/p5-catalog` is deleted.
+- The development site can be opened to the local network with `DEV_FRONTEND_BIND=0.0.0.0` (D174), so a phone can scan the catalog's QR code.
 - P5 second pull request built on `feat/p5-catalog` (2026-12-01, D172):
   - `GET /api/public/products` serves the guest catalog without a login: exactly `id`, `name`, `image`, `retail_price`, `wholesale_price`, in Persian alphabetical order, 50 per page, with a search that never reaches Code, Supplier, or the purchase price. It answers 404 while the catalog is switched off;
   - `GET` and `PATCH /api/settings` (Admin only) read and change the catalog switch, stored in the new `app_settings` table (migration `0004_app_settings`); each change is written to the Developer's security log;
@@ -601,8 +603,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 ## 13. Pending tasks
 
 - **Incomplete Products page as Staff:** not yet opened in a real browser as a Staff account; the refusal is covered by automated tests only (D167).
-- **P5, second pull request** from `feat/p5-catalog` (the guest catalog and Settings page, D172) waits for CI and the owner's approval to merge.
-- **After that merge, on every installation:** run `docker compose exec backend alembic upgrade head` (migration `0004_app_settings`), set `PUBLIC_APP_URL` in `.env`, and restart the backend.
+- **P6 question phase:** ask the Excel export question batch before any P6 code.
+- **On every other installation (the owner's development machine is done):** run `docker compose exec backend alembic upgrade head` (migration `0004_app_settings`), set `PUBLIC_APP_URL` in `.env`, and restart the backend.
 - **QR code:** the owner should scan the downloaded QR code with a phone before printing it; it could not be scanned in the test browser (D172).
 - **For P9:** the guest catalog loads the whole app's script (about 160 kB compressed). Split it into its own bundle if customers' phones load it slowly.
 - **For P10:** limit the request rate of `/api/public/` in nginx. The public catalog search needs no login, so the reverse proxy must protect it from being flooded.
@@ -804,6 +806,8 @@ The P5 question batches 19–21 are answered (D158–D165, D168–D171). No P5 q
 | D170 | **One switch** shows or hides the whole guest catalog. Single products cannot be hidden; every product that is not deleted appears in the catalog. This settles the "toggles" wording of D54. |
 | D171 | In the guest catalog, a product with **no wholesale price shows its retail price only**; no empty placeholder is shown to customers. |
 | D172 | P5 second pull request, implementation choices (2026-12-01). The owner approved these defaults: a note instead of a QR code when no address is set, PNG and SVG downloads, 50 products per page with a placeholder picture, the staff search rules, and a migration for the switch. **Address (D169):** the backend reads `PUBLIC_APP_URL` from `.env` and hands `<address>/catalog` to the Settings page, so changing it needs a backend restart and no rebuild; the owner agreed to this instead of a `VITE_` variable. The value must be an `http` or `https` address; a wrong one stops the backend at start with a clear error. **Settings storage (D54):** table `app_settings` (`key`, `value`), read and written through `app/core/app_settings.py`; a missing row means the default, so a fresh install has the catalog off (D163) with no seed data. **Settings API:** `GET` and `PATCH /api/settings`, allowed only by `settings:manage` (Admin). Switching the catalog on or off writes `catalog_enabled` or `catalog_disabled` to the security log (D129), because it opens prices to the public. **Public API (D88):** `GET /api/public/products?q=…&cursor=…&limit=…` needs no login. It returns exactly `id`, `name`, `image`, `retail_price`, `wholesale_price` through an allow-list on top of the Guest role's hidden fields, searches with the Guest role (name and the two public prices only), and answers `404 catalog_unavailable` while the switch is off (D164). **Order (D165):** by name with PostgreSQL's Persian collation `fa-x-icu`, because the database's default order puts «پ», «چ», «ژ», and «گ» after «ی»; paging is by `(name, id)`. **Catalog page:** `/catalog` is rendered outside the signed-in app (`src/Root.tsx`), so a visitor's browser makes no session request, and the page has no link into the app. Search runs 300 ms after typing stops; there is no voice search (D22). **QR code:** drawn in the browser by `uqr`, with a four-module white margin; the PNG is about 1024 pixels wide and the SVG scales to any print size. **Not done here:** rate limiting of the public API (P10) and a separate script bundle for the catalog (P9). |
+| D173 | P5 is complete (2026-12-01). The owner approved both merges: PR #7 as `6ba14de` and PR #8 as `d455969`, each with both CI checks passing; both branches were deleted. The owner confirmed two choices from D172: the security-log line for the catalog switch stays, and the public API's rate limit (P10) and the catalog's own script bundle (P9) are deferred. Still unverified: scanning the QR code with a phone, the production build of the catalog behind nginx, and the Staff view of the Settings and Incomplete Products pages in a real browser. |
+| D174 | Development over the local network (2026-12-01). The owner asked for the dev site to be reachable from a phone on the same Wi-Fi, to scan the QR code. The Vite dev server already listened on every address; the limit was the Compose port, published to `127.0.0.1` only. `DEV_FRONTEND_BIND` in `.env` now chooses that address: unset keeps `127.0.0.1`, and `0.0.0.0` opens port 5173 to the local network. The API and database ports stay on `127.0.0.1`. The project has one `.env`, in the repository root (D103); there is no `backend/.env`, and the backend would not read one. From another device the catalog works as is, but logging in also needs `COOKIE_SECURE=false`, because browsers keep `Secure` cookies only over HTTPS or on `localhost`. |
 
 ## 16. Instructions for the next agent
 
@@ -827,7 +831,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** the second P5 pull request from `feat/p5-catalog` (the guest catalog and Settings page, D172) waits for CI and the owner's approval to merge. Then record P5 as complete and ask the P6 (Excel export) question batch.
+**Current next step:** ask the P6 (Excel export) question batch and record the answers before writing any P6 code.
 
 ## License
 

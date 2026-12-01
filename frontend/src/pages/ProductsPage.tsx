@@ -10,7 +10,7 @@ import { PRICES, priceShortLabels, useProducts } from '../products'
 const panel =
   'mt-6 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal'
 
-function Skeleton() {
+export function Skeleton() {
   return (
     <ul
       aria-hidden="true"

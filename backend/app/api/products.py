@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -47,6 +47,7 @@ Reader = Annotated[User, Depends(require(Action.PRODUCT_READ))]
 Writer = Annotated[User, Depends(require(Action.PRODUCT_WRITE))]
 Deleter = Annotated[User, Depends(require(Action.PRODUCT_DELETE))]
 HistoryReader = Annotated[User, Depends(require(Action.HISTORY_READ))]
+IncompleteReader = Annotated[User, Depends(require(Action.INCOMPLETE_PRODUCTS))]
 
 
 class ProductFields(BaseModel):
@@ -266,24 +267,15 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
     return conditions
 
 
-@router.get("/products")
-async def list_products(
-    user: Reader,
-    session: SessionDep,
-    q: Annotated[str | None, Query(max_length=_SEARCH_MAX_LENGTH)] = None,
-    cursor: str | None = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
+async def _page(
+    session: AsyncSession,
+    statement: Select[Product],
+    role: Role,
+    cursor: str | None,
+    limit: int,
 ) -> dict[str, Any]:
-    """Most recently changed first (D142). `next_cursor` loads the following page (D144).
-
-    `q` narrows the list to products that match every word of the search.
-    """
-    role = Role(user.role)
-    statement = select(Product).order_by(Product.updated_at.desc(), Product.id.desc())
-    if q:
-        # ponytail: unindexed substring scan, fine for a single store's catalog.
-        # Add a pg_trgm index on the folded name if the product count reaches tens of thousands.
-        statement = statement.where(*_search_conditions(q, role))
+    """Most recently changed first (D142). `next_cursor` loads the following page (D144)."""
+    statement = statement.order_by(Product.updated_at.desc(), Product.id.desc())
     if cursor is not None:
         moment, last_id = _parse_cursor(cursor)
         statement = statement.where(
@@ -300,6 +292,41 @@ async def list_products(
             f"{page[-1].updated_at.isoformat()}|{page[-1].id}" if len(products) > limit else None
         ),
     }
+
+
+@router.get("/products")
+async def list_products(
+    user: Reader,
+    session: SessionDep,
+    q: Annotated[str | None, Query(max_length=_SEARCH_MAX_LENGTH)] = None,
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
+) -> dict[str, Any]:
+    """`q` narrows the list to products that match every word of the search."""
+    role = Role(user.role)
+    statement = select(Product)
+    if q:
+        # ponytail: unindexed substring scan, fine for a single store's catalog.
+        # Add a pg_trgm index on the folded name if the product count reaches tens of thousands.
+        statement = statement.where(*_search_conditions(q, role))
+    return await _page(session, statement, role, cursor, limit)
+
+
+# Declared before `/products/{product_id}`, which would otherwise take the word as an id.
+@router.get("/products/incomplete")
+async def incomplete_products(
+    user: IncompleteReader,
+    session: SessionDep,
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
+) -> dict[str, Any]:
+    """Products with no Code or no Supplier (D26, D73). `total` counts all of them (D161)."""
+    missing = or_(
+        Product.code.is_(None), Product.supplier.is_(None), func.trim(Product.supplier) == ""
+    )
+    result = await _page(session, select(Product).where(missing), Role(user.role), cursor, limit)
+    result["total"] = await session.scalar(select(func.count(Product.id)).where(missing))
+    return result
 
 
 @router.post("/products", status_code=status.HTTP_201_CREATED)

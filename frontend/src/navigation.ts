@@ -5,7 +5,6 @@ import {
   MessageCircle,
   Package,
   PackageSearch,
-  Settings,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -21,16 +20,18 @@ export interface NavigationItem extends Page {
   icon: LucideIcon
 }
 
+export const incompleteProductsPath = '/incomplete-products'
+
+// «تنظیمات» returns with the first real setting, in P7 (D162).
 export const primaryNavigation: NavigationItem[] = [
   { path: '/', title: 'داشبورد', icon: LayoutDashboard },
   { path: '/products', title: 'کالاها', icon: Package, permission: 'product:read' },
   {
-    path: '/incomplete-products',
+    path: incompleteProductsPath,
     title: 'کالاهای ناقص',
     icon: PackageSearch,
     permission: 'product:incomplete',
   },
-  { path: '/settings', title: 'تنظیمات', icon: Settings, permission: 'settings:manage' },
 ]
 
 export const desktopSecondaryNavigation: NavigationItem[] = [

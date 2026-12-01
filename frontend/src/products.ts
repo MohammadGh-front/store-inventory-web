@@ -87,6 +87,26 @@ export function useProducts(search = '') {
   })
 }
 
+interface IncompletePage extends ProductPage {
+  /** How many products are incomplete in all, not only on this page. */
+  total: number
+}
+
+/** Admin only: products that have no Code or no Supplier. */
+export function useIncompleteProducts() {
+  return useInfiniteQuery({
+    queryKey: [...PRODUCTS_KEY, 'incomplete'],
+    queryFn: async ({ pageParam }) =>
+      (
+        await api.get<IncompletePage>('/products/incomplete', {
+          params: { cursor: pageParam ?? undefined },
+        })
+      ).data,
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.next_cursor,
+  })
+}
+
 export function useProduct(id: number) {
   return useQuery({
     queryKey: [...PRODUCTS_KEY, 'detail', id],

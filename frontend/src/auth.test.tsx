@@ -105,7 +105,7 @@ describe('دسترسی بر اساس نقش', () => {
     ])
   })
 
-  it.each(['/settings', '/incomplete-products', '/backups', '/bale-outbox'])(
+  it.each(['/incomplete-products', '/backups', '/bale-outbox'])(
     'نشانی %s را برای کارمند با پیام عدم دسترسی نشان می‌دهد',
     async (path) => {
       serve({ 'GET /auth/me': { status: 200, data: staff } })
@@ -121,13 +121,20 @@ describe('دسترسی بر اساس نقش', () => {
 
   it('همه بخش‌ها را به مدیر نشان می‌دهد', async () => {
     serve({ 'GET /auth/me': { status: 200, data: admin } })
-    renderAt('/settings')
+    renderAt('/backups')
 
-    expect(await screen.findByRole('heading', { name: 'تنظیمات', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'مدیریت سیستم' })).toBeInTheDocument()
     expect(
-      within(screen.getByRole('navigation', { name: 'ناوبری پایین' })).getAllByRole('link'),
-    ).toHaveLength(4)
+      await screen.findByRole('heading', { name: 'پشتیبان‌گیری', level: 1 }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'مدیریت سیستم' })).toBeInTheDocument()
+    const bottom = within(screen.getByRole('navigation', { name: 'ناوبری پایین' }))
+    // «تنظیمات» is not offered until there is a setting to change (D162).
+    expect(bottom.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'داشبورد',
+      'کالاها',
+      'کالاهای ناقص',
+    ])
+    expect(screen.queryByRole('link', { name: 'تنظیمات' })).not.toBeInTheDocument()
   })
 })
 
@@ -224,8 +231,8 @@ describe('پروفایل و خروج', () => {
       'POST /auth/logout': { status: 204 },
       'POST /auth/login': { status: 200, data: staff },
     })
-    renderAt('/settings')
-    await screen.findByRole('heading', { name: 'تنظیمات', level: 1 })
+    renderAt('/backups')
+    await screen.findByRole('heading', { name: 'پشتیبان‌گیری', level: 1 })
 
     fireEvent.click(screen.getByRole('button', { name: 'خروج' }))
 

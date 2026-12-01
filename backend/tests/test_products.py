@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import manage
@@ -426,6 +426,48 @@ def test_search_pages_with_the_cursor(client: TestClient, db: Database) -> None:
     assert [item["id"] for item in first["items"]] == [5, 3]
     assert [item["id"] for item in rest["items"]] == [1]
     assert rest["next_cursor"] is None
+
+
+def test_incomplete_products_are_admin_only_and_leave_once_completed(
+    client: TestClient, db: Database
+) -> None:
+    db.make_user("boss", "admin")
+    db.make_user("ali", "staff")
+    incomplete = f"{PRODUCTS}/incomplete"
+    assert client.get(incomplete).status_code == 401
+
+    login(client, "ali")
+    neither = create(client, name="بدون هیچ‌کدام")["id"]  # Staff products start incomplete (D25)
+    gone = create(client, name="حذف‌شده")["id"]
+    assert client.delete(f"{PRODUCTS}/{gone}").status_code == 204
+    refused = client.get(incomplete)
+    assert refused.status_code == 403
+    assert "items" not in refused.text
+
+    login(client, "boss")
+    create(client, name="کامل", code=1, supplier=SECRET_SUPPLIER)
+    no_code = create(client, name="بدون کد", supplier=SECRET_SUPPLIER)["id"]
+    no_supplier = create(client, name="بدون تأمین‌کننده", code=2)["id"]
+    blank = create(client, name="تأمین‌کننده خالی", code=3, supplier="x")["id"]
+
+    async def blank_supplier(session: AsyncSession) -> None:  # the API itself stores no blanks
+        await session.execute(update(Product).where(Product.id == blank).values(supplier="  "))
+
+    db.run(blank_supplier)
+
+    def listed(**params: Any) -> tuple[list[int], int, str | None]:
+        body = client.get(incomplete, params=params).json()
+        return [item["id"] for item in body["items"]], body["total"], body["next_cursor"]
+
+    # Recently changed first, like the product list; deleted products are left out.
+    assert listed() == ([blank, no_supplier, no_code, neither], 4, None)
+    first, total, cursor = listed(limit=3)
+    assert (first, total) == ([blank, no_supplier, no_code], 4)
+    assert listed(limit=3, cursor=cursor) == ([neither], 4, None)
+
+    assert patch(client, no_code, version=1, code=77).status_code == 200
+    assert patch(client, neither, version=1, code=78).status_code == 200  # still no supplier
+    assert listed() == ([neither, blank, no_supplier], 3, None)
 
 
 def test_image_upload_replace_and_remove(client: TestClient, db: Database) -> None:

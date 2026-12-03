@@ -1,11 +1,12 @@
-import { ChevronLeft, PackageOpen, Plus, RefreshCw, SearchX } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
+import { ChevronLeft, FileSpreadsheet, PackageOpen, Plus, RefreshCw, SearchX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useAuth } from '../auth-context'
 import { VoiceButton, type VoiceProblem } from '../components/VoiceButton'
 import { faDigits, faPrice } from '../format'
 import { addProductPage } from '../navigation'
-import { PRICES, priceShortLabels, useProducts } from '../products'
+import { exportProducts, PRICES, priceShortLabels, useProducts } from '../products'
 
 const panel =
   'mt-6 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal'
@@ -46,6 +47,7 @@ export function ProductsPage() {
   const [voiceProblem, setVoiceProblem] = useState<VoiceProblem | null>(null)
   const query = useProducts(search)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
+  const exportMutation = useMutation({ mutationFn: () => exportProducts(search) })
 
   // When something else changes the address (the «کالاها» link clears it, the back button
   // restores it), the box follows. A history entry keeps the box's own mark, so a step
@@ -75,20 +77,38 @@ export function ProductsPage() {
             قیمت‌ها به تومان است.
           </p>
         </div>
-        <button
-          type="button"
-          aria-label="تازه‌سازی فهرست"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-          className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
-        >
-          <RefreshCw
-            size={20}
-            aria-hidden="true"
-            className={query.isFetching ? 'animate-spin motion-reduce:animate-none' : undefined}
-          />
-        </button>
+        <div className="flex shrink-0 gap-2">
+          {can('product:export') ? (
+            <button
+              type="button"
+              aria-label="خروجی اکسل"
+              disabled={exportMutation.isPending}
+              onClick={() => exportMutation.mutate()}
+              className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
+            >
+              <FileSpreadsheet size={20} aria-hidden="true" />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            aria-label="تازه‌سازی فهرست"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+            className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
+          >
+            <RefreshCw
+              size={20}
+              aria-hidden="true"
+              className={query.isFetching ? 'animate-spin motion-reduce:animate-none' : undefined}
+            />
+          </button>
+        </div>
       </div>
+      {exportMutation.isError ? (
+        <p role="alert" className="form-error mt-3">
+          خروجی اکسل ساخته نشد. دوباره تلاش کنید.
+        </p>
+      ) : null}
 
       <div role="search" className="mt-4 flex gap-2">
         <label htmlFor="product-search" className="sr-only">

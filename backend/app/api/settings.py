@@ -20,6 +20,10 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 Manager = Annotated[User, Depends(require(Action.SETTINGS_MANAGE))]
 
+# Stands in for a saved bot token on GET, and on PATCH means "keep the saved token"
+# (D179, owner-required fix): the real value never reaches the browser.
+_MASKED_TOKEN = "********"
+
 
 class SettingsUpdate(BaseModel):
     """Only the fields a request actually sends are changed (each section saves on its own)."""
@@ -33,11 +37,14 @@ class SettingsUpdate(BaseModel):
 
 
 async def _settings_out(session: AsyncSession, settings: Settings) -> dict[str, Any]:
+    bale_config = await bale.read_config(session, settings)
     return {
         "catalog_enabled": await get_flag(session, CATALOG_ENABLED),
         # The address inside the QR code. Null until the Developer sets PUBLIC_APP_URL (D169).
         "catalog_url": f"{settings.public_app_url}/catalog" if settings.public_app_url else None,
-        **await bale.read_config(session),
+        "bale_enabled": bale_config["bale_enabled"],
+        "bale_bot_token": _MASKED_TOKEN if bale_config["bale_bot_token"] else "",
+        "bale_chat_id": bale_config["bale_chat_id"],
     }
 
 
@@ -70,12 +77,18 @@ async def update_settings(
             source=request.client.host if request.client else "",
         )
     if sent & {"bale_enabled", "bale_bot_token", "bale_chat_id"}:
-        config = await bale.read_config(session)
+        config = await bale.read_config(session, settings)  # the real, decrypted token
         enabled = body.bale_enabled if "bale_enabled" in sent else config["bale_enabled"]
-        token = body.bale_bot_token if "bale_bot_token" in sent else config["bale_bot_token"]
+        sent_token = body.bale_bot_token
+        # The placeholder means "unchanged"; anything else, including "", is a real value.
+        token = (
+            config["bale_bot_token"]
+            if "bale_bot_token" not in sent or sent_token == _MASKED_TOKEN
+            else sent_token
+        )
         chat_id = body.bale_chat_id if "bale_chat_id" in sent else config["bale_chat_id"]
         await bale.save_config(
-            session, enabled=bool(enabled), token=token or "", chat_id=chat_id or ""
+            session, settings, enabled=bool(enabled), token=token or "", chat_id=chat_id or ""
         )
         if config["bale_enabled"] and not enabled:
             await bale.mark_unconfigured_as_ignored(session)  # D75

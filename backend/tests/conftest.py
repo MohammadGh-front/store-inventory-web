@@ -98,6 +98,7 @@ def test_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
         update={
             "postgres_db": f"{base.postgres_db}_test",
             "jwt_secret": SecretStr("test-only-secret-0123456789abcdef0123456789"),
+            "settings_encryption_key": SecretStr("test-only-key-0123456789abcdef0123456789"),
             "cookie_secure": True,
             "media_dir": str(tmp_path_factory.mktemp("media")),
         }

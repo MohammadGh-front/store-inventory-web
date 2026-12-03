@@ -5,11 +5,12 @@ transaction as the change, so saving a product never waits on Bale and nothing i
 lost if delivery fails. A single APScheduler worker (`run_outbox_tick`) sends due
 rows every 60 seconds; see `app/core/scheduler.py` for where it is started.
 
-Configuration (bot token, chat ID, enabled flag) is Admin-only and stored as plain
-`app_settings` rows, the same mechanism as the guest catalog switch (D158) - unlike
-the S3 credentials of P8, which README §8 calls for encrypting with Fernet, the
-owner described this section with no mention of masking or encryption, so it is
-kept as simple as `catalog_enabled`.
+Configuration (bot token, chat ID, enabled flag) is Admin-only. The bot token is a
+secret exactly like the S3 credentials of P8 (README §8, D61): it is encrypted with
+Fernet before it reaches `app_settings`, using the same `SETTINGS_ENCRYPTION_KEY`
+that key will use, and decrypted only in memory, right before the worker calls the
+Bale API. `read_config` always returns the real decrypted token; the Settings API
+masks it for display (`app/api/settings.py`), the same split P8 will need for S3.
 """
 
 import logging
@@ -22,6 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import jalali
 from app.core.app_settings import get_flag, get_text, set_flag, set_text
+from app.core.config import Settings
+from app.core.crypto import decrypt, encrypt
 from app.core.security import now_utc
 from app.models import BaleOutbox, Product, User
 
@@ -57,23 +60,27 @@ _FIELD_LABELS = {
 }
 
 
-async def read_config(session: AsyncSession) -> dict[str, Any]:
+async def read_config(session: AsyncSession, settings: Settings) -> dict[str, Any]:
+    """The real, decrypted bot token - never send this to the frontend as is."""
     return {
         "bale_enabled": await get_flag(session, BALE_ENABLED),
-        "bale_bot_token": await get_text(session, BALE_BOT_TOKEN),
+        "bale_bot_token": decrypt(await get_text(session, BALE_BOT_TOKEN), settings),
         "bale_chat_id": await get_text(session, BALE_CHAT_ID),
     }
 
 
-async def save_config(session: AsyncSession, *, enabled: bool, token: str, chat_id: str) -> None:
+async def save_config(
+    session: AsyncSession, settings: Settings, *, enabled: bool, token: str, chat_id: str
+) -> None:
+    """`token` is the plaintext bot token; it is encrypted before it is stored."""
     await set_flag(session, BALE_ENABLED, enabled)
-    await set_text(session, BALE_BOT_TOKEN, token)
+    await set_text(session, BALE_BOT_TOKEN, encrypt(token, settings))
     await set_text(session, BALE_CHAT_ID, chat_id)
 
 
-async def _is_configured(session: AsyncSession) -> tuple[bool, str, str]:
+async def _is_configured(session: AsyncSession, settings: Settings) -> tuple[bool, str, str]:
     """Bale is usable once enabled and both the token and chat ID are set."""
-    config = await read_config(session)
+    config = await read_config(session, settings)
     token, chat_id = config["bale_bot_token"], config["bale_chat_id"]
     return bool(config["bale_enabled"] and token and chat_id), token, chat_id
 
@@ -136,6 +143,7 @@ def _product_message(
 
 async def enqueue_product_event(
     session: AsyncSession,
+    settings: Settings,
     event_type: str,
     actor: User,
     product: Product,
@@ -146,7 +154,7 @@ async def enqueue_product_event(
     Does nothing if Bale is not configured (D75): no row is queued, so toggling
     configuration later has nothing stale to replay.
     """
-    configured, _, _ = await _is_configured(session)
+    configured, _, _ = await _is_configured(session, settings)
     if not configured:
         return
     message = _product_message(event_type, actor, product, changes or [])
@@ -170,7 +178,7 @@ async def _send(token: str, chat_id: str, message: str) -> None:
         response.raise_for_status()
 
 
-async def run_outbox_tick(session: AsyncSession) -> None:
+async def run_outbox_tick(session: AsyncSession, settings: Settings) -> None:
     """One worker pass: reset stale rows, send due ones, prune old ones.
 
     Called every 60 seconds (D38). Returns immediately if Bale is not configured
@@ -187,13 +195,13 @@ async def run_outbox_tick(session: AsyncSession) -> None:
     if not locked:
         return  # another worker instance already holds the lock this tick
     try:
-        await _run_outbox_tick_locked(session)
+        await _run_outbox_tick_locked(session, settings)
     finally:
         await session.scalar(select(func.pg_advisory_unlock(_ADVISORY_LOCK_KEY)))
 
 
-async def _run_outbox_tick_locked(session: AsyncSession) -> None:
-    configured, token, chat_id = await _is_configured(session)
+async def _run_outbox_tick_locked(session: AsyncSession, settings: Settings) -> None:
+    configured, token, chat_id = await _is_configured(session, settings)
     if not configured:
         return
 

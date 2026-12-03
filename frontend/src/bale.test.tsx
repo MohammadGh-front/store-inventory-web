@@ -87,6 +87,35 @@ describe('بخش پیام‌رسان بله در تنظیمات', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('تغییر ذخیره نشد.')
   })
 
+  it('توکن ماسک‌شده را بدون تغییر دوباره می‌فرستد و تایپ مقدار تازه را جایگزین می‌کند', async () => {
+    const bodies: unknown[] = []
+    serve({
+      ...me,
+      'GET /settings': ok({ ...fullSettings, bale_bot_token: '********' }),
+      'PATCH /settings': (config) => {
+        const body = JSON.parse(config.data as string)
+        bodies.push(body)
+        return ok({ ...fullSettings, ...body })
+      },
+    })
+    renderApp('/settings')
+
+    const tokenField = await screen.findByLabelText('توکن ربات')
+    expect(tokenField).toHaveAttribute('type', 'password')
+    expect(tokenField).toHaveValue('********')
+
+    // Saving without touching the token re-sends the mask; the backend keeps the old one.
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ bale_bot_token: '********' })
+
+    // Typing a real value replaces it.
+    fireEvent.change(tokenField, { target: { value: 'a-new-real-token' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
+    await waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies[1]).toMatchObject({ bale_bot_token: 'a-new-real-token' })
+  })
+
   it('پیوند صف پیام‌های بله به /bale-outbox می‌رود', async () => {
     serve({ ...me, 'GET /settings': ok(fullSettings) })
     renderApp('/settings')

@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from app.core import bale
+from app.core.app_settings import get_text
+from app.core.crypto import decrypt
 from app.core.security import now_utc
 from app.models import BaleOutbox, Product, User
 from tests.conftest import Database, login
@@ -48,7 +50,7 @@ def make_product(name: str = "شیر کم چرب", retail_price: int = 52000) ->
 
 def run_tick(db: Database) -> None:
     """One worker pass, the way `scheduler.py` calls it: its own session, one pass."""
-    db.run(bale.run_outbox_tick)
+    db.run(lambda session: bale.run_outbox_tick(session, db.settings))
 
 
 # --- Message templates (P7 Q&A batch, owner-provided exact Persian text) -----------
@@ -167,8 +169,54 @@ def test_bale_settings_save_independently_of_the_catalog_switch(
     saved = client.get(SETTINGS).json()
     assert saved["catalog_enabled"] is True  # untouched by the Bale-only PATCH
     assert saved["bale_enabled"] is True
-    assert saved["bale_bot_token"] == "fake-token"
+    assert saved["bale_bot_token"] == "********"  # never the real token (D179 fix)
     assert saved["bale_chat_id"] == "12345"
+
+
+def test_the_bot_token_is_encrypted_at_rest(client: TestClient, db: Database) -> None:
+    """D179 owner-required fix: the database never holds the plaintext token."""
+    db.make_user("boss", "admin")
+    login(client, "boss")
+    configure_bale(client)
+
+    async def stored_token(session: AsyncSession) -> str:
+        return await get_text(session, bale.BALE_BOT_TOKEN)
+
+    raw = db.run(stored_token)
+    assert raw != "fake-token"
+    assert raw != ""
+    assert decrypt(raw, db.settings) == "fake-token"  # but it decrypts back correctly
+
+
+def test_saving_the_masked_placeholder_keeps_the_old_token(
+    client: TestClient, db: Database, httpx_mock: HTTPXMock
+) -> None:
+    db.make_user("boss", "admin")
+    login(client, "boss")
+    configure_bale(client)
+    assert client.get(SETTINGS).json()["bale_bot_token"] == "********"
+
+    # Changing only the chat ID re-sends the masked placeholder, as the real UI does.
+    resaved = client.patch(SETTINGS, json={"bale_bot_token": "********", "bale_chat_id": "99999"})
+    assert resaved.status_code == 200
+    assert resaved.json()["bale_chat_id"] == "99999"
+
+    enqueue(db, "پیام آزمایشی")
+    httpx_mock.add_response(url=BALE_SEND, json={"ok": True})
+    run_tick(db)
+    assert outbox_rows(db)[0].status == "sent"  # the original token still works
+
+
+def test_saving_an_empty_token_clears_it(client: TestClient, db: Database) -> None:
+    """An empty string is a real value (clear it), unlike the masked placeholder."""
+    db.make_user("boss", "admin")
+    login(client, "boss")
+    configure_bale(client)
+
+    cleared = client.patch(SETTINGS, json={"bale_bot_token": ""})
+    assert cleared.status_code == 200
+    assert cleared.json()["bale_bot_token"] == ""
+    assert client.get(SETTINGS).json()["bale_bot_token"] == ""
 
 
 def test_disabling_bale_marks_queued_messages_ignored(client: TestClient, db: Database) -> None:
@@ -207,7 +255,9 @@ def enqueue(db: Database, text: str, *, status: str = "pending", retry_count: in
 
 def configure_db(db: Database) -> None:
     async def work(session: AsyncSession) -> None:
-        await bale.save_config(session, enabled=True, token="fake-token", chat_id="12345")
+        await bale.save_config(
+            session, db.settings, enabled=True, token="fake-token", chat_id="12345"
+        )
 
     db.run(work)
 
@@ -293,7 +343,7 @@ def test_a_second_worker_skips_its_tick_while_the_first_holds_the_lock(
         try:
             await holder.execute(select(func.pg_try_advisory_lock(bale._ADVISORY_LOCK_KEY)))
             async with async_sessionmaker(engine, expire_on_commit=False)() as session:
-                await bale.run_outbox_tick(session)
+                await bale.run_outbox_tick(session, db.settings)
         finally:
             await holder.close()
             await engine.dispose()

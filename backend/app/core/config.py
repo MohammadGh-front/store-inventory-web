@@ -18,6 +18,10 @@ class Settings(BaseSettings):
 
     # Developer-only security settings (README §7, D52, D54). Never exposed in the Admin UI.
     jwt_secret: SecretStr = Field(default=SecretStr(""))
+    # Encrypts secrets stored in `app_settings` (the Bale bot token now, S3 credentials in
+    # P8). Any string is accepted; `app.core.crypto` derives a valid Fernet key from it,
+    # the same way `jwt_key` only requires length, not a particular format (D61, D179).
+    settings_encryption_key: SecretStr = Field(default=SecretStr(""))
     access_token_minutes: int = Field(default=15, gt=0)
     refresh_token_days: int = Field(default=7, gt=0)
     max_sessions_per_user: int = Field(default=3, gt=0)
@@ -60,6 +64,13 @@ class Settings(BaseSettings):
         key = self.jwt_secret.get_secret_value()
         if len(key) < 32:
             raise RuntimeError("JWT_SECRET must be set to at least 32 characters")
+        return key
+
+    @property
+    def encryption_key(self) -> str:
+        key = self.settings_encryption_key.get_secret_value()
+        if len(key) < 32:
+            raise RuntimeError("SETTINGS_ENCRYPTION_KEY must be set to at least 32 characters")
         return key
 
 

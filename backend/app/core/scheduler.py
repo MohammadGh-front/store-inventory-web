@@ -11,6 +11,7 @@ import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.core import bale
+from app.core.config import get_settings
 from app.db.session import get_session_factory
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,7 @@ _BALE_OUTBOX_SECONDS = 60  # D38
 async def _bale_outbox_job() -> None:
     async with get_session_factory()() as session:
         try:
-            await bale.run_outbox_tick(session)
+            await bale.run_outbox_tick(session, get_settings())
         except Exception:  # a transient DB or network failure must not crash the process
             logger.exception("Bale outbox tick failed")
 

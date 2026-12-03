@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from './api'
+import { todayJalali } from './jalali'
 
 export const PRICES = ['purchase', 'retail', 'wholesale'] as const
 export type Price = (typeof PRICES)[number]
@@ -144,4 +145,38 @@ export async function uploadImage(id: number, file: File): Promise<void> {
 
 export async function removeImage(id: number): Promise<void> {
   await api.delete(`/products/${id}/image`)
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Today's Jalali date with dashes, for a filename: `/` is not valid in one. */
+function exportFilename(prefix: string): string {
+  return `${prefix}-${todayJalali().replaceAll('/', '-')}.xlsx`
+}
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+/** Every product matching `search`, not only the page loaded in the browser (D175). */
+export async function exportProducts(search = ''): Promise<void> {
+  const response = await api.get('/products/export', {
+    params: { q: search || undefined },
+    responseType: 'blob',
+  })
+  downloadBlob(new Blob([response.data], { type: XLSX_TYPE }), exportFilename('products'))
+}
+
+/** Admin only: every incomplete product (D175). */
+export async function exportIncompleteProducts(): Promise<void> {
+  const response = await api.get('/products/incomplete/export', { responseType: 'blob' })
+  downloadBlob(
+    new Blob([response.data], { type: XLSX_TYPE }),
+    exportFilename('incomplete-products'),
+  )
 }

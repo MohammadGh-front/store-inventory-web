@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 from PIL import Image
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -532,3 +533,70 @@ def test_an_account_with_change_history_cannot_be_deleted(client: TestClient, db
     with pytest.raises(manage.CommandError, match="change history"):
         db.run(lambda session: manage.delete_user(session, "ali"))
     assert db.user("ali").is_active
+
+
+_XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def workbook_rows(response: httpx.Response) -> list[tuple[object, ...]]:
+    """Every row of the first sheet, header included, as plain Python values."""
+    sheet = load_workbook(BytesIO(response.content)).active
+    assert sheet is not None
+    return [tuple(cell.value for cell in row) for row in sheet.iter_rows()]
+
+
+def test_export_includes_every_matching_product_not_only_one_page(
+    client: TestClient, db: Database
+) -> None:
+    db.make_user("boss", "admin")
+    login(client, "boss")
+    for name in ("شیر کم چرب", "شیر پرچرب", "ماست"):
+        create(client, name=name, code=1, supplier=SECRET_SUPPLIER)
+
+    everything = client.get(f"{PRODUCTS}/export")
+    assert everything.status_code == 200
+    assert everything.headers["content-type"] == _XLSX_MEDIA_TYPE
+    rows = workbook_rows(everything)
+    assert rows[0][:4] == ("شناسه", "نام", "کد", "تأمین‌کننده")
+    assert len(rows) == 4  # header + all three, although the API page size is smaller
+
+    milk_only = client.get(f"{PRODUCTS}/export", params={"q": "شیر"})
+    assert len(workbook_rows(milk_only)) == 3  # header + the two «شیر» products
+
+
+def test_staff_export_omits_code_and_supplier_columns(client: TestClient, db: Database) -> None:
+    db.make_user("ali", "staff")
+    login(client, "ali")
+    create(client, name=NAME)
+
+    rows = workbook_rows(client.get(f"{PRODUCTS}/export"))
+    assert rows[0] == (
+        "شناسه",
+        "نام",
+        "قیمت خرید",
+        "تاریخ خرید",
+        "قیمت فروش (خرد)",
+        "تاریخ فروش (خرد)",
+        "قیمت فروش (عمده)",
+        "تاریخ فروش (عمده)",
+    )
+    assert SECRET_CODE not in rows[1]
+    assert SECRET_SUPPLIER not in rows[1]
+
+
+def test_incomplete_products_export_is_admin_only(client: TestClient, db: Database) -> None:
+    db.make_user("boss", "admin")
+    db.make_user("ali", "staff")
+    export_url = f"{PRODUCTS}/incomplete/export"
+    assert client.get(export_url).status_code == 401
+
+    login(client, "ali")
+    assert client.get(export_url).status_code == 403
+
+    login(client, "boss")
+    create(client, name="کامل", code=1, supplier=SECRET_SUPPLIER)
+    create(client, name="بدون کد", supplier=SECRET_SUPPLIER)
+
+    rows = workbook_rows(client.get(export_url))
+    assert len(rows) == 2  # header + the one incomplete product only
+    assert rows[1][1] == "بدون کد"

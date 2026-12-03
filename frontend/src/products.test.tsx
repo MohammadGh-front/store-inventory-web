@@ -107,6 +107,35 @@ describe('فهرست کالاها', () => {
     expect(within(other).queryByText('کد', { exact: false })).not.toBeInTheDocument()
   })
 
+  it('خروجی اکسل فهرست فعلی را با جستجوی فعلی دانلود می‌کند (D175)', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:export')
+    URL.revokeObjectURL = vi.fn()
+    const clicked: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push(this.download)
+    })
+    const requests: unknown[] = []
+    serve({
+      ...me(admin),
+      'GET /products': list(milk),
+      'GET /products/export': (config) => {
+        requests.push(config.params)
+        return ok('fake-xlsx-bytes')
+      },
+    })
+    renderApp('/products?q=شیر')
+
+    await screen.findByText('شیر کم چرب')
+    fireEvent.click(screen.getByRole('button', { name: 'خروجی اکسل' }))
+
+    await waitFor(() =>
+      expect(clicked).toEqual([`products-${todayJalali().replaceAll('/', '-')}.xlsx`]),
+    )
+    expect(requests).toEqual([{ q: 'شیر' }])
+  })
+
   it('فهرست خالی و خطای بارگذاری را نشان می‌دهد', async () => {
     const replies = [error(500, 'unknown_error'), list()]
     serve({ ...me(staff), 'GET /products': () => replies.shift() ?? list() })
@@ -363,6 +392,35 @@ describe('کالاهای ناقص', () => {
     await act(() => queryClient.resetQueries())
     expect(await screen.findByText('همه کالاها کد و تأمین‌کننده دارند.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /تکمیل/ })).not.toBeInTheDocument()
+  })
+
+  it('خروجی اکسل کالاهای ناقص را دانلود می‌کند (D175)', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:export')
+    URL.revokeObjectURL = vi.fn()
+    const clicked: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push(this.download)
+    })
+    let exported = false
+    serve({
+      ...me(admin),
+      'GET /products/incomplete': () => ok({ items: [noCode], next_cursor: null, total: 1 }),
+      'GET /products/incomplete/export': () => {
+        exported = true
+        return ok('fake-xlsx-bytes')
+      },
+    })
+    renderApp('/incomplete-products')
+
+    await screen.findByText('ماست')
+    fireEvent.click(screen.getByRole('button', { name: 'خروجی اکسل' }))
+
+    await waitFor(() =>
+      expect(clicked).toEqual([`incomplete-products-${todayJalali().replaceAll('/', '-')}.xlsx`]),
+    )
+    expect(exported).toBe(true)
   })
 })
 

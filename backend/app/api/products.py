@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps import SessionDep, SettingsDep, api_error, require
 from app.core import jalali
 from app.core.app_settings import CATALOG_ENABLED, get_flag
+from app.core.export import build_workbook
 from app.core.images import (
     MAX_IMAGE_BYTES,
     InvalidImageError,
@@ -49,6 +50,14 @@ Writer = Annotated[User, Depends(require(Action.PRODUCT_WRITE))]
 Deleter = Annotated[User, Depends(require(Action.PRODUCT_DELETE))]
 HistoryReader = Annotated[User, Depends(require(Action.HISTORY_READ))]
 IncompleteReader = Annotated[User, Depends(require(Action.INCOMPLETE_PRODUCTS))]
+Exporter = Annotated[User, Depends(require(Action.PRODUCT_EXPORT))]
+
+_XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _xlsx_response(products: list[Product], role: Role) -> Response:
+    """The filename carries no role-specific data; the client names the download itself."""
+    return Response(content=build_workbook(products, role), media_type=_XLSX_MEDIA_TYPE)
 
 
 class ProductFields(BaseModel):
@@ -321,6 +330,22 @@ async def list_products(
 
 
 # Declared before `/products/{product_id}`, which would otherwise take the word as an id.
+@router.get("/products/export")
+async def export_products(
+    user: Exporter,
+    session: SessionDep,
+    q: Annotated[str | None, Query(max_length=_SEARCH_MAX_LENGTH)] = None,
+) -> Response:
+    """Every product matching `q`, not only one page (D175). Same role-aware columns as the API."""
+    role = Role(user.role)
+    statement = select(Product).order_by(Product.updated_at.desc(), Product.id.desc())
+    if q:
+        statement = statement.where(*_search_conditions(q, role))
+    products = list(await session.scalars(statement))
+    return _xlsx_response(products, role)
+
+
+# Declared before `/products/{product_id}`, which would otherwise take the word as an id.
 @router.get("/products/incomplete")
 async def incomplete_products(
     user: IncompleteReader,
@@ -335,6 +360,20 @@ async def incomplete_products(
     result = await _page(session, select(Product).where(missing), Role(user.role), cursor, limit)
     result["total"] = await session.scalar(select(func.count(Product.id)).where(missing))
     return result
+
+
+# Declared before `/products/{product_id}`, which would otherwise take the word as an id.
+@router.get("/products/incomplete/export")
+async def export_incomplete_products(user: IncompleteReader, session: SessionDep) -> Response:
+    """Every incomplete product, for the Admin to review offline (D175)."""
+    missing = or_(
+        Product.code.is_(None), Product.supplier.is_(None), func.trim(Product.supplier) == ""
+    )
+    statement = (
+        select(Product).where(missing).order_by(Product.updated_at.desc(), Product.id.desc())
+    )
+    products = list(await session.scalars(statement))
+    return _xlsx_response(products, Role(user.role))
 
 
 _CATALOG_FIELDS = ("id", "name", "image", "retail_price", "wholesale_price")  # D88: exactly these

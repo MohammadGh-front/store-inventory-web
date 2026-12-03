@@ -1,7 +1,8 @@
-import { PackageCheck, Pencil } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
+import { FileSpreadsheet, PackageCheck, Pencil } from 'lucide-react'
 import { Link } from 'react-router'
 import { faDigits } from '../format'
-import { useIncompleteProducts } from '../products'
+import { exportIncompleteProducts, useIncompleteProducts } from '../products'
 import { Skeleton } from './ProductsPage'
 
 const panel =
@@ -15,15 +16,34 @@ export function IncompleteProductsPage() {
   const pages = query.data?.pages ?? []
   const products = pages.flatMap((page) => page.items)
   const total = pages.at(-1)?.total ?? 0
+  const exportMutation = useMutation({ mutationFn: exportIncompleteProducts })
 
   return (
     <section>
-      <h1 className="text-2xl font-bold leading-tight lg:text-3xl">کالاهای ناقص</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-text-dark">
-        {query.isSuccess && total > 0
-          ? `${faDigits(String(total))} کالا کد یا تأمین‌کننده ندارد.`
-          : 'کالاهایی که کد یا تأمین‌کننده ندارند.'}
-      </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold leading-tight lg:text-3xl">کالاهای ناقص</h1>
+          <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-text-dark">
+            {query.isSuccess && total > 0
+              ? `${faDigits(String(total))} کالا کد یا تأمین‌کننده ندارد.`
+              : 'کالاهایی که کد یا تأمین‌کننده ندارند.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="خروجی اکسل"
+          disabled={exportMutation.isPending}
+          onClick={() => exportMutation.mutate()}
+          className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
+        >
+          <FileSpreadsheet size={20} aria-hidden="true" />
+        </button>
+      </div>
+      {exportMutation.isError ? (
+        <p role="alert" className="form-error mt-3">
+          خروجی اکسل ساخته نشد. دوباره تلاش کنید.
+        </p>
+      ) : null}
 
       {query.isPending ? (
         <>

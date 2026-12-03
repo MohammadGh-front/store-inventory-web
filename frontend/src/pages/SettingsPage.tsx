@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { encode } from 'uqr'
 import { api } from '../api'
 
@@ -7,6 +9,10 @@ interface AppSettings {
   catalog_enabled: boolean
   /** The address inside the QR code; null until the Developer sets `PUBLIC_APP_URL` (D169). */
   catalog_url: string | null
+  /** Bale notifications (P7 Q&A batch). Unconfigured means the bot token or chat ID is empty. */
+  bale_enabled: boolean
+  bale_bot_token: string
+  bale_chat_id: string
 }
 
 const SETTINGS_KEY = ['settings'] as const
@@ -116,6 +122,131 @@ function CatalogQr({ url }: { url: string }) {
   )
 }
 
+interface BaleFields {
+  bale_enabled: boolean
+  bale_bot_token: string
+  bale_chat_id: string
+}
+
+function BaleSection({
+  settings,
+  queryClient,
+}: {
+  settings: AppSettings
+  queryClient: ReturnType<typeof useQueryClient>
+}) {
+  const [token, setToken] = useState(settings.bale_bot_token)
+  const [chatId, setChatId] = useState(settings.bale_chat_id)
+  const save = useMutation({
+    mutationFn: async (fields: BaleFields) =>
+      (await api.patch<AppSettings>('/settings', fields)).data,
+    onSuccess: (saved) => queryClient.setQueryData(SETTINGS_KEY, saved),
+  })
+
+  return (
+    <div className={panel}>
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="bale-heading" className="text-lg font-bold">
+          پیام‌رسان بله
+        </h2>
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="text-sm font-medium">
+            {settings.bale_enabled ? 'روشن' : 'خاموش'}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.bale_enabled}
+            aria-labelledby="bale-heading"
+            disabled={save.isPending}
+            onClick={() =>
+              save.mutate({
+                bale_enabled: !settings.bale_enabled,
+                bale_bot_token: token,
+                bale_chat_id: chatId,
+              })
+            }
+            className="focus-ring flex min-h-11 items-center rounded-full disabled:opacity-60"
+          >
+            <span
+              className={`relative block h-8 w-14 rounded-full transition-colors motion-reduce:transition-none ${
+                settings.bale_enabled ? 'bg-accent' : 'bg-slate-400 dark:bg-text-dark/40'
+              }`}
+            >
+              <span
+                className={`absolute top-1 block size-6 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${
+                  settings.bale_enabled ? 'start-7' : 'start-1'
+                }`}
+              />
+            </span>
+          </button>
+        </div>
+      </div>
+      <p className={`${muted} mt-3`}>
+        وقتی روشن است، افزودن، ویرایش، و حذف کالا برای این گروه بله پیامک می‌شود. کد و تأمین‌کننده
+        هرگز در پیام‌ها نمی‌آیند.
+      </p>
+
+      <form
+        className="mt-4 space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          save.mutate({
+            bale_enabled: settings.bale_enabled,
+            bale_bot_token: token,
+            bale_chat_id: chatId,
+          })
+        }}
+      >
+        <div>
+          <label htmlFor="bale-token" className="text-sm font-medium">
+            توکن ربات
+          </label>
+          <input
+            id="bale-token"
+            type="password"
+            autoComplete="off"
+            dir="ltr"
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+            className="field-input mt-1"
+          />
+        </div>
+        <div>
+          <label htmlFor="bale-chat-id" className="text-sm font-medium">
+            شناسه چت
+          </label>
+          <input
+            id="bale-chat-id"
+            type="text"
+            autoComplete="off"
+            dir="ltr"
+            value={chatId}
+            onChange={(event) => setChatId(event.target.value)}
+            className="field-input mt-1"
+          />
+        </div>
+        {save.isError ? (
+          <p role="alert" className="form-error">
+            تغییر ذخیره نشد. دوباره تلاش کنید.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={save.isPending} className="primary-button w-auto">
+            ذخیره
+          </button>
+          <Link
+            to="/bale-outbox"
+            className="text-sm font-medium text-accent-strong underline dark:text-accent"
+          >
+            صف پیام‌های بله
+          </Link>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 /** Admin only. Each feature adds its own section here (D158); the catalog is the first. */
 export function SettingsPage() {
   const queryClient = useQueryClient()
@@ -206,6 +337,8 @@ export function SettingsPage() {
           )}
         </div>
       )}
+
+      {settings ? <BaleSection settings={settings} queryClient={queryClient} /> : null}
     </section>
   )
 }

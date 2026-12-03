@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import SessionDep, SettingsDep, api_error, require
-from app.core import jalali
+from app.core import bale, jalali
 from app.core.app_settings import CATALOG_ENABLED, get_flag
 from app.core.export import build_workbook
 from app.core.images import (
@@ -434,6 +434,7 @@ async def create_product(body: ProductCreate, user: Writer, session: SessionDep)
     session.add(product)
     await session.flush()
     _record(session, product, user, "created")
+    await bale.enqueue_product_event(session, "product_created", user, product)
     result = product_out(product, role)
     await session.commit()
     return result
@@ -458,6 +459,7 @@ async def update_product(
         product.updated_at = now_utc()
         for field, old, new in changes:
             _record(session, product, user, "updated", field, old, new)
+        await bale.enqueue_product_event(session, "product_updated", user, product, changes)
     result = product_out(product, role)
     await session.commit()
     return result
@@ -469,6 +471,7 @@ async def delete_product(product_id: int, user: Deleter, session: SessionDep) ->
     product = await _get_product(session, product_id, lock=True)
     product.deleted_at = product.updated_at = now_utc()
     _record(session, product, user, "deleted")
+    await bale.enqueue_product_event(session, "product_deleted", user, product)
     await session.commit()
 
 
@@ -493,6 +496,9 @@ async def _set_image(
     product.image = filename
     product.updated_at = now_utc()
     _record(session, product, user, "updated", "image", previous, filename)
+    await bale.enqueue_product_event(
+        session, "product_updated", user, product, [("image", previous, filename)]
+    )
     await session.commit()
     if previous:
         # The replaced file is no longer referenced by any product; history keeps its name.

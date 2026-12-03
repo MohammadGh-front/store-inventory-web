@@ -8,9 +8,11 @@ from sqlalchemy.exc import DBAPIError
 
 from app import __version__
 from app.api.auth import router as auth_router
+from app.api.bale_outbox import router as bale_outbox_router
 from app.api.health import router as health_router
 from app.api.products import router as products_router
 from app.api.settings import router as settings_router
+from app.core.scheduler import start_scheduler
 from app.db.session import dispose_engine
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -21,9 +23,11 @@ _CHARACTER_NOT_IN_REPERTOIRE = "22021"  # PostgreSQL error code
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    scheduler = start_scheduler()
     try:
         yield
     finally:
+        scheduler.shutdown(wait=False)
         await dispose_engine()
 
 
@@ -68,6 +72,7 @@ def create_app() -> FastAPI:
     application.include_router(auth_router)
     application.include_router(products_router)
     application.include_router(settings_router)
+    application.include_router(bale_outbox_router)
     return application
 
 

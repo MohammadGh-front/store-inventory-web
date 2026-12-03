@@ -51,15 +51,23 @@ def test_only_the_admin_reads_and_changes_settings(
     assert client.patch(SETTINGS, json=on).status_code == 403
 
     login(client, "boss")
-    # Hidden on a fresh install (D163), and no QR address until the Developer sets one (D169).
-    assert client.get(SETTINGS).json() == {"catalog_enabled": False, "catalog_url": None}
-    assert client.patch(SETTINGS, json=on).json()["catalog_enabled"] is True
-    assert client.patch(SETTINGS, json=on).status_code == 200  # no change, no second log line
-    assert client.patch(SETTINGS, json={"catalog_enabled": False}).json() == {
+    # Hidden on a fresh install (D163), no QR address until the Developer sets one (D169),
+    # and Bale unconfigured (P7 Q&A batch) - all defaults for a database with no settings rows.
+    unset = {
         "catalog_enabled": False,
         "catalog_url": None,
+        "bale_enabled": False,
+        "bale_bot_token": "",
+        "bale_chat_id": "",
     }
-    for bad in ({}, {"catalog_enabled": "yes"}, {"catalog_enabled": True, "catalog_url": "x"}):
+    assert client.get(SETTINGS).json() == unset
+    assert client.patch(SETTINGS, json=on).json()["catalog_enabled"] is True
+    assert client.patch(SETTINGS, json=on).status_code == 200  # no change, no second log line
+    assert client.patch(SETTINGS, json={"catalog_enabled": False}).json() == unset
+    # Each section saves its own fields only (D175-style partial update); an empty body
+    # changes nothing, since every field is optional now that Bale has its own section.
+    assert client.patch(SETTINGS, json={}).json() == unset
+    for bad in ({"catalog_enabled": "yes"}, {"catalog_enabled": True, "catalog_url": "x"}):
         assert client.patch(SETTINGS, json=bad).status_code == 422
 
     async def events(session: AsyncSession) -> list[tuple[str, str]]:

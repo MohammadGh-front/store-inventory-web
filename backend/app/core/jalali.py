@@ -30,3 +30,9 @@ def parse_jalali(text: str) -> date:
 def to_jalali(value: date) -> str:
     converted = jdatetime.date.fromgregorian(date=value)
     return f"{converted.year:04d}/{converted.month:02d}/{converted.day:02d}"
+
+
+def now_text() -> str:
+    """Now, in the store's timezone, as `1405/09/12 14:30` for a Bale message."""
+    moment = datetime.now(TEHRAN)
+    return f"{to_jalali(moment.date())} {moment.hour:02d}:{moment.minute:02d}"

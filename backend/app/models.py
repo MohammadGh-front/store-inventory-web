@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -7,12 +8,14 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    SmallInteger,
     String,
     Text,
     Uuid,
     event,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import (
     Mapped,
     ORMExecuteState,
@@ -120,6 +123,27 @@ class Product(Base):
         DateTime(timezone=True), default=now_utc, index=True
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BaleOutbox(Base):
+    """Durable queue for Bale notifications (README §9, D38, D74-D81).
+
+    A product mutation writes its row in the same transaction, so delivery never
+    blocks the request and is retried if it fails. `payload` carries the exact
+    Persian text to send.
+    """
+
+    __tablename__ = "bale_outbox"
+    __table_args__ = (CheckConstraint("priority IN (1, 2)", name="priority_valid"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    event_type: Mapped[str] = mapped_column(String(32))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    priority: Mapped[int] = mapped_column(SmallInteger)  # 1 critical, 2 normal
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    retry_count: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
 class ProductHistory(Base):

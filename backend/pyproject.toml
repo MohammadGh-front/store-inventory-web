@@ -4,9 +4,12 @@ version = "1.0.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "apscheduler>=3.10",
     "argon2-cffi>=23.1",
     "asyncpg>=0.32.0",
+    "cryptography>=43",
     "fastapi>=0.165.0",
+    "httpx>=0.28.1",
     "jdatetime>=5",
     "openpyxl>=3.1",
     "pillow>=11",
@@ -35,8 +38,8 @@ plugins = ["pydantic.mypy"]
 files = ["app", "tests", "alembic", "manage.py"]
 
 [[tool.mypy.overrides]]
-# jdatetime ships no type information.
-module = ["jdatetime"]
+# jdatetime and apscheduler ship no type information.
+module = ["jdatetime", "apscheduler.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -45,9 +48,9 @@ pythonpath = ["."]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "pytest-httpx>=0.35",
     "ruff>=0.17.6",
     "types-openpyxl>=3.1",
 ]

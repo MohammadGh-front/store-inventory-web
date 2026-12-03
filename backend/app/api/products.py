@@ -16,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import SessionDep, SettingsDep, api_error, require
-from app.core import jalali
+from app.core import bale, jalali
 from app.core.app_settings import CATALOG_ENABLED, get_flag
+from app.core.config import Settings
 from app.core.export import build_workbook
 from app.core.images import (
     MAX_IMAGE_BYTES,
@@ -426,7 +427,9 @@ async def public_products(
 
 
 @router.post("/products", status_code=status.HTTP_201_CREATED)
-async def create_product(body: ProductCreate, user: Writer, session: SessionDep) -> dict[str, Any]:
+async def create_product(
+    body: ProductCreate, user: Writer, session: SessionDep, settings: SettingsDep
+) -> dict[str, Any]:
     role = Role(user.role)
     product = Product(version=1)
     # A new product has no prices yet, so every price that is sent gets a date.
@@ -434,6 +437,7 @@ async def create_product(body: ProductCreate, user: Writer, session: SessionDep)
     session.add(product)
     await session.flush()
     _record(session, product, user, "created")
+    await bale.enqueue_product_event(session, settings, "product_created", user, product)
     result = product_out(product, role)
     await session.commit()
     return result
@@ -446,7 +450,11 @@ async def get_product(product_id: int, user: Reader, session: SessionDep) -> dic
 
 @router.patch("/products/{product_id}")
 async def update_product(
-    product_id: int, body: ProductUpdate, user: Writer, session: SessionDep
+    product_id: int,
+    body: ProductUpdate,
+    user: Writer,
+    session: SessionDep,
+    settings: SettingsDep,
 ) -> dict[str, Any]:
     role = Role(user.role)
     product = await _get_product(session, product_id, lock=True)
@@ -458,17 +466,23 @@ async def update_product(
         product.updated_at = now_utc()
         for field, old, new in changes:
             _record(session, product, user, "updated", field, old, new)
+        await bale.enqueue_product_event(
+            session, settings, "product_updated", user, product, changes
+        )
     result = product_out(product, role)
     await session.commit()
     return result
 
 
 @router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_product(product_id: int, user: Deleter, session: SessionDep) -> None:
+async def delete_product(
+    product_id: int, user: Deleter, session: SessionDep, settings: SettingsDep
+) -> None:
     """Soft delete (D139): the row, image file, and history stay; only the CLI restores."""
     product = await _get_product(session, product_id, lock=True)
     product.deleted_at = product.updated_at = now_utc()
     _record(session, product, user, "deleted")
+    await bale.enqueue_product_event(session, settings, "product_deleted", user, product)
     await session.commit()
 
 
@@ -487,12 +501,20 @@ async def _read_image(request: Request) -> bytes:
 
 
 async def _set_image(
-    session: AsyncSession, product: Product, user: User, filename: str | None, media_dir: Path
+    session: AsyncSession,
+    settings: Settings,
+    product: Product,
+    user: User,
+    filename: str | None,
+    media_dir: Path,
 ) -> None:
     previous = product.image
     product.image = filename
     product.updated_at = now_utc()
     _record(session, product, user, "updated", "image", previous, filename)
+    await bale.enqueue_product_event(
+        session, settings, "product_updated", user, product, [("image", previous, filename)]
+    )
     await session.commit()
     if previous:
         # The replaced file is no longer referenced by any product; history keeps its name.
@@ -511,7 +533,7 @@ async def upload_image(
         filename = await run_in_threadpool(save_image, data, media_dir)
     except InvalidImageError:
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_image") from None
-    await _set_image(session, product, user, filename, media_dir)
+    await _set_image(session, settings, product, user, filename, media_dir)
     return product_out(product, Role(user.role))
 
 
@@ -521,7 +543,7 @@ async def delete_image(
 ) -> dict[str, Any]:
     product = await _get_product(session, product_id, lock=True)
     if product.image:
-        await _set_image(session, product, user, None, Path(settings.media_dir))
+        await _set_image(session, settings, product, user, None, Path(settings.media_dir))
     return product_out(product, Role(user.role))
 
 

@@ -27,6 +27,7 @@ const implemented = [
   '/products/:id/edit',
   '/incomplete-products',
   '/settings',
+  '/bale-outbox',
 ]
 
 describe('پوسته برنامه', () => {

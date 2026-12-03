@@ -605,7 +605,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 ## 13. Pending tasks
 
 - **Incomplete Products page as Staff:** not yet opened in a real browser as a Staff account; the refusal is covered by automated tests only (D167).
-- **P6 implementation:** build the Excel export endpoints and buttons per the answered question batch (D175); no code written yet.
+- **P6 review:** [pull request #10](https://github.com/MohammadGh-front/store-inventory-web/pull/10) is open on `feat/p6-export` with both CI checks passing; awaiting the owner's review and merge approval. Not yet checked: the downloaded file's content in a real spreadsheet app, and the Staff export in a real browser.
 - **On every other installation (the owner's development machine is done):** run `docker compose exec backend alembic upgrade head` (migration `0004_app_settings`), set `PUBLIC_APP_URL` in `.env`, and restart the backend.
 - **For P9:** the guest catalog loads the whole app's script (about 160 kB compressed). Split it into its own bundle if customers' phones load it slowly.
 - **For P10:** limit the request rate of `/api/public/` in nginx. The public catalog search needs no login, so the reverse proxy must protect it from being flooded.

@@ -17,8 +17,18 @@ export default defineConfig({
     },
   },
   test: {
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+  },
+  preview: {
+    host: '0.0.0.0',
+    proxy: {
+      '/api': {
+        target: process.env.VITE_DEV_API_PROXY_TARGET ?? 'http://backend:8000',
+        changeOrigin: false,
+      },
+    },
   },
 })

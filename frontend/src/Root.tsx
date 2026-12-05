@@ -1,7 +1,8 @@
 import { Route, Routes } from 'react-router'
-import App from './App'
-import { AuthProvider } from './AuthProvider'
+import { lazy, Suspense } from 'react'
 import { CatalogPage } from './pages/CatalogPage'
+
+const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'))
 
 /**
  * The guest catalog stands outside the signed-in app (D88): a visitor there has no
@@ -14,9 +15,15 @@ export function Root() {
       <Route
         path="*"
         element={
-          <AuthProvider>
-            <App />
-          </AuthProvider>
+          <Suspense
+            fallback={
+              <p role="status" className="p-6">
+                در حال بارگذاری…
+              </p>
+            }
+          >
+            <AuthenticatedApp />
+          </Suspense>
         }
       />
     </Routes>

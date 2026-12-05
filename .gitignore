@@ -38,6 +38,8 @@ Thumbs.db
 # P1 test and TypeScript build artefacts
 coverage/
 *.tsbuildinfo
+playwright-report/
+test-results/
 
 # Track shared editor configuration; keep other local VS Code files ignored.
 !.vscode/

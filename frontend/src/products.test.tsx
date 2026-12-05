@@ -708,7 +708,7 @@ describe('انتخاب تاریخ', () => {
     expect(input).toHaveValue('۱۴۰۵/۰۱/۱۵')
     expect(input).toHaveAttribute('inputmode', 'none') // picked from the calendar, not typed
 
-    fireEvent.focus(input)
+    fireEvent.click(input)
     fireEvent.click(screen.getByText('۱۰'))
     // The calendar is positioned by script, which jsdom does not do, so find it by text.
     fireEvent.click(screen.getByText('تأیید'))

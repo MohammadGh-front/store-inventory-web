@@ -72,7 +72,7 @@ describe('پوسته برنامه', () => {
     await renderApp()
     fireEvent.click(screen.getByRole('button', { name: 'باز کردن منوی کاربری' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'پروفایل' }))
-    expect(screen.getByRole('button', { name: 'باز کردن منوی کاربری' })).toHaveFocus()
+    expect(screen.getByRole('main')).toHaveFocus()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'پروفایل', level: 1 })).toBeInTheDocument()
   })

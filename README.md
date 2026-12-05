@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0–P8 implementation complete. Batches 1–26 are complete (D1–D191). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog) is on `main` as `6ba14de` (Incomplete Products page, PR #7) and `d455969` (guest catalog and Settings page, PR #8), completed on 2026-12-01 (D173). The QR code was scanned successfully with a phone on 2026-12-03 (D176); the catalog's local-network testing task is done. P6 (Excel export) is on `main` as `9bfbe32` (PR #10), completed on 2026-12-03 (D177). P7 (Bale notifications) is on `main` as `4df44b7` (PR #12), completed on 2026-12-03 (D178–D181), including an owner-required fix to encrypt the bot token before merge. P8 (server-side backups) is implemented in backend PR #15 (`2830c53`, green CI) and frontend PR #16 (D192–D195): encrypted archives, S3, alerts, restore CLI, and Admin Dashboard/Settings. All 116 backend and 89 frontend tests pass. Live setup and the Pending Manual Tests in §13 remain before production. Next requirements phase: P9. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0–P8 implementation complete. Batches 1–27 are complete (D1–D198). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog) is on `main` as `6ba14de` (Incomplete Products page, PR #7) and `d455969` (guest catalog and Settings page, PR #8), completed on 2026-12-01 (D173). The QR code was scanned successfully with a phone on 2026-12-03 (D176); the catalog's local-network testing task is done. P6 (Excel export) is on `main` as `9bfbe32` (PR #10), completed on 2026-12-03 (D177). P7 (Bale notifications) is on `main` as `4df44b7` (PR #12), completed on 2026-12-03 (D178–D181), including an owner-required fix to encrypt the bot token before merge. P8 (server-side backups) is implemented in backend PR #15 (`2830c53`, green CI) and frontend PR #16 (D192–D195): encrypted archives, S3, alerts, restore CLI, and Admin Dashboard/Settings. All 116 backend and 89 frontend tests pass. Live setup and the Pending Manual Tests in §13 remain before production. P9 implementation is in progress on `feat/p9-qa` after Batch 27 approval (D196–D198). Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -292,6 +292,20 @@ git pull origin main
 - Under **Settings → General → Pull Requests**, allow only squash merging and enable **Automatically delete head branches**.
 - Branch protection and rulesets for **private** repositories need GitHub Pro, Team, or Enterprise. On GitHub Free, the "no direct push to `main`" rule is enforced by convention only, through this section and `AGENTS.md`.
 
+### 4.5 P9 end-to-end and accessibility checks
+
+Batch 27 (D196–D198) authorizes Playwright against the real API and a disposable PostgreSQL/media/archive environment. The standalone [compose.e2e.yml](compose.e2e.yml) does not load the inventory Compose files or `.env`, publishes no ports, and uses a separate network and a temporary PostgreSQL filesystem. Never combine it with the development/production Compose files. Its test-only backend entry point refuses any database name other than `store_inventory_e2e` and any media/archive directory outside `/tmp/inventory-e2e/`. It applies real migrations only to that database, seeds test Admin/Staff accounts and products, and substitutes the external Bale/S3 boundaries. Production imports `app.main`, which never loads these fakes.
+
+```powershell
+docker compose -f compose.e2e.yml up -d --build --wait backend frontend
+docker compose -f compose.e2e.yml run --rm tests
+docker compose -f compose.e2e.yml down -v
+```
+
+The final command removes only this disposable stack and its dependency volume. Recreate it for a clean run. Reports, failure screenshots, videos, and traces are written to ignored `frontend/playwright-report/` and `frontend/test-results/`. Test credentials are synthetic and not production secrets. The Playwright package and browser image are both pinned to `1.64.1`.
+
+CI runs the same commands in an **E2E and Accessibility** job with a 20-minute ceiling, one browser worker, and no automatic test retries. This extends the original two-minute unit-check target; the full browser matrix requires more time. Chromium runs the complete journeys and all six widths in both themes; Firefox and WebKit run critical smoke journeys. Axe scans fail on WCAG 2 A/AA and WCAG 2.1 A/AA violations, with no rule exclusions. Automated scans complement the manual accessibility checks in §13; they do not establish full conformance. Bale/S3 are fake only at their external boundaries, speech recognition is stubbed in browser tests, and archive creation still uses real GnuPG and PostgreSQL tools.
+
 ## 5. Data model
 
 ### Product
@@ -497,7 +511,7 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 - [x] **P6: Excel export** (merged as `9bfbe32`, PR #10, D175, D177): role-aware columns on the Products list and Incomplete Products page exports
 - [x] **P7: Bale notifications** (merged as `4df44b7`, PR #12, D178–D181): outbox, Admin settings with an encrypted bot token, graceful skip, no Code or Supplier
 - [x] **P8: Server-side backups:** implementation complete through [backend PR #15](https://github.com/MohammadGh-front/store-inventory-web/pull/15) (`2830c53`) and [frontend PR #16](https://github.com/MohammadGh-front/store-inventory-web/pull/16) (D192–D195). Includes encrypted archives, S3/alerts, Developer restore CLI, Admin Dashboard/Settings, and Persian write-pause messages. 116 backend and 89 frontend tests pass. Live setup and the real S3/integration checks remain explicit pre-production tasks in §13.
-- [ ] **P9: Responsive polish and QA:** compact mobile UI, accessibility, end-to-end tests
+- [ ] **P9: Responsive polish and QA:** in progress after Batch 27 approval (D196–D198): compact mobile UI, offline banner/pull-to-refresh, WCAG 2.1 AA checks, and isolated Playwright E2E with Chromium full journeys and Firefox/WebKit smoke coverage.
 - [ ] **P10: Production deployment:** reverse proxy, TLS, monitoring, operations documentation
 
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
@@ -624,6 +638,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - P8 frontend built (2026-12-05, D194): Admin backup history with pagination, live stages, one-click manual backup, streamed encrypted downloads, independent S3 status and upload retry; daily schedule/timezone/retention and masked S3 settings; Persian retry messages on product and image changes. All 89 frontend tests pass (13 new tests, one obsolete placeholder test removed), along with lint, formatting, type checks, and production build. Browser preview with controlled API fixtures confirms the active-job strip, archive history, and cloud-failure display; this does not replace real provider or authenticated integration testing. No inventory migration or deployment was performed.
 - P8 implementation complete (2026-12-05, D195): delivered in [backend PR #15](https://github.com/MohammadGh-front/store-inventory-web/pull/15) and [frontend PR #16](https://github.com/MohammadGh-front/store-inventory-web/pull/16). CI must pass before each squash merge. Live setup, provider verification, and the remaining manual tests stay open for pre-production; the next requirements phase is P9.
 
+- P9 Batch 27 approved (D196–D198): browser/viewport/theme matrix, CI accessibility checks, and real-API isolated E2E journeys. Implementation started on `feat/p9-qa`.
+
 ## 13. Pending tasks
 
 - **P8 live setup:** see [backend operating instructions](backend/BACKUPS.md) before an owner-approved migration/deployment; configure the encryption keys and backup directory and apply `0006_backups` before exercising backups against inventory data. Implementation is delivered in PRs #15 and #16; verify their CI and merge state before continuing from another checkout.
@@ -631,7 +647,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - **For P9:** the guest catalog loads the whole app's script (about 160 kB compressed). Split it into its own bundle if customers' phones load it slowly.
 - **For P10:** limit the request rate of `/api/public/` in nginx. The public catalog search needs no login, so the reverse proxy must protect it from being flooded.
 - **For P10:** set the catalog's public address (D169) to the real server address, and again when a domain is added; download and print a new QR code after each change.
-- **Deferred to P9 (responsive polish):** pull-to-refresh on the mobile product list and the offline banner (D90). The list has a refresh button meanwhile.
+- **P9 verification in progress:** mobile product-list pull-to-refresh and persistent Persian offline notices are implemented (D90); verify the new browser/accessibility job before marking P9 complete. The visible refresh button remains available, and no offline writes or inventory storage are introduced.
 - **For P10:** browsers only keep the login cookies over HTTPS (or on `localhost`), because they are `Secure`. The production server needs its self-signed HTTPS (D48) before anyone can log in from another device. For plain-HTTP testing from a phone on the local network, set `COOKIE_SECURE=false` in the development `.env` only.
 - Future enhancement: enable the PWA manifest and service worker only after a domain with a trusted SSL certificate is configured. Keep the initial release as a responsive mobile web app without service worker/PWA installation.
 - Then complete phases P9–P10.
@@ -649,6 +665,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Search back button:** search, press «کالاها», then press Back; confirm the search returns to both the box and the results (D157).
 - [ ] **Phone voice search:** once HTTPS is available, speak a search on a phone and verify the recognized text and results; check microphone-denial handling (P10).
 - [ ] **Production guest catalog:** check the built catalog through nginx, including its enabled/disabled states, search, images, and price display (D173). The phone QR scan is already complete (D176).
+- [ ] **Production QR destination:** after configuring the final public address, download/print a fresh QR code and scan it on a phone to verify the production catalog address (the earlier LAN scan remains complete).
+- [ ] **Manual accessibility and phone polish (P9/P10):** keyboard-only navigation, visible focus and restoration, screen-reader announcements in Persian, 200% zoom/reflow, reduced motion, and real phone keyboard/safe-area behavior. Check login, product forms/Jalali calendar, drawer, catalog, and Admin settings. Keep this open until assessed; automated Axe scans are complementary.
 
 ## 14. Open questions
 
@@ -672,7 +690,7 @@ The P8 requirements batch 24 (creating consistent encrypted backups) is answered
 
 The P8 requirements batch 25 (restore safety) is answered in D187–D189: the API is stopped throughout restore and verification; the safety archive remains protected indefinitely until explicit Developer stability confirmation; a failed restore never triggers automatic rollback.
 
-The P8 requirements batch 26 (delivery and validation) is answered in D190–D191. All P8 question batches and implementation are complete (D192–D195). The next requirements batch is P9.
+The P8 requirements batch 26 (delivery and validation) is answered in D190–D191. All P8 question batches and implementation are complete (D192–D195). P9 Batch 27 is answered (D196–D198); implementation is authorized.
 
 ## 15. Decisions log
 
@@ -876,6 +894,10 @@ The P8 requirements batch 26 (delivery and validation) is answered in D190–D19
 
 | D195 | P8 implementation scope is complete (2026-12-05), delivered as backend PR #15 and frontend PR #16 per D190. Required local checks pass: 116 backend tests, 89 frontend tests, lint/format/type/build, and real encrypted round trips in isolation. Every PR must have green CI before squash merge (§4.4). Deployment, inventory migration, and real S3/Bale calls were not performed; live setup and all unchecked §13 manual tests remain before production. Next: ask the owner the P9 requirements questions before building that phase. |
 
+| D196 | P9 Batch 27 approved (2026-12-05): full E2E in Chromium, critical smoke tests in Firefox and WebKit; responsive checks at 320, 390, 768, 1023, 1024, and 1280px in both themes, including the sidebar breakpoint. |
+| D197 | P9 Batch 27 approved (2026-12-05): maintain the WCAG 2.1 AA target and fail CI on automated accessibility violations. Supplement automation with documented manual keyboard, focus, screen-reader, zoom/reflow, and reduced-motion checks; automated scans cannot certify full conformance. |
+| D198 | P9 Batch 27 approved (2026-12-05): real API with disposable PostgreSQL/media data for E2E; mock Bale, S3, and browser speech recognition. Cover Admin/Staff/Guest authentication, product CRUD, search, Excel, sensitive-field protection, public catalog, and backup controls. The owner explicitly authorized proceeding with P9 implementation. Pending real-provider/phone/production catalog and QR checks remain before P10 release. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -898,7 +920,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** ask the owner the P9 requirements questions (P8 implementation: PRs #15 and #16, D195). If the frontend PR is still open, finish its passing CI and squash merge under §4.4 first. Keep every unchecked **Pending Manual Tests** item in §13 visible until individually verified before production.
+**Current next step:** complete the authorized P9 implementation on `feat/p9-qa` (D196–D198), run every required local and E2E check, and deliver through green CI and a squash-merged PR. Keep every unchecked **Pending Manual Tests** item in §13 until individually verified before production.
 
 ## License
 

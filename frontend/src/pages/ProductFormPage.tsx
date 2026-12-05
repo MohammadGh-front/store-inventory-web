@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { BACKUP_IN_PROGRESS_MESSAGE, errorDetail } from '../api'
 import { useAuth } from '../auth-context'
 import { DateField } from '../components/DateField'
+import { OfflineBanner } from '../components/OfflineBanner'
 import { faDigits, faPrice, onlyDigits } from '../format'
 import { todayJalali } from '../jalali'
 import { incompleteProductsPath } from '../navigation'
@@ -58,6 +59,7 @@ function FullScreen({ title, backTo, children }: FullScreenProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal">
+        <OfflineBanner />
         <div className="mx-auto flex min-h-16 w-full max-w-xl items-center gap-2 px-4">
           <Link
             to={backTo}
@@ -69,7 +71,7 @@ function FullScreen({ title, backTo, children }: FullScreenProps) {
           <h1 className="text-base font-bold">{title}</h1>
         </div>
       </header>
-      {children}
+      <main className="flex flex-1 flex-col">{children}</main>
     </div>
   )
 }
@@ -319,7 +321,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
                 <ImageOff size={28} className="text-slate-500" aria-hidden="true" />
               )}
             </div>
-            <div className="flex flex-1 flex-col gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
               {/* A native file input: phones offer the camera and the gallery (D87). */}
               <input
                 id="image"

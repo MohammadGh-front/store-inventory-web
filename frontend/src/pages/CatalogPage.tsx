@@ -3,7 +3,8 @@ import { ImageOff, PackageOpen, SearchX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorDetail } from '../api'
 import { toman } from '../format'
-import { priceShortLabels } from '../products'
+import { priceShortLabels } from '../prices'
+import { OfflineBanner } from '../components/OfflineBanner'
 
 /** Exactly what the public API returns (D88). */
 interface CatalogProduct {
@@ -61,6 +62,7 @@ export function CatalogPage() {
   if (query.isError && errorDetail(query.error).code === 'catalog_unavailable') {
     return (
       <main className={`${notice} min-h-dvh`}>
+        <OfflineBanner />
         <PackageOpen size={36} className={noticeIcon} aria-hidden="true" />
         <h1 className="text-lg font-bold">{TITLE}</h1>
         <p className={`${noticeText} mt-2`}>کاتالوگ در حال حاضر در دسترس نیست.</p>
@@ -71,6 +73,7 @@ export function CatalogPage() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal">
+        <OfflineBanner />
         <div className="mx-auto max-w-5xl px-4 py-3">
           <h1 className="text-lg font-bold">{TITLE}</h1>
           <div role="search" className="mt-2">

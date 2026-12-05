@@ -55,3 +55,14 @@ afterEach(() => {
   document.body.classList.remove('overflow-hidden')
   vi.restoreAllMocks()
 })
+// Load the signed-in route chunk before each worker starts its UI assertions.
+// E2E tests exercise the production lazy boundary and network loading separately.
+import '../AuthenticatedApp'
+
+// jsdom has no top layer; real native modal behavior is covered in Playwright.
+HTMLDialogElement.prototype.showModal = function () {
+  this.setAttribute('open', '')
+}
+HTMLDialogElement.prototype.close = function () {
+  this.removeAttribute('open')
+}

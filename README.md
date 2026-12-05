@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0–P7 complete. Batches 1–25 are complete (D1–D189). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog) is on `main` as `6ba14de` (Incomplete Products page, PR #7) and `d455969` (guest catalog and Settings page, PR #8), completed on 2026-12-01 (D173). The QR code was scanned successfully with a phone on 2026-12-03 (D176); the catalog's local-network testing task is done. P6 (Excel export) is on `main` as `9bfbe32` (PR #10), completed on 2026-12-03 (D177). P7 (Bale notifications) is on `main` as `4df44b7` (PR #12), completed on 2026-12-03 (D178–D181), including an owner-required fix to encrypt the bot token before merge. P8 (server-side backups) requirements are in progress: batches 24–25 are answered, and batch 26 on delivery and validation is awaiting answers. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0–P7 complete. Batches 1–26 are complete (D1–D191). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog) is on `main` as `6ba14de` (Incomplete Products page, PR #7) and `d455969` (guest catalog and Settings page, PR #8), completed on 2026-12-01 (D173). The QR code was scanned successfully with a phone on 2026-12-03 (D176); the catalog's local-network testing task is done. P6 (Excel export) is on `main` as `9bfbe32` (PR #10), completed on 2026-12-03 (D177). P7 (Bale notifications) is on `main` as `4df44b7` (PR #12), completed on 2026-12-03 (D178–D181), including an owner-required fix to encrypt the bot token before merge. P8 (server-side backups) requirements batches 24–26 are answered; backend implementation starts next, followed by a separate frontend PR. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -490,7 +490,7 @@ Rules:
 - [x] **P5: Admin and guest catalog** (merged as `6ba14de`, D166–D167, and `d455969`, D172–D173)**:** Incomplete Products page (first pull request); public guest catalog with its Admin visibility switch and QR code on the Settings page (second pull request). Each Admin setting is built with the feature that uses it (D158), so the Settings page starts with the catalog section only (D168). No user management.
 - [x] **P6: Excel export** (merged as `9bfbe32`, PR #10, D175, D177): role-aware columns on the Products list and Incomplete Products page exports
 - [x] **P7: Bale notifications** (merged as `4df44b7`, PR #12, D178–D181): outbox, Admin settings with an encrypted bot token, graceful skip, no Code or Supplier
-- [ ] **P8: Server-side backups:** requirements batches 24–25 are answered (D183–D189); batch 26 on delivery and validation is open in §14. Implementation awaits those answers. Planned scope: scheduler, retention, Admin dashboard, backup and S3 settings (D158), restore procedure.
+- [ ] **P8: Server-side backups:** requirements batches 24–26 are answered (D183–D191); backend implementation is authorized, followed by a separate frontend PR. Planned scope: scheduler, retention, Admin dashboard, backup and S3 settings (D158), restore procedure.
 - [ ] **P9: Responsive polish and QA:** compact mobile UI, accessibility, end-to-end tests
 - [ ] **P10: Production deployment:** reverse proxy, TLS, monitoring, operations documentation
 
@@ -611,9 +611,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 - Q&A batch 20 (Settings item and catalog behaviour) answered and recorded (D162–D165): the «تنظیمات» item is hidden until P7; the catalog starts hidden, shows a short message while off, and lists products by name.
 - Q&A batch 19 (P5 scope) answered and recorded (D158–D161): no settings panel in P5, since each setting is built with its feature; the guest catalog is built in P5 as a second pull request; the Incomplete Products page opens the existing edit form; the count of incomplete products is shown on that page only.
 
+- P8 requirements batch 26 answered (2026-12-05, D190–D191): deliver backend and frontend as separate PRs; test real encrypted backup/restore round trips with isolated data, mock S3/Bale in CI, and verify a real S3 upload/download manually before production.
+
 ## 13. Pending tasks
 
-- **P8 question phase:** batches 24–25 are answered in D183–D189. Collect the delivery and validation answers for batch 26 in §14 before any P8 code.
+- **P8 backend:** implement the approved backup, S3, alerts, Admin APIs, restore CLI, tests, and operating instructions as the first P8 PR (D190–D191), then deliver the frontend in a second PR.
 - **On every other installation (the owner's development machine is done):** run `docker compose exec backend alembic upgrade head` (migration `0004_app_settings`), set `PUBLIC_APP_URL` in `.env`, and restart the backend.
 - **For P9:** the guest catalog loads the whole app's script (about 160 kB compressed). Split it into its own bundle if customers' phones load it slowly.
 - **For P10:** limit the request rate of `/api/public/` in nginx. The public catalog search needs no login, so the reverse proxy must protect it from being flooded.
@@ -627,6 +629,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 Review this checklist before P10. Complete HTTPS-dependent phone testing during P10 before production release. Automated coverage does not mark a manual check complete.
 
+- [ ] **Real S3 upload/download (P8, before P10 production):** configure a provider, upload an encrypted archive, download it, and verify it decrypts and restores in an isolated environment (D191).
 - [ ] **Real Bale delivery:** the owner configures a real bot token/chat ID and verifies product add/edit/delete notifications arrive without Code or Supplier (D178–D181).
 - [ ] **Bale screens:** check the new Settings section and `/bale-outbox` page in a real browser as Admin; verify Staff cannot access either (D181).
 - [ ] **Staff access screens:** open Settings and Incomplete Products as Staff; verify navigation links are hidden and direct addresses show the no-access page (D167, D173).
@@ -657,12 +660,7 @@ The P8 requirements batch 24 (creating consistent encrypted backups) is answered
 
 The P8 requirements batch 25 (restore safety) is answered in D187–D189: the API is stopped throughout restore and verification; the safety archive remains protected indefinitely until explicit Developer stability confirmation; a failed restore never triggers automatic rollback.
 
-**P8 requirements — batch 26: delivery and validation (awaiting answers).**
-
-1. **Delivery:** may we implement P8 as two pull requests, following the earlier backend/frontend delivery pattern? Recommended: first the backend (encrypted backups, scheduler, retention, S3 upload queue, alerts, Admin APIs, restore CLI, tests, and operating instructions), then the frontend (Backup Dashboard and backup/S3 Settings sections, progress and errors, and UI tests).
-2. **Validation:** may automated tests use an isolated test database and temporary image/archive directories for real GnuPG backup/restore round trips, while mocking S3 and Bale requests? Recommended: yes; add a pending manual test for the owner to verify a real S3 upload/download after configuring a provider, before production release.
-
-These are proposals, not approved implementation decisions. Record the owner's answers in §15 before building P8.
+The P8 requirements batch 26 (delivery and validation) is answered in D190–D191. All P8 question batches are complete; backend implementation may start under the recorded decisions.
 
 ## 15. Decisions log
 
@@ -858,6 +856,9 @@ These are proposals, not approved implementation decisions. Record the owner's a
 | D188 | P8 batch 25, safety-backup retention (2026-12-05): protect the pre-restore safety backup from automatic deletion indefinitely, including beyond 30 days, until the Developer explicitly confirms the restored system is stable through a CLI command. Confirmation releases the hold; automatic deletion still requires a successful restore and expiry of the original 30-day minimum from restore execution. This makes the stability condition in D95 explicit; elapsed time alone is insufficient. |
 | D189 | P8 batch 25, failed restore (2026-12-05): keep the API stopped and perform no automatic rollback. Preserve both the pre-restore safety backup and the failure report so the Developer can investigate the root cause and take manual recovery action. |
 
+| D190 | P8 batch 26, delivery (2026-12-05): deliver two PRs. First the backend (backups, S3, alerts, Admin APIs, restore CLI, tests, and operating instructions), then the Admin Dashboard and Settings UI. Separate reviews keep this complex work manageable. |
+| D191 | P8 batch 26, validation (2026-12-05): automated tests must perform real GnuPG-encrypted backup/restore round trips with an isolated test database and temporary media/archive directories. Mock S3 and Bale requests in CI. Complete a manual real S3 upload/download test before production (P10). |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -880,7 +881,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** collect the answers to P8 (server-side backups) requirements batch 26 on delivery and validation in §14, record them in §15, and resolve any remaining requirements before writing P8 code.
+**Current next step:** implement the approved P8 backend on `feat/p8-backups`, deliver its own PR with passing CI, then deliver the Admin Dashboard and Settings UI in a second PR (D190–D191).
 
 ## License
 

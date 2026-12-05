@@ -33,11 +33,17 @@ services:
       SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:?Set SETTINGS_ENCRYPTION_KEY in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+      BACKUP_DIR: /data/backups
+      BACKUP_COMMAND_TIMEOUT_SECONDS: ${BACKUP_COMMAND_TIMEOUT_SECONDS:-1800}
+      BACKUP_MAX_UNPACKED_BYTES: ${BACKUP_MAX_UNPACKED_BYTES:-21474836480}
       # Only nginx can reach the backend, so its X-Forwarded-For is trusted for the security log.
       FORWARDED_ALLOW_IPS: "*"
     volumes:
       # Product images. Back this volume up together with the database.
       - media:/data/media
+      # Required host directory outside the web root; private to the backend UID 10001.
+      - ${BACKUP_HOST_DIR:-./backups}:/data/backups
     depends_on:
       db:
         condition: service_healthy

@@ -5,7 +5,8 @@ first use, so the development data is never touched.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 import httpx
@@ -101,6 +102,9 @@ def test_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
             "settings_encryption_key": SecretStr("test-only-key-0123456789abcdef0123456789"),
             "cookie_secure": True,
             "media_dir": str(tmp_path_factory.mktemp("media")),
+            "backup_dir": str(tmp_path_factory.mktemp("backups")),
+            "backup_encryption_key": SecretStr("test-backup-key-0123456789abcdef0123456789"),
+            "public_app_url": "",
         }
     )
     asyncio.run(_prepare(base, settings))
@@ -123,6 +127,19 @@ def db(test_settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Database:
 def application(db: Database) -> FastAPI:
     app = create_app()
     app.dependency_overrides[config.get_settings] = lambda: db.settings
+
+    @asynccontextmanager
+    async def no_environment_workers(_: FastAPI) -> AsyncIterator[None]:
+        # HTTP tests must not start schedulers using the developer's environment.
+        # Worker/lifespan tests invoke jobs explicitly against isolated settings.
+        try:
+            yield
+        finally:
+            # Each TestClient owns a different event loop. Dispose its pooled
+            # connections before that loop closes, as the real lifespan does.
+            await db_session.dispose_engine()
+
+    app.router.lifespan_context = no_environment_workers
 
     # Probe routes stand in for the business endpoints that later phases add.
     @app.get("/api/_probe/products")

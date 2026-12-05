@@ -48,6 +48,10 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked
+      - name: Install real backup/restore tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y gnupg postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy

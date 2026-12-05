@@ -14,7 +14,7 @@ masks it for display (`app/api/settings.py`), the same split P8 will need for S3
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import jalali
 from app.core.app_settings import get_flag, get_text, set_flag, set_text
+from app.core.backup_policy import S3_ALERT_ACTIVE, S3_ALERT_DELIVERED, S3_ALERT_START
 from app.core.config import Settings
 from app.core.crypto import decrypt, encrypt
 from app.core.security import now_utc
@@ -231,8 +232,14 @@ async def _run_outbox_tick_locked(session: AsyncSession, settings: Settings) -> 
         )
     ).all()
     for row in due:
-        row.status = "processing"
-        row.updated_at = now_utc()
+        claimed = await session.scalar(
+            update(BaleOutbox)
+            .where(BaleOutbox.id == row.id, BaleOutbox.status == "pending")
+            .values(status="processing", updated_at=now_utc())
+            .returning(BaleOutbox.id)
+        )
+        if claimed is None:
+            continue
         await session.commit()
         try:
             await _send(token, chat_id, f"{row.payload['text']}\n[شناسه: {_short_id(row.id)}]")
@@ -242,6 +249,14 @@ async def _run_outbox_tick_locked(session: AsyncSession, settings: Settings) -> 
             row.status = "failed" if row.retry_count >= _MAX_RETRIES else "pending"
         else:
             row.status = "sent"
+            if (
+                row.event_type == "s3_failure"
+                and await get_text(session, S3_ALERT_ACTIVE) == "true"
+            ):
+                start = await get_text(session, S3_ALERT_START)
+                if start and row.created_at >= datetime.fromisoformat(start):
+                    # Durable acknowledgement survives the outbox's seven-day pruning.
+                    await set_text(session, S3_ALERT_DELIVERED, "true")
         row.updated_at = now_utc()
         await session.commit()
 

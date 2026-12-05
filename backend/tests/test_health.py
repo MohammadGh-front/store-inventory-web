@@ -1,5 +1,7 @@
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from types import TracebackType
 from typing import Self, cast
 
@@ -10,9 +12,34 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql.elements import TextClause
 
 from app import main
+from app.core import backup_restore
 from app.core.config import Settings
 from app.db import session as db_session
 from app.main import create_app
+
+
+@pytest.fixture(autouse=True)
+def unit_startup(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Health unit tests replace database readiness themselves. Startup's real
+    # presence interlocks are covered separately against isolated PostgreSQL.
+    configured = Settings(
+        postgres_user="unit", postgres_password=SecretStr("unit"), postgres_db="unit"
+    )
+    monkeypatch.setattr(main, "get_settings", lambda: configured)
+    engine = FakeEngine()
+    monkeypatch.setattr(main, "create_async_engine", lambda *_args, **_kwargs: engine)
+
+    @asynccontextmanager
+    async def presence(*_args: object) -> AsyncIterator[None]:
+        yield
+
+    monkeypatch.setattr(backup_restore, "api_presence", presence)
+
+    class NoJobs:
+        def shutdown(self, *, wait: bool) -> None:
+            pass
+
+    monkeypatch.setattr(main, "start_scheduler", NoJobs)
 
 
 @pytest.fixture
@@ -162,8 +189,9 @@ def test_app_factory_does_not_require_environment(monkeypatch: pytest.MonkeyPatc
     application = create_app()
     assert application.title == "Store Inventory API"
     assert application.version == "1.0.0"
-    with TestClient(application) as client:
-        assert client.get("/openapi.json").status_code == 200
+    # Factory/schema construction remains lazy. Actual ASGI startup now acquires
+    # the restore-presence lease and deliberately requires server configuration.
+    assert application.openapi()["info"]["title"] == "Store Inventory API"
 
 
 def test_lifespan_disposes_engine(monkeypatch: pytest.MonkeyPatch) -> None:

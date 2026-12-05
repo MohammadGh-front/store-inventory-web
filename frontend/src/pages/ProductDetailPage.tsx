@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, ImageOff, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { errorDetail } from '../api'
+import { BACKUP_IN_PROGRESS_MESSAGE, errorDetail } from '../api'
 import { useAuth } from '../auth-context'
 import { EMPTY, faDate, faDateTime, faDigits, toman } from '../format'
 import {
@@ -61,7 +61,7 @@ export function ProductDetailPage() {
   const history = useProductHistory(id, can('history:read') && query.isSuccess)
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [deleteFailed, setDeleteFailed] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState<string | null>(null)
 
   if (query.isPending) {
     return (
@@ -87,13 +87,17 @@ export function ProductDetailPage() {
 
   async function remove() {
     setDeleting(true)
-    setDeleteFailed(false)
+    setDeleteFailed(null)
     try {
       await deleteProduct(product.id)
     } catch (error) {
       // Someone else already deleted it: the outcome the user wanted.
       if (errorDetail(error).code !== 'product_not_found') {
-        setDeleteFailed(true)
+        setDeleteFailed(
+          errorDetail(error).code === 'backup_in_progress'
+            ? BACKUP_IN_PROGRESS_MESSAGE
+            : 'حذف انجام نشد. دوباره تلاش کنید.',
+        )
         setDeleting(false)
         return
       }
@@ -116,9 +120,11 @@ export function ProductDetailPage() {
       </Link>
       <h1 className="mt-2 text-2xl font-bold leading-tight lg:text-3xl">{product.name}</h1>
 
-      {notice === 'image_failed' ? (
+      {notice === 'image_failed' || notice === 'image_backup_busy' ? (
         <p role="alert" className="form-error mt-4">
-          کالا ذخیره شد، اما تصویر بارگذاری نشد. از صفحه ویرایش دوباره تلاش کنید.
+          {notice === 'image_backup_busy'
+            ? 'کالا ذخیره شد؛ تغییر تصویر به علت پشتیبان‌گیری انجام نشد. پس از پایان آن، تصویر را از صفحه ویرایش دوباره ثبت کنید.'
+            : 'کالا ذخیره شد، اما تصویر بارگذاری نشد. از صفحه ویرایش دوباره تلاش کنید.'}
         </p>
       ) : null}
 
@@ -213,7 +219,11 @@ export function ProductDetailPage() {
                   انصراف
                 </button>
               </div>
-              {deleteFailed ? <p className="mt-3">حذف انجام نشد. دوباره تلاش کنید.</p> : null}
+              {deleteFailed ? (
+                <p role="alert" className="mt-3">
+                  {deleteFailed}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </div>

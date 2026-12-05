@@ -4,6 +4,7 @@ import { useAuth } from './auth-context'
 import { AppShell } from './components/AppShell'
 import { pages, type Page } from './navigation'
 import { BaleOutboxPage } from './pages/BaleOutboxPage'
+import { BackupsPage } from './pages/BackupsPage'
 import { ChangePasswordPage, ForcedPasswordChangePage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { IncompleteProductsPage } from './pages/IncompleteProductsPage'
@@ -29,6 +30,7 @@ const implemented: Record<string, ReactNode> = {
   '/incomplete-products': <IncompleteProductsPage />,
   '/settings': <SettingsPage />,
   '/bale-outbox': <BaleOutboxPage />,
+  '/backups': <BackupsPage />,
 }
 
 // The add/edit form takes the whole screen, without the navigation shell (D87).

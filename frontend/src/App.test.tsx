@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { pages } from './navigation'
 import { renderApp as renderRoute } from './test/render'
 import { admin, serve } from './test/server'
 import { setMediaQueryMatches } from './test/setup'
@@ -15,20 +14,6 @@ async function renderApp(path = '/') {
   await waitFor(() => expect(document.title).not.toContain('در حال بارگذاری'))
   return view
 }
-
-// Pages with real content; the rest still show the under-construction notice.
-const implemented = [
-  '/',
-  '/profile',
-  '/change-password',
-  '/products',
-  '/products/new',
-  '/products/:id',
-  '/products/:id/edit',
-  '/incomplete-products',
-  '/settings',
-  '/bale-outbox',
-]
 
 describe('پوسته برنامه', () => {
   it('داشبورد را در مسیر اصلی نمایش می‌دهد', async () => {
@@ -145,16 +130,6 @@ describe('پوسته برنامه', () => {
       expect(within(value).getByText('داده‌ای موجود نیست')).toHaveClass('sr-only')
     }
   })
-
-  it.each(pages.filter((page) => !implemented.includes(page.path)))(
-    'مسیر $path را نمایش می‌دهد',
-    async ({ path, title }) => {
-      await renderApp(path)
-      expect(screen.getByRole('heading', { name: title, level: 1 })).toBeInTheDocument()
-      expect(screen.getByText('صفحه در حال ساخت است')).toBeInTheDocument()
-      expect(document.title).toBe(`${title} | موجودی فروشگاه`)
-    },
-  )
 
   it('مسیر ناشناخته را با پیوند بازگشت نمایش می‌دهد', async () => {
     await renderApp('/missing')

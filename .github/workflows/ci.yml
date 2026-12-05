@@ -16,7 +16,8 @@ concurrency:
 jobs:
   backend:
     name: Backend
-    runs-on: ubuntu-latest
+    # PostgreSQL 16 tooling is available natively on the deployment's Ubuntu LTS.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ImageOff, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { errorDetail } from '../api'
+import { BACKUP_IN_PROGRESS_MESSAGE, errorDetail } from '../api'
 import { useAuth } from '../auth-context'
 import { DateField } from '../components/DateField'
 import { faDigits, faPrice, onlyDigits } from '../format'
@@ -25,6 +25,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MAX_DIGITS = 15
 
 const saveErrors: Record<string, string> = {
+  backup_in_progress: BACKUP_IN_PROGRESS_MESSAGE,
   invalid_date: 'تاریخ واردشده معتبر نیست.',
   future_date: 'تاریخ قیمت نمی‌تواند در آینده باشد.',
   product_not_found: 'این کالا حذف شده است و دیگر قابل ویرایش نیست.',
@@ -196,17 +197,19 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
 
     // The image is a separate request; the product itself is already saved at this point.
     let imageFailed = false
+    let imageBusy = false
     try {
       if (file) await uploadImage(saved.id, file)
       else if (imageRemoved && product?.image) await removeImage(saved.id)
-    } catch {
+    } catch (error) {
       imageFailed = true
+      imageBusy = errorDetail(error).code === 'backup_in_progress'
     }
     await queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY })
     // A failed image is reported on the product's own page, so go there in that case.
     navigate(fromIncomplete && !imageFailed ? incompleteProductsPath : `/products/${saved.id}`, {
       replace: true,
-      state: imageFailed ? { notice: 'image_failed' } : null,
+      state: imageFailed ? { notice: imageBusy ? 'image_backup_busy' : 'image_failed' } : null,
     })
   }
 

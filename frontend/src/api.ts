@@ -12,6 +12,9 @@ export interface ApiErrorDetail {
   problems?: string[]
 }
 
+export const BACKUP_IN_PROGRESS_MESSAGE =
+  'پشتیبان‌گیری در حال انجام است. پس از پایان آن دوباره تلاش کنید.'
+
 /** The API answers errors with `{ detail: { code } }`; the UI maps codes to Persian text. */
 export function errorDetail(error: unknown): ApiErrorDetail {
   if (axios.isAxiosError(error)) {

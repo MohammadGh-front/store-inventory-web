@@ -3,6 +3,13 @@
   "compilerOptions": {
     "types": ["node", "vite/client"]
   },
-  "include": ["vite.config.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test"],
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "e2e",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/test"
+  ],
   "exclude": []
 }

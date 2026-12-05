@@ -1,0 +1,79 @@
+# Standalone test stack: never combine with the inventory Compose files or .env.
+name: store-inventory-e2e
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: store_inventory_e2e
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: e2e-only-password
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d store_inventory_e2e]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  backend:
+    build:
+      context: ./backend
+      target: dev
+    environment:
+      E2E_TEST_RUN: "1"
+      POSTGRES_HOST: db
+      POSTGRES_DB: store_inventory_e2e
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: e2e-only-password
+      JWT_SECRET: e2e-only-jwt-secret-0123456789abcdef
+      SETTINGS_ENCRYPTION_KEY: e2e-only-settings-key-0123456789abcdef
+      BACKUP_ENCRYPTION_KEY: e2e-only-backup-key-0123456789abcdef
+      MEDIA_DIR: /tmp/inventory-e2e/media
+      BACKUP_DIR: /tmp/inventory-e2e/backups
+      COOKIE_SECURE: "false"
+      MAX_SESSIONS_PER_USER: "1000"
+      PUBLIC_APP_URL: http://frontend:5173
+    volumes:
+      - ./backend:/app:ro
+    # Real free-space checks run against this bounded disposable filesystem,
+    # independently of the CI runner's Docker-image disk usage.
+    tmpfs:
+      - /tmp/inventory-e2e:size=512m
+    command: [uvicorn, tests.e2e_server:app, --host, 0.0.0.0, --port, "8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, --fail, http://localhost:8000/api/health]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    environment:
+      VITE_DEV_API_PROXY_TARGET: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      - e2e_node_modules:/app/node_modules
+    command: [sh, -c, "pnpm build && pnpm preview --host 0.0.0.0 --port 5173"]
+    depends_on:
+      backend:
+        condition: service_healthy
+  tests:
+    image: mcr.microsoft.com/playwright:v1.64.1-noble
+    init: true
+    ipc: host
+    working_dir: /app
+    environment:
+      E2E_BASE_URL: http://frontend:5173
+      CI: "true"
+    volumes:
+      - ./frontend:/app
+      - e2e_node_modules:/app/node_modules:ro
+    command: [node, node_modules/@playwright/test/cli.js, test]
+    depends_on:
+      frontend:
+        condition: service_started
+volumes:
+  e2e_node_modules:

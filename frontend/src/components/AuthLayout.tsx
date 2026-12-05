@@ -1,6 +1,7 @@
 import { Boxes } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ThemeToggle } from './ThemeToggle'
+import { OfflineBanner } from './OfflineBanner'
 
 interface AuthLayoutProps {
   title: string
@@ -11,6 +12,7 @@ interface AuthLayoutProps {
 export function AuthLayout({ title, children }: AuthLayoutProps) {
   return (
     <div className="flex min-h-dvh flex-col px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      <OfflineBanner />
       <div className="flex min-h-16 items-center justify-end">
         <ThemeToggle />
       </div>

@@ -1,11 +1,12 @@
 import { Boxes, LogOut, Menu, Plus, UserRound } from 'lucide-react'
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth, useUser } from '../auth-context'
 import { addProductPage, desktopSecondaryNavigation, primaryNavigation } from '../navigation'
 import { MobileDrawer } from './MobileDrawer'
 import { NavigationLinks } from './NavigationLinks'
 import { ThemeToggle } from './ThemeToggle'
+import { OfflineBanner } from './OfflineBanner'
 
 interface AppShellProps {
   title: string
@@ -24,6 +25,9 @@ export function AppShell({ title, children }: AppShellProps) {
     setDrawerRoute(null)
   }
   const drawerOpen = drawerRoute === location.key
+  useEffect(() => {
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }, [location.pathname])
 
   // Links to pages the role cannot use are not rendered at all (D132).
   const primary = primaryNavigation.filter((item) => can(item.permission))
@@ -74,6 +78,7 @@ export function AppShell({ title, children }: AppShellProps) {
         </aside>
         <div className="min-h-dvh lg:ms-64">
           <header className="sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal">
+            <OfflineBanner />
             <div className="flex min-h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:min-h-20 lg:px-8">
               <span className="min-w-0 text-sm font-bold leading-6 sm:text-base">{title}</span>
               <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-2">

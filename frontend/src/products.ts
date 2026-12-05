@@ -2,21 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { api } from './api'
 import { todayJalali } from './jalali'
 
-export const PRICES = ['purchase', 'retail', 'wholesale'] as const
-export type Price = (typeof PRICES)[number]
-
-export const priceLabels: Record<Price, string> = {
-  purchase: 'قیمت خرید',
-  retail: 'قیمت خرده‌فروشی',
-  wholesale: 'قیمت عمده‌فروشی',
-}
-
-/** Short forms for the list, where three prices share a phone's width. */
-export const priceShortLabels: Record<Price, string> = {
-  purchase: 'خرید',
-  retail: 'خرده‌فروشی',
-  wholesale: 'عمده‌فروشی',
-}
+export { PRICES, priceLabels, priceShortLabels, type Price } from './prices'
 
 export interface Product {
   id: number

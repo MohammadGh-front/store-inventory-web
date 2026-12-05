@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useAuth } from '../auth-context'
 import { VoiceButton, type VoiceProblem } from '../components/VoiceButton'
+import { PullToRefresh } from '../components/PullToRefresh'
 import { faDigits, faPrice } from '../format'
 import { addProductPage } from '../navigation'
 import { exportProducts, PRICES, priceShortLabels, useProducts } from '../products'
@@ -69,178 +70,180 @@ export function ProductsPage() {
   }, [text, search, setParams])
 
   return (
-    <section>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold leading-tight lg:text-3xl">کالاها</h1>
-          <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-text-dark">
-            قیمت‌ها به تومان است.
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          {can('product:export') ? (
+    <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
+      <section>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold leading-tight lg:text-3xl">کالاها</h1>
+            <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-text-dark">
+              قیمت‌ها به تومان است.
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            {can('product:export') ? (
+              <button
+                type="button"
+                aria-label="خروجی اکسل"
+                disabled={exportMutation.isPending}
+                onClick={() => exportMutation.mutate()}
+                className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
+              >
+                <FileSpreadsheet size={20} aria-hidden="true" />
+              </button>
+            ) : null}
             <button
               type="button"
-              aria-label="خروجی اکسل"
-              disabled={exportMutation.isPending}
-              onClick={() => exportMutation.mutate()}
+              aria-label="تازه‌سازی فهرست"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
               className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
             >
-              <FileSpreadsheet size={20} aria-hidden="true" />
+              <RefreshCw
+                size={20}
+                aria-hidden="true"
+                className={query.isFetching ? 'animate-spin motion-reduce:animate-none' : undefined}
+              />
             </button>
-          ) : null}
-          <button
-            type="button"
-            aria-label="تازه‌سازی فهرست"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-            className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
-          >
-            <RefreshCw
-              size={20}
-              aria-hidden="true"
-              className={query.isFetching ? 'animate-spin motion-reduce:animate-none' : undefined}
-            />
-          </button>
+          </div>
         </div>
-      </div>
-      {exportMutation.isError ? (
-        <p role="alert" className="form-error mt-3">
-          خروجی اکسل ساخته نشد. دوباره تلاش کنید.
-        </p>
-      ) : null}
+        {exportMutation.isError ? (
+          <p role="alert" className="form-error mt-3">
+            خروجی اکسل ساخته نشد. دوباره تلاش کنید.
+          </p>
+        ) : null}
 
-      <div role="search" className="mt-4 flex gap-2">
-        <label htmlFor="product-search" className="sr-only">
-          جستجوی کالا
-        </label>
-        <input
-          id="product-search"
-          type="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          maxLength={SEARCH_MAX}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder={sees('code') ? 'نام، قیمت، کد یا تأمین‌کننده' : 'نام یا قیمت کالا'}
-          className="field-input"
-        />
-        <VoiceButton
-          onProblem={setVoiceProblem}
-          onText={(spoken) => {
-            // Voice search runs at once, without the typing delay (D154).
-            const said = spoken.trim().slice(0, SEARCH_MAX)
-            setText(said)
-            setParams(address(said), fromSearchBox)
-          }}
-        />
-      </div>
-      {voiceProblem ? (
-        <p role="alert" className="form-error mt-3">
-          {voiceProblems[voiceProblem]}
-        </p>
-      ) : null}
+        <div role="search" className="mt-4 flex gap-2">
+          <label htmlFor="product-search" className="sr-only">
+            جستجوی کالا
+          </label>
+          <input
+            id="product-search"
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            maxLength={SEARCH_MAX}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder={sees('code') ? 'نام، قیمت، کد یا تأمین‌کننده' : 'نام یا قیمت کالا'}
+            className="field-input"
+          />
+          <VoiceButton
+            onProblem={setVoiceProblem}
+            onText={(spoken) => {
+              // Voice search runs at once, without the typing delay (D154).
+              const said = spoken.trim().slice(0, SEARCH_MAX)
+              setText(said)
+              setParams(address(said), fromSearchBox)
+            }}
+          />
+        </div>
+        {voiceProblem ? (
+          <p role="alert" className="form-error mt-3">
+            {voiceProblems[voiceProblem]}
+          </p>
+        ) : null}
 
-      {query.isPending ? (
-        <>
-          <p role="status" className="sr-only">
-            در حال بارگذاری کالاها…
-          </p>
-          <Skeleton />
-        </>
-      ) : query.isError ? (
-        <div role="alert" className="form-error mt-6 flex flex-wrap items-center gap-3">
-          <span>فهرست کالاها بارگذاری نشد.</span>
-          <button
-            type="button"
-            onClick={() => void query.refetch()}
-            className="font-bold underline"
-          >
-            تلاش دوباره
-          </button>
-        </div>
-      ) : products.length === 0 && search ? (
-        <div className={`${panel} flex min-h-64 flex-col items-center justify-center px-6 py-10`}>
-          <SearchX
-            size={36}
-            className="mb-4 text-accent-strong dark:text-accent"
-            aria-hidden="true"
-          />
-          <p role="status" className="text-sm leading-7 text-slate-600 dark:text-text-dark">
-            کالایی با این جستجو پیدا نشد.
-          </p>
-        </div>
-      ) : products.length === 0 ? (
-        <div className={`${panel} flex min-h-64 flex-col items-center justify-center px-6 py-10`}>
-          <PackageOpen
-            size={36}
-            className="mb-4 text-accent-strong dark:text-accent"
-            aria-hidden="true"
-          />
-          <p className="text-sm leading-7 text-slate-600 dark:text-text-dark">
-            هنوز کالایی ثبت نشده است.
-          </p>
-          {can(addProductPage.permission) ? (
-            <Link to={addProductPage.path} className="add-product mt-5">
-              <Plus size={20} aria-hidden="true" />
-              افزودن کالا
-            </Link>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          <ul className={`${panel} divide-y divide-slate-200 dark:divide-text-dark/15`}>
-            {products.map((product) => (
-              // One layout for every width: stacked on phones, one line from `lg` up.
-              <li
-                key={product.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-bold">{product.name}</span>
-                  {product.code != null ? (
-                    <span className="shrink-0 rounded-md bg-cream px-2 py-0.5 text-xs font-medium text-charcoal dark:bg-accent/15 dark:text-accent">
-                      <span className="sr-only">کد </span>
-                      <bdi>{faDigits(String(product.code))}</bdi>
-                    </span>
-                  ) : null}
-                </div>
-                {/* The whole row is not a link (D86); this is the one way into the product. */}
-                <Link
-                  to={`/products/${product.id}`}
-                  aria-label={`جزئیات ${product.name}`}
-                  className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-2 text-sm font-medium text-accent-strong hover:bg-charcoal/10 dark:text-accent dark:hover:bg-text-dark/10 lg:order-last"
-                >
-                  <span className="hidden sm:inline">جزئیات</span>
-                  <ChevronLeft size={20} aria-hidden="true" />
-                </Link>
-                <dl className="col-span-2 grid grid-cols-3 gap-2 lg:col-span-1 lg:contents">
-                  {PRICES.map((price) => (
-                    <div key={price} className="min-w-0">
-                      <dt className="text-xs leading-5 text-slate-600 dark:text-text-dark">
-                        {priceShortLabels[price]}
-                      </dt>
-                      <dd className="truncate text-sm font-medium">
-                        {faPrice(product[`${price}_price`])}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </li>
-            ))}
-          </ul>
-          {query.hasNextPage ? (
+        {query.isPending ? (
+          <>
+            <p role="status" className="sr-only">
+              در حال بارگذاری کالاها…
+            </p>
+            <Skeleton />
+          </>
+        ) : query.isError ? (
+          <div role="alert" className="form-error mt-6 flex flex-wrap items-center gap-3">
+            <span>فهرست کالاها بارگذاری نشد.</span>
             <button
               type="button"
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-              className="secondary-button mx-auto mt-4 max-w-xs"
+              onClick={() => void query.refetch()}
+              className="font-bold underline"
             >
-              {query.isFetchingNextPage ? 'در حال بارگذاری…' : 'نمایش بیشتر'}
+              تلاش دوباره
             </button>
-          ) : null}
-        </>
-      )}
-    </section>
+          </div>
+        ) : products.length === 0 && search ? (
+          <div className={`${panel} flex min-h-64 flex-col items-center justify-center px-6 py-10`}>
+            <SearchX
+              size={36}
+              className="mb-4 text-accent-strong dark:text-accent"
+              aria-hidden="true"
+            />
+            <p role="status" className="text-sm leading-7 text-slate-600 dark:text-text-dark">
+              کالایی با این جستجو پیدا نشد.
+            </p>
+          </div>
+        ) : products.length === 0 ? (
+          <div className={`${panel} flex min-h-64 flex-col items-center justify-center px-6 py-10`}>
+            <PackageOpen
+              size={36}
+              className="mb-4 text-accent-strong dark:text-accent"
+              aria-hidden="true"
+            />
+            <p className="text-sm leading-7 text-slate-600 dark:text-text-dark">
+              هنوز کالایی ثبت نشده است.
+            </p>
+            {can(addProductPage.permission) ? (
+              <Link to={addProductPage.path} className="add-product mt-5">
+                <Plus size={20} aria-hidden="true" />
+                افزودن کالا
+              </Link>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <ul className={`${panel} divide-y divide-slate-200 dark:divide-text-dark/15`}>
+              {products.map((product) => (
+                // One layout for every width: stacked on phones, one line from `lg` up.
+                <li
+                  key={product.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-bold">{product.name}</span>
+                    {product.code != null ? (
+                      <span className="shrink-0 rounded-md bg-cream px-2 py-0.5 text-xs font-medium text-charcoal dark:bg-accent/15 dark:text-accent">
+                        <span className="sr-only">کد </span>
+                        <bdi>{faDigits(String(product.code))}</bdi>
+                      </span>
+                    ) : null}
+                  </div>
+                  {/* The whole row is not a link (D86); this is the one way into the product. */}
+                  <Link
+                    to={`/products/${product.id}`}
+                    aria-label={`جزئیات ${product.name}`}
+                    className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-2 text-sm font-medium text-accent-strong hover:bg-charcoal/10 dark:text-accent dark:hover:bg-text-dark/10 lg:order-last"
+                  >
+                    <span className="hidden sm:inline">جزئیات</span>
+                    <ChevronLeft size={20} aria-hidden="true" />
+                  </Link>
+                  <dl className="col-span-2 grid grid-cols-3 gap-2 lg:col-span-1 lg:contents">
+                    {PRICES.map((price) => (
+                      <div key={price} className="min-w-0">
+                        <dt className="text-xs leading-5 text-slate-600 dark:text-text-dark">
+                          {priceShortLabels[price]}
+                        </dt>
+                        <dd className="break-words text-sm font-medium tabular-nums">
+                          {faPrice(product[`${price}_price`])}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              ))}
+            </ul>
+            {query.hasNextPage ? (
+              <button
+                type="button"
+                disabled={query.isFetchingNextPage}
+                onClick={() => void query.fetchNextPage()}
+                className="secondary-button mx-auto mt-4 max-w-xs"
+              >
+                {query.isFetchingNextPage ? 'در حال بارگذاری…' : 'نمایش بیشتر'}
+              </button>
+            ) : null}
+          </>
+        )}
+      </section>
+    </PullToRefresh>
   )
 }

@@ -124,6 +124,7 @@ export function DateField({ id, value, onChange, disabled = false }: DateFieldPr
           </button>
         </div>
         <table
+          role="grid"
           className="w-full table-fixed border-collapse text-center text-sm"
           aria-label={`${view.month.name} ${faDigits(String(view.year))}`}
         >

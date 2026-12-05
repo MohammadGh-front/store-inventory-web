@@ -60,7 +60,7 @@ test('Jalali calendar supports keyboard selection, cancel, and focus restoration
 
 test('Admin creates, edits, searches, exports and deletes a product', async ({ page }) => {
   await login(page)
-  const name = `کالای مرورگر ${Date.now()}`
+  const name = `کالای مرورگر m${Date.now().toString(36)}`
   await page.goto('/products/new')
   await page.getByLabel('نام کالا', { exact: true }).fill(name)
   await page.getByLabel('قیمت خرده‌فروشی (تومان)', { exact: true }).fill('25000')
@@ -126,7 +126,7 @@ test('Staff cannot receive, search, write, or export protected fields', async ({
     expect((await page.request.get(`/api${route}`)).status()).toBe(403)
   }
   await page.goto('/products/new')
-  const name = `کالای کارمند ${Date.now()}`
+  const name = `کالای کارمند m${Date.now().toString(36)}`
   await page.getByLabel('نام کالا', { exact: true }).fill(name)
   await page.getByLabel('قیمت خرده‌فروشی (تومان)', { exact: true }).fill('1000')
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click()

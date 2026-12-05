@@ -32,6 +32,28 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     # Product images. A persistent volume in Compose; included in backups.
     media_dir: str = "/data/media"
+    # Developer-only backup paths and limits. Missing key disables backup creation,
+    # not the API; existing installations can configure P8 after upgrading.
+    backup_dir: str = "/data/backups"
+    backup_encryption_key: SecretStr = Field(default=SecretStr(""))
+    backup_command_timeout_seconds: int = Field(default=1800, gt=0)
+    backup_max_unpacked_bytes: int = Field(default=20 * 1024**3, gt=0)
+
+    @property
+    def backup_key(self) -> str:
+        value = self.backup_encryption_key.get_secret_value()
+        if len(value) < 32 or "\n" in value or "\r" in value:
+            raise RuntimeError("BACKUP_ENCRYPTION_KEY needs at least 32 characters and no newlines")
+        return value
+
+    @property
+    def backup_available(self) -> bool:
+        try:
+            _key = self.backup_key
+        except RuntimeError:
+            return False
+        return True
+
     # The address customers reach the app at, such as http://192.168.1.10 or
     # https://shop.example.com. The guest catalog's QR code points to it (D169).
     public_app_url: str = ""

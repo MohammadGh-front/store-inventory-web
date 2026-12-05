@@ -198,6 +198,12 @@ async def deleted_products(session: AsyncSession) -> str:
 
 
 async def restore_product(session: AsyncSession, product_id: int) -> str:
+    from app.core.backup_locks import BackupBusyError, guard_product_write
+
+    try:
+        await guard_product_write(session)
+    except BackupBusyError:
+        raise CommandError("Backup in progress; retry after it finishes.") from None
     product = (
         await session.scalars(
             select(Product)

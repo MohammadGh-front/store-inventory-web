@@ -2,7 +2,7 @@
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
-> **Status:** P0–P7 complete. Batches 1–26 are complete (D1–D191). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog) is on `main` as `6ba14de` (Incomplete Products page, PR #7) and `d455969` (guest catalog and Settings page, PR #8), completed on 2026-12-01 (D173). The QR code was scanned successfully with a phone on 2026-12-03 (D176); the catalog's local-network testing task is done. P6 (Excel export) is on `main` as `9bfbe32` (PR #10), completed on 2026-12-03 (D177). P7 (Bale notifications) is on `main` as `4df44b7` (PR #12), completed on 2026-12-03 (D178–D181), including an owner-required fix to encrypt the bot token before merge. P8 (server-side backups) requirements batches 24–26 are answered; backend implementation starts next, followed by a separate frontend PR. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
+> **Status:** P0–P7 complete. Batches 1–26 are complete (D1–D191). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog) is on `main` as `6ba14de` (Incomplete Products page, PR #7) and `d455969` (guest catalog and Settings page, PR #8), completed on 2026-12-01 (D173). The QR code was scanned successfully with a phone on 2026-12-03 (D176); the catalog's local-network testing task is done. P6 (Excel export) is on `main` as `9bfbe32` (PR #10), completed on 2026-12-03 (D177). P7 (Bale notifications) is on `main` as `4df44b7` (PR #12), completed on 2026-12-03 (D178–D181), including an owner-required fix to encrypt the bot token before merge. P8 (server-side backups) requirements batches 24–26 are answered; the backend is implemented on `feat/p8-backups` and validated locally and awaiting PR review; the Admin Dashboard and Settings UI follow in a separate PR. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -441,6 +441,12 @@ Rules:
 - **Data versioning:** product change history (audit trail) in the database.
 - **Not done:** backup files are never sent through Bale. There is no user-facing ZIP import/export.
 
+### 8.1 P8 backend operations and API
+
+See [BACKUPS.md](backend/BACKUPS.md) for the Admin API contract, host-directory/key setup, retry and alert behavior, and the stopped-API restore, stability-confirmation, and failed-restore recovery commands. Migration `0006_backups` must be applied through the approved deployment process before the new backend serves writes. No migration or restore has been run against development inventory data during implementation.
+
+The first P8 PR delivers the backend. The Admin Dashboard, backup/S3 sections on Settings, and the Persian product-write retry message are delivered in the second PR (D190).
+
 ## 9. Bale messenger notifications
 
 - Triggered on product **add / edit / delete**, following V2 message rules, and on critical system events: scheduled-backup failure, critically low backup-destination disk space, or exhausted S3-upload retries (rate-limited to one alert per 7 days).
@@ -490,7 +496,7 @@ Rules:
 - [x] **P5: Admin and guest catalog** (merged as `6ba14de`, D166–D167, and `d455969`, D172–D173)**:** Incomplete Products page (first pull request); public guest catalog with its Admin visibility switch and QR code on the Settings page (second pull request). Each Admin setting is built with the feature that uses it (D158), so the Settings page starts with the catalog section only (D168). No user management.
 - [x] **P6: Excel export** (merged as `9bfbe32`, PR #10, D175, D177): role-aware columns on the Products list and Incomplete Products page exports
 - [x] **P7: Bale notifications** (merged as `4df44b7`, PR #12, D178–D181): outbox, Admin settings with an encrypted bot token, graceful skip, no Code or Supplier
-- [ ] **P8: Server-side backups:** requirements batches 24–26 are answered (D183–D191); backend implementation is authorized, followed by a separate frontend PR. Planned scope: scheduler, retention, Admin dashboard, backup and S3 settings (D158), restore procedure.
+- [ ] **P8: Server-side backups:** requirements batches 24–26 are answered (D183–D191). Backend implemented and validated on `feat/p8-backups`, awaiting CI and PR review (D192). The Admin Dashboard and backup/S3 Settings UI follow in the second PR. P8 is not complete until both deliveries and the required verification are done.
 - [ ] **P9: Responsive polish and QA:** compact mobile UI, accessibility, end-to-end tests
 - [ ] **P10: Production deployment:** reverse proxy, TLS, monitoring, operations documentation
 
@@ -613,9 +619,11 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 - P8 requirements batch 26 answered (2026-12-05, D190–D191): deliver backend and frontend as separate PRs; test real encrypted backup/restore round trips with isolated data, mock S3/Bale in CI, and verify a real S3 upload/download manually before production.
 
+- P8 backend built (2026-12-05, D192): archive/restore core, durable backup/S3 workers, Admin APIs, migration, security/concurrency/retry/retention tests, and [operating instructions](backend/BACKUPS.md). 116 backend tests and 77 frontend tests pass; lint/format/type/build checks and the production image build pass. PR review/CI and the frontend delivery remain pending.
+
 ## 13. Pending tasks
 
-- **P8 backend:** implement the approved backup, S3, alerts, Admin APIs, restore CLI, tests, and operating instructions as the first P8 PR (D190–D191), then deliver the frontend in a second PR.
+- **P8 backend delivery:** review the validated `feat/p8-backups` backend PR (D192), then deliver the Admin Dashboard and backup/S3 Settings UI in a second PR. See [backend operating instructions](backend/BACKUPS.md) before an owner-approved migration/deployment.
 - **On every other installation (the owner's development machine is done):** run `docker compose exec backend alembic upgrade head` (migration `0004_app_settings`), set `PUBLIC_APP_URL` in `.env`, and restart the backend.
 - **For P9:** the guest catalog loads the whole app's script (about 160 kB compressed). Split it into its own bundle if customers' phones load it slowly.
 - **For P10:** limit the request rate of `/api/public/` in nginx. The public catalog search needs no login, so the reverse proxy must protect it from being flooded.
@@ -660,7 +668,7 @@ The P8 requirements batch 24 (creating consistent encrypted backups) is answered
 
 The P8 requirements batch 25 (restore safety) is answered in D187–D189: the API is stopped throughout restore and verification; the safety archive remains protected indefinitely until explicit Developer stability confirmation; a failed restore never triggers automatic rollback.
 
-The P8 requirements batch 26 (delivery and validation) is answered in D190–D191. All P8 question batches are complete; backend implementation may start under the recorded decisions.
+The P8 requirements batch 26 (delivery and validation) is answered in D190–D191. All P8 question batches are complete; the implemented backend is recorded in D192.
 
 ## 15. Decisions log
 
@@ -855,9 +863,9 @@ The P8 requirements batch 26 (delivery and validation) is answered in D190–D19
 | D187 | P8 batch 25, restore downtime (2026-12-05): completely stop the backend API during Developer-only restore to prevent corruption and race conditions. Use a separate temporary CLI container with PostgreSQL still running; keep the app unavailable until restore and verification finish. This selects the stopped-API option in D62/D66. |
 | D188 | P8 batch 25, safety-backup retention (2026-12-05): protect the pre-restore safety backup from automatic deletion indefinitely, including beyond 30 days, until the Developer explicitly confirms the restored system is stable through a CLI command. Confirmation releases the hold; automatic deletion still requires a successful restore and expiry of the original 30-day minimum from restore execution. This makes the stability condition in D95 explicit; elapsed time alone is insufficient. |
 | D189 | P8 batch 25, failed restore (2026-12-05): keep the API stopped and perform no automatic rollback. Preserve both the pre-restore safety backup and the failure report so the Developer can investigate the root cause and take manual recovery action. |
-
 | D190 | P8 batch 26, delivery (2026-12-05): deliver two PRs. First the backend (backups, S3, alerts, Admin APIs, restore CLI, tests, and operating instructions), then the Admin Dashboard and Settings UI. Separate reviews keep this complex work manageable. |
 | D191 | P8 batch 26, validation (2026-12-05): automated tests must perform real GnuPG-encrypted backup/restore round trips with an isolated test database and temporary media/archive directories. Mock S3 and Bale requests in CI. Complete a manual real S3 upload/download test before production (P10). |
+| D192 | P8 backend implementation (2026-12-05), on `feat/p8-backups`. Added durable backup records and S3 outbox (`0006_backups`), Admin-only `/api/backups` job/download/settings/retry-upload endpoints, GnuPG AES-256 archives with bounded safe extraction and manifest hashes, PostgreSQL locks for consistent snapshots, scheduled/manual retry budgets, independent S3 delivery and retention, critical Bale alerts and single recovery notifications, and the Developer-only `backup.py` CLI. A shared/exclusive filesystem interlock also prevents API/restore overlap if a PostgreSQL connection drops. Restore safety journals and encrypted-credential metadata sidecars live outside the database; an older database restore cannot erase retention holds, and the local catalog can be reconciled with valid archives. Existing writes drain for up to 30 seconds; a stalled write fails that backup attempt safely. Workers use dedicated pinned connections and finish active work at shutdown. New backup environment variables are documented in `.env.example`; production tooling includes GnuPG and PostgreSQL 16 clients. Backend CI is pinned to Ubuntu 24.04 because `ubuntu-latest` moved to 26.04, whose default apt repositories lack PostgreSQL 16 clients. Local validation: 116 backend tests and 77 frontend tests pass; CI-equivalent lint/format/type/build checks pass; the production image builds, and non-root UID 10001 can run GnuPG and the filesystem interlock. PR review and CI are pending. No development/production inventory migration, live restore, real S3 call, or real Bale message was performed. The frontend and Persian retry message remain the second P8 PR (D190). |
 
 ## 16. Instructions for the next agent
 
@@ -881,7 +889,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** implement the approved P8 backend on `feat/p8-backups`, deliver its own PR with passing CI, then deliver the Admin Dashboard and Settings UI in a second PR (D190–D191).
+**Current next step:** review the P8 backend PR and its CI results, merge only with passing CI under §4.4, then deliver the Admin Dashboard and Settings UI in a second PR (D190–D192).
 
 ## License
 

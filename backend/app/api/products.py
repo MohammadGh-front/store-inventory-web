@@ -4,6 +4,7 @@ Role rules come from `app.core.policy`: responses pass through `strip_hidden`, a
 write that names a hidden field is refused as a whole (D126).
 """
 
+from collections.abc import AsyncIterator
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -18,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps import SessionDep, SettingsDep, api_error, require
 from app.core import bale, jalali
 from app.core.app_settings import CATALOG_ENABLED, get_flag
+from app.core.backup_locks import BackupBusyError, guard_product_write, image_mutation
 from app.core.config import Settings
 from app.core.export import build_workbook
 from app.core.images import (
@@ -53,7 +55,25 @@ HistoryReader = Annotated[User, Depends(require(Action.HISTORY_READ))]
 IncompleteReader = Annotated[User, Depends(require(Action.INCOMPLETE_PRODUCTS))]
 Exporter = Annotated[User, Depends(require(Action.PRODUCT_EXPORT))]
 
+
+async def _image_write(_: Writer, settings: SettingsDep) -> AsyncIterator[None]:
+    try:
+        async with image_mutation(settings):
+            yield
+    except BackupBusyError:
+        raise api_error(503, "backup_in_progress", retry_after_seconds=30) from None
+
+
+ImageGuard = Annotated[None, Depends(_image_write)]
+
 _XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+async def _allow_write(session: AsyncSession) -> None:
+    try:
+        await guard_product_write(session)
+    except BackupBusyError:
+        raise api_error(503, "backup_in_progress", retry_after_seconds=30) from None
 
 
 def _xlsx_response(products: list[Product], role: Role) -> Response:
@@ -430,6 +450,7 @@ async def public_products(
 async def create_product(
     body: ProductCreate, user: Writer, session: SessionDep, settings: SettingsDep
 ) -> dict[str, Any]:
+    await _allow_write(session)
     role = Role(user.role)
     product = Product(version=1)
     # A new product has no prices yet, so every price that is sent gets a date.
@@ -456,6 +477,7 @@ async def update_product(
     session: SessionDep,
     settings: SettingsDep,
 ) -> dict[str, Any]:
+    await _allow_write(session)
     role = Role(user.role)
     product = await _get_product(session, product_id, lock=True)
     if product.version != body.version:
@@ -479,6 +501,7 @@ async def delete_product(
     product_id: int, user: Deleter, session: SessionDep, settings: SettingsDep
 ) -> None:
     """Soft delete (D139): the row, image file, and history stay; only the CLI restores."""
+    await _allow_write(session)
     product = await _get_product(session, product_id, lock=True)
     product.deleted_at = product.updated_at = now_utc()
     _record(session, product, user, "deleted")
@@ -523,9 +546,15 @@ async def _set_image(
 
 @router.put("/products/{product_id}/image")
 async def upload_image(
-    product_id: int, request: Request, user: Writer, session: SessionDep, settings: SettingsDep
+    product_id: int,
+    request: Request,
+    user: Writer,
+    session: SessionDep,
+    settings: SettingsDep,
+    _guard: ImageGuard,
 ) -> dict[str, Any]:
     """The request body is the image file itself (JPEG, PNG, or WebP, at most 5 MB)."""
+    await _allow_write(session)
     data = await _read_image(request)
     product = await _get_product(session, product_id, lock=True)
     media_dir = Path(settings.media_dir)
@@ -539,8 +568,13 @@ async def upload_image(
 
 @router.delete("/products/{product_id}/image")
 async def delete_image(
-    product_id: int, user: Writer, session: SessionDep, settings: SettingsDep
+    product_id: int,
+    user: Writer,
+    session: SessionDep,
+    settings: SettingsDep,
+    _guard: ImageGuard,
 ) -> dict[str, Any]:
+    await _allow_write(session)
     product = await _get_product(session, product_id, lock=True)
     if product.image:
         await _set_image(session, settings, product, user, None, Path(settings.media_dir))

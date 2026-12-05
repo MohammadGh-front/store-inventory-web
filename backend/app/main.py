@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
@@ -5,14 +6,19 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app import __version__
 from app.api.auth import router as auth_router
+from app.api.backups import router as backups_router
 from app.api.bale_outbox import router as bale_outbox_router
 from app.api.health import router as health_router
 from app.api.products import router as products_router
 from app.api.settings import router as settings_router
-from app.core.scheduler import start_scheduler
+from app.core import backup_restore
+from app.core.config import get_settings
+from app.core.scheduler import finish_jobs, start_scheduler
 from app.db.session import dispose_engine
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -23,11 +29,24 @@ _CHARACTER_NOT_IN_REPERTOIRE = "22021"  # PostgreSQL error code
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    scheduler = start_scheduler()
+    settings = get_settings()
+    presence_engine = create_async_engine(settings.database_url, poolclass=NullPool)
     try:
-        yield
+        async with (
+            presence_engine.connect() as connection,
+            backup_restore.api_presence(connection, settings),
+        ):
+            scheduler = start_scheduler()
+            try:
+                yield
+            finally:
+                scheduler.shutdown(wait=False)
+                # AsyncIOScheduler schedules its shutdown callback on the loop.
+                # Let it cancel pending wrappers before taking the active-job snapshot.
+                await asyncio.sleep(0)
+                await finish_jobs()
     finally:
-        scheduler.shutdown(wait=False)
+        await presence_engine.dispose()
         await dispose_engine()
 
 
@@ -73,6 +92,7 @@ def create_app() -> FastAPI:
     application.include_router(products_router)
     application.include_router(settings_router)
     application.include_router(bale_outbox_router)
+    application.include_router(backups_router)
     return application
 
 

@@ -6,6 +6,7 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: 0,
+  maxFailures: process.env.CI ? 1 : undefined,
   timeout: 60000,
   expect: { timeout: 15000 },
   reporter: [['list'], ['html', { open: 'never' }]],

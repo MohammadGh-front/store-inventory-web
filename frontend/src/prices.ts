@@ -3,12 +3,12 @@ export type Price = (typeof PRICES)[number]
 
 export const priceLabels: Record<Price, string> = {
   purchase: 'قیمت خرید',
-  retail: 'قیمت خرده‌فروشی',
-  wholesale: 'قیمت عمده‌فروشی',
+  retail: 'قیمت تک',
+  wholesale: 'قیمت عمده',
 }
 
 export const priceShortLabels: Record<Price, string> = {
   purchase: 'خرید',
-  retail: 'خرده‌فروشی',
-  wholesale: 'عمده‌فروشی',
+  retail: 'تک',
+  wholesale: 'عمده',
 }

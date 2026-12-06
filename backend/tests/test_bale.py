@@ -62,8 +62,8 @@ def test_add_message_matches_the_approved_template() -> None:
     lines = message.splitlines()
     assert lines[0] == "➕ محصول جدید ثبت شد"
     assert lines[1] == "👤 کاربر: علی رضایی (کارمند)"
-    assert lines[2] == "📦 نام کالا: شیر کم چرب"
-    assert lines[3] == "💰 قیمت خرده‌فروشی: 52,000 تومان"
+    assert lines[2] == "📦 نام محصول: شیر کم چرب"
+    assert lines[3] == "💰 قیمت تک: 52,000 تومان"
     assert lines[4].startswith("⏰ زمان: ")
 
 
@@ -73,7 +73,7 @@ def test_delete_message_matches_the_approved_template() -> None:
     lines = message.splitlines()
     assert lines[0] == "🗑️ محصول حذف شد"
     assert lines[1] == "👤 کاربر: علی رضایی (مدیر)"
-    assert lines[2] == "📦 نام کالا: شیر کم چرب"
+    assert lines[2] == "📦 نام محصول: شیر کم چرب"
     assert lines[3].startswith("⏰ زمان: ")
 
 
@@ -83,7 +83,7 @@ def test_edit_message_describes_the_price_change() -> None:
     assert message is not None
     lines = message.splitlines()
     assert lines[0] == "✏️ محصول ویرایش شد"
-    assert lines[3] == "📝 تغییرات: قیمت خرده‌فروشی از 48000 به 52000 تغییر یافت"
+    assert lines[3] == "📝 تغییرات: قیمت تک از 48000 به 52000 تغییر یافت"
 
 
 def test_edit_message_never_mentions_code_or_supplier() -> None:
@@ -127,7 +127,7 @@ def test_create_update_delete_each_enqueue_a_bale_message(client: TestClient, db
     patch(client, product["id"], version=1, retail_price=60000)
     rows = outbox_rows(db)
     assert len(rows) == 2
-    assert "قیمت خرده‌فروشی از 52000 به 60000 تغییر یافت" in rows[1].payload["text"]
+    assert "قیمت تک از 52000 به 60000 تغییر یافت" in rows[1].payload["text"]
 
     assert client.delete(f"{PRODUCTS}/{product['id']}").status_code == 204
     rows = outbox_rows(db)

@@ -211,15 +211,17 @@ describe('تنظیمات پشتیبان', () => {
   })
 })
 
-it('در هنگام پشتیبان‌گیری، پیام فارسی را نشان می‌دهد و ورودی کالا را نگه می‌دارد', async () => {
+it('در هنگام پشتیبان‌گیری، پیام فارسی را نشان می‌دهد و ورودی محصول را نگه می‌دارد', async () => {
   serve({
     ...me,
     'POST /products': { status: 503, data: { detail: { code: 'backup_in_progress' } } },
   })
   renderApp('/products/new')
-  fireEvent.change(await screen.findByLabelText('نام کالا'), { target: { value: 'کالای آزمایشی' } })
-  fireEvent.change(screen.getByLabelText('قیمت خرده‌فروشی (تومان)'), { target: { value: '۵۰۰' } })
+  fireEvent.change(await screen.findByLabelText('نام محصول'), {
+    target: { value: 'محصول آزمایشی' },
+  })
+  fireEvent.change(screen.getByLabelText('قیمت تک'), { target: { value: '۵۰۰' } })
   fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(BACKUP_IN_PROGRESS_MESSAGE)
-  expect(screen.getByLabelText('نام کالا')).toHaveValue('کالای آزمایشی')
+  expect(screen.getByLabelText('نام محصول')).toHaveValue('محصول آزمایشی')
 })

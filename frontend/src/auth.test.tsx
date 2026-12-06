@@ -16,6 +16,19 @@ function submitLogin(username = 'ali', password = 'Passw0rd') {
 const error = (status: number, detail: object): Reply => ({ status, data: { detail } })
 
 describe('ورود', () => {
+  it('روی خطای موقت بررسی نشست، ورود دوباره نمی‌خواهد و امکان تلاش دوباره دارد', async () => {
+    let restored = false
+    serve({
+      'GET /auth/me': () => (restored ? { status: 200, data: staff } : { status: 503 }),
+      'GET /products': { status: 200, data: { items: [], next_cursor: null } },
+    })
+    renderAt('/products')
+    expect(await screen.findByRole('heading', { name: 'ارتباط با سرور' })).toBeVisible()
+    expect(screen.queryByLabelText('رمز عبور')).not.toBeInTheDocument()
+    restored = true
+    fireEvent.click(screen.getByRole('button', { name: 'تلاش دوباره' }))
+    expect(await screen.findByRole('heading', { name: 'محصولات', level: 1 })).toBeVisible()
+  })
   it('بازدیدکننده واردنشده را به صفحه ورود می‌برد و پس از ورود به همان صفحه برمی‌گرداند', async () => {
     let body: unknown
     serve({
@@ -35,7 +48,7 @@ describe('ورود', () => {
 
     submitLogin()
 
-    expect(await screen.findByRole('heading', { name: 'کالاها', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'محصولات', level: 1 })).toBeInTheDocument()
     expect(body).toEqual({ username: 'ali', password: 'Passw0rd' })
     expect(screen.getByRole('link', { name: 'پروفایل کاربر، علی رضایی' })).toBeInTheDocument()
   })
@@ -89,13 +102,13 @@ describe('دسترسی بر اساس نقش', () => {
     const bottom = within(screen.getByRole('navigation', { name: 'ناوبری پایین' }))
     expect(bottom.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'داشبورد',
-      'کالاها',
+      'محصولات',
     ])
     expect(screen.queryByRole('navigation', { name: 'مدیریت سیستم' })).not.toBeInTheDocument()
-    for (const hidden of ['تنظیمات', 'کالاهای ناقص', 'پشتیبان‌گیری', 'صف پیام‌های بله']) {
+    for (const hidden of ['تنظیمات', 'محصولات ناقص', 'پشتیبان‌گیری', 'صف پیام‌های بله']) {
       expect(screen.queryByRole('link', { name: hidden })).not.toBeInTheDocument()
     }
-    expect(screen.getAllByRole('link', { name: 'افزودن کالا' })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: 'افزودن محصول' })).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: 'باز کردن منوی کاربری' }))
     const drawer = within(screen.getByRole('dialog'))
@@ -130,8 +143,8 @@ describe('دسترسی بر اساس نقش', () => {
     const bottom = within(screen.getByRole('navigation', { name: 'ناوبری پایین' }))
     expect(bottom.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'داشبورد',
-      'کالاها',
-      'کالاهای ناقص',
+      'محصولات',
+      'محصولات ناقص',
       'تنظیمات',
     ])
   })
@@ -155,7 +168,7 @@ describe('تغییر رمز عبور', () => {
       await screen.findByText('برای ادامه باید رمز عبور موقت خود را تغییر دهید.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'کالاها' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'محصولات' })).not.toBeInTheDocument()
 
     fill('رمز عبور موقت', 'Passw0rd')
     fill('رمز عبور جدید', 'Newpass123')
@@ -168,7 +181,7 @@ describe('تغییر رمز عبور', () => {
     fireEvent.click(screen.getByRole('button', { name: 'تغییر رمز عبور' }))
 
     // The page the user first asked for opens once the password is changed (D133).
-    expect(await screen.findByRole('heading', { name: 'کالاها', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'محصولات', level: 1 })).toBeInTheDocument()
     expect(body).toEqual({ current_password: 'Passw0rd', new_password: 'Newpass123' })
   })
 

@@ -13,12 +13,14 @@ export interface User {
 
 export type AuthState =
   | { status: 'loading' }
+  | { status: 'unavailable' }
   // `signedOut` is true after an explicit logout, so login does not return to the old page.
   | { status: 'anonymous'; signedOut: boolean }
   | { status: 'authenticated'; user: User }
 
 export interface AuthValue {
   state: AuthState
+  retrySession: () => void
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>

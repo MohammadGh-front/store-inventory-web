@@ -15,10 +15,6 @@ export function faPrice(amount: number | null | undefined): string {
   return amount == null ? EMPTY : number.format(amount)
 }
 
-export function toman(amount: number | null | undefined): string {
-  return amount == null ? EMPTY : `${number.format(amount)} تومان`
-}
-
 /** A Jalali date from the API (`1405/09/09`) in Persian digits. */
 export function faDate(date: string | null | undefined): string {
   return date ? faDigits(date) : EMPTY

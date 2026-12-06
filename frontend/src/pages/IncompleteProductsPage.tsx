@@ -22,11 +22,11 @@ export function IncompleteProductsPage() {
     <section>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold leading-tight lg:text-3xl">کالاهای ناقص</h1>
+          <h1 className="text-2xl font-bold leading-tight lg:text-3xl">محصولات ناقص</h1>
           <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-text-dark">
             {query.isSuccess && total > 0
-              ? `${faDigits(String(total))} کالا کد یا تأمین‌کننده ندارد.`
-              : 'کالاهایی که کد یا تأمین‌کننده ندارند.'}
+              ? `${faDigits(String(total))} محصول کد یا تأمین‌کننده ندارد.`
+              : 'محصولاتی که کد یا تأمین‌کننده ندارند.'}
           </p>
         </div>
         <button
@@ -48,13 +48,13 @@ export function IncompleteProductsPage() {
       {query.isPending ? (
         <>
           <p role="status" className="sr-only">
-            در حال بارگذاری کالاها…
+            در حال بارگذاری محصولات…
           </p>
           <Skeleton />
         </>
       ) : query.isError ? (
         <div role="alert" className="form-error mt-6 flex flex-wrap items-center gap-3">
-          <span>فهرست کالاهای ناقص بارگذاری نشد.</span>
+          <span>فهرست محصولات ناقص بارگذاری نشد.</span>
           <button
             type="button"
             onClick={() => void query.refetch()}
@@ -71,7 +71,7 @@ export function IncompleteProductsPage() {
             aria-hidden="true"
           />
           <p className="text-sm leading-7 text-slate-600 dark:text-text-dark">
-            همه کالاها کد و تأمین‌کننده دارند.
+            همه محصولات کد و تأمین‌کننده دارند.
           </p>
         </div>
       ) : (

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator
@@ -30,6 +31,7 @@ class Settings(BaseSettings):
     lockout_minutes: int = Field(default=15, gt=0)
     # Keep true everywhere except plain-HTTP development from another device on the LAN.
     cookie_secure: bool = True
+    cookie_samesite: Literal["lax", "strict"] = "lax"
     # Product images. A persistent volume in Compose; included in backups.
     media_dir: str = "/data/media"
     # Developer-only backup paths and limits. Missing key disables backup creation,

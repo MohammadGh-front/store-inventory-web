@@ -8,6 +8,7 @@ import { PullToRefresh } from '../components/PullToRefresh'
 import { faDigits, faPrice } from '../format'
 import { addProductPage } from '../navigation'
 import { exportProducts, PRICES, priceShortLabels, useProducts } from '../products'
+import { searchAllowed, SEARCH_HINT } from '../search'
 
 const panel =
   'mt-6 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal'
@@ -47,10 +48,11 @@ export function ProductsPage() {
   const [text, setText] = useState(search)
   const [voiceProblem, setVoiceProblem] = useState<VoiceProblem | null>(null)
   const query = useProducts(search)
+  const shortSearch = !searchAllowed(text) || !searchAllowed(search)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
   const exportMutation = useMutation({ mutationFn: () => exportProducts(search) })
 
-  // When something else changes the address (the «کالاها» link clears it, the back button
+  // When something else changes the address (the «محصولات» link clears it, the back button
   // restores it), the box follows. A history entry keeps the box's own mark, so a step
   // back or forward is always followed.
   const location = useLocation()
@@ -70,11 +72,11 @@ export function ProductsPage() {
   }, [text, search, setParams])
 
   return (
-    <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
+    <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching || shortSearch}>
       <section>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold leading-tight lg:text-3xl">کالاها</h1>
+            <h1 className="text-2xl font-bold leading-tight lg:text-3xl">محصولات</h1>
             <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-text-dark">
               قیمت‌ها به تومان است.
             </p>
@@ -84,7 +86,7 @@ export function ProductsPage() {
               <button
                 type="button"
                 aria-label="خروجی اکسل"
-                disabled={exportMutation.isPending}
+                disabled={exportMutation.isPending || shortSearch}
                 onClick={() => exportMutation.mutate()}
                 className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
               >
@@ -94,7 +96,7 @@ export function ProductsPage() {
             <button
               type="button"
               aria-label="تازه‌سازی فهرست"
-              disabled={query.isFetching}
+              disabled={query.isFetching || shortSearch}
               onClick={() => void query.refetch()}
               className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
             >
@@ -114,7 +116,7 @@ export function ProductsPage() {
 
         <div role="search" className="mt-4 flex gap-2">
           <label htmlFor="product-search" className="sr-only">
-            جستجوی کالا
+            جستجوی محصول
           </label>
           <input
             id="product-search"
@@ -124,7 +126,7 @@ export function ProductsPage() {
             maxLength={SEARCH_MAX}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder={sees('code') ? 'نام، قیمت، کد یا تأمین‌کننده' : 'نام یا قیمت کالا'}
+            placeholder={sees('code') ? 'نام، قیمت، کد یا تأمین‌کننده' : 'نام یا قیمت محصول'}
             className="field-input"
           />
           <VoiceButton
@@ -143,16 +145,20 @@ export function ProductsPage() {
           </p>
         ) : null}
 
-        {query.isPending ? (
+        {shortSearch ? (
+          <p role="status" className={`${panel} p-6 text-sm`}>
+            {SEARCH_HINT}
+          </p>
+        ) : query.isPending ? (
           <>
             <p role="status" className="sr-only">
-              در حال بارگذاری کالاها…
+              در حال بارگذاری محصولات…
             </p>
             <Skeleton />
           </>
         ) : query.isError ? (
           <div role="alert" className="form-error mt-6 flex flex-wrap items-center gap-3">
-            <span>فهرست کالاها بارگذاری نشد.</span>
+            <span>فهرست محصولات بارگذاری نشد.</span>
             <button
               type="button"
               onClick={() => void query.refetch()}
@@ -169,7 +175,7 @@ export function ProductsPage() {
               aria-hidden="true"
             />
             <p role="status" className="text-sm leading-7 text-slate-600 dark:text-text-dark">
-              کالایی با این جستجو پیدا نشد.
+              محصولی با این جستجو پیدا نشد.
             </p>
           </div>
         ) : products.length === 0 ? (
@@ -180,12 +186,12 @@ export function ProductsPage() {
               aria-hidden="true"
             />
             <p className="text-sm leading-7 text-slate-600 dark:text-text-dark">
-              هنوز کالایی ثبت نشده است.
+              هنوز محصولی ثبت نشده است.
             </p>
             {can(addProductPage.permission) ? (
               <Link to={addProductPage.path} className="add-product mt-5">
                 <Plus size={20} aria-hidden="true" />
-                افزودن کالا
+                افزودن محصول
               </Link>
             ) : null}
           </div>
@@ -231,7 +237,7 @@ export function ProductsPage() {
                 </li>
               ))}
             </ul>
-            {query.hasNextPage ? (
+            {query.hasNextPage && !shortSearch ? (
               <button
                 type="button"
                 disabled={query.isFetchingNextPage}

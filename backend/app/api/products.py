@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
+from sqlalchemy import false as sqlalchemy_false
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -288,9 +289,15 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
     to probe Code or Supplier.
     """
     hidden = hidden_fields(role)
+    words = normalize_name(query).split()
+    if not words:
+        return []
+    if len(words) < 2:
+        # A supplied search needs two words. An omitted/empty q still lists products.
+        return [sqlalchemy_false()]
     name = func.replace(Product.name_normalized, " ", "")
     conditions = []
-    for word in normalize_name(query).split()[:_SEARCH_MAX_WORDS]:
+    for word in words[:_SEARCH_MAX_WORDS]:
         matches: list[ColumnElement[bool]] = [name.contains(word, autoescape=True)]
         if "supplier" not in hidden:
             supplier = func.translate(func.lower(Product.supplier), _FOLD_FROM, _FOLD_TO)

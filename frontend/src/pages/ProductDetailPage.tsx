@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { BACKUP_IN_PROGRESS_MESSAGE, errorDetail } from '../api'
 import { useAuth } from '../auth-context'
-import { EMPTY, faDate, faDateTime, faDigits, toman } from '../format'
+import { EMPTY, faDate, faDateTime, faDigits, faPrice } from '../format'
 import {
   deleteProduct,
   PRICES,
@@ -34,15 +34,15 @@ const fieldLabels: Record<string, string> = {
 
 function historyValue(field: string, value: string | null): string {
   if (value === null) return EMPTY
-  if (field.endsWith('_price')) return toman(Number(value))
+  if (field.endsWith('_price')) return faPrice(Number(value))
   if (field.endsWith('_date')) return faDate(value)
   return field === 'code' ? faDigits(value) : value
 }
 
 function describe(entry: HistoryEntry): string {
-  if (entry.action === 'created') return 'کالا ثبت شد.'
-  if (entry.action === 'deleted') return 'کالا حذف شد.'
-  if (entry.action === 'restored') return 'کالا بازیابی شد.'
+  if (entry.action === 'created') return 'محصول ثبت شد.'
+  if (entry.action === 'deleted') return 'محصول حذف شد.'
+  if (entry.action === 'restored') return 'محصول بازیابی شد.'
   const field = entry.field ?? ''
   const label = fieldLabels[field] ?? field
   if (field === 'image') {
@@ -66,17 +66,17 @@ export function ProductDetailPage() {
   if (query.isPending) {
     return (
       <p role="status" className="text-sm leading-7">
-        در حال بارگذاری کالا…
+        در حال بارگذاری محصول…
       </p>
     )
   }
   if (query.isError) {
     if (errorDetail(query.error).code === 'product_not_found' || Number.isNaN(id)) {
-      return <PlaceholderPage title="کالا پیدا نشد" variant="notFound" />
+      return <PlaceholderPage title="محصول پیدا نشد" variant="notFound" />
     }
     return (
       <div role="alert" className="form-error flex flex-wrap items-center gap-3">
-        <span>کالا بارگذاری نشد.</span>
+        <span>محصول بارگذاری نشد.</span>
         <button type="button" onClick={() => void query.refetch()} className="font-bold underline">
           تلاش دوباره
         </button>
@@ -116,15 +116,16 @@ export function ProductDetailPage() {
         className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-accent-strong dark:text-accent"
       >
         <ArrowRight size={18} aria-hidden="true" />
-        فهرست کالاها
+        فهرست محصولات
       </Link>
       <h1 className="mt-2 text-2xl font-bold leading-tight lg:text-3xl">{product.name}</h1>
+      <p className="mt-2 text-sm text-slate-600 dark:text-text-dark">قیمت‌ها به تومان</p>
 
       {notice === 'image_failed' || notice === 'image_backup_busy' ? (
         <p role="alert" className="form-error mt-4">
           {notice === 'image_backup_busy'
-            ? 'کالا ذخیره شد؛ تغییر تصویر به علت پشتیبان‌گیری انجام نشد. پس از پایان آن، تصویر را از صفحه ویرایش دوباره ثبت کنید.'
-            : 'کالا ذخیره شد، اما تصویر بارگذاری نشد. از صفحه ویرایش دوباره تلاش کنید.'}
+            ? 'محصول ذخیره شد؛ تغییر تصویر به علت پشتیبان‌گیری انجام نشد. پس از پایان آن، تصویر را از صفحه ویرایش دوباره ثبت کنید.'
+            : 'محصول ذخیره شد، اما تصویر بارگذاری نشد. از صفحه ویرایش دوباره تلاش کنید.'}
         </p>
       ) : null}
 
@@ -146,7 +147,7 @@ export function ProductDetailPage() {
           )}
         </div>
 
-        <div>
+        <div className="min-w-0">
           <dl className={`${card} divide-y divide-slate-200 dark:divide-text-dark/15`}>
             {/* Code and Supplier exist only for accounts that may see them. */}
             {sees('code') ? (
@@ -160,7 +161,9 @@ export function ProductDetailPage() {
             {sees('supplier') ? (
               <div className="flex items-center justify-between gap-4 px-5 py-4">
                 <dt className="text-sm text-slate-600 dark:text-text-dark">تأمین‌کننده</dt>
-                <dd className="text-sm font-bold">{product.supplier ?? EMPTY}</dd>
+                <dd className="min-w-0 flex-1 text-end text-sm font-bold [overflow-wrap:anywhere]">
+                  {product.supplier ?? EMPTY}
+                </dd>
               </div>
             ) : null}
             {PRICES.map((price) => (
@@ -168,7 +171,7 @@ export function ProductDetailPage() {
                 <dt className="text-sm text-slate-600 dark:text-text-dark">{priceLabels[price]}</dt>
                 <dd className="text-end">
                   <span className="block text-sm font-bold">
-                    {toman(product[`${price}_price`])}
+                    {faPrice(product[`${price}_price`])}
                   </span>
                   {product[`${price}_price_date`] ? (
                     <span className="block text-xs leading-6 text-slate-600 dark:text-text-dark">
@@ -200,7 +203,7 @@ export function ProductDetailPage() {
           </div>
           {confirming ? (
             <div role="group" aria-label="تأیید حذف" className="form-error mt-4">
-              <p>این کالا از فهرست حذف شود؟</p>
+              <p>این محصول از فهرست حذف شود؟</p>
               <div className="mt-3 flex gap-3">
                 <button
                   type="button"

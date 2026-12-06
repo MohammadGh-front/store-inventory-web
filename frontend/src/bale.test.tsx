@@ -131,7 +131,7 @@ describe('صف پیام‌های بله', () => {
   const row = (overrides: Partial<OutboxRow> = {}): OutboxRow => ({
     id: '11111111-1111-1111-1111-111111111111',
     event_type: 'product_created',
-    text: '➕ محصول جدید ثبت شد\n📦 نام کالا: شیر',
+    text: '➕ محصول جدید ثبت شد\n📦 نام محصول: شیر',
     status: 'pending',
     retry_count: 0,
     created_at: '2026-12-03T10:00:00+00:00',

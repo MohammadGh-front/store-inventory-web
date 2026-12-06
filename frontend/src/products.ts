@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import { todayJalali } from './jalali'
+import { searchAllowed } from './search'
 
 export { PRICES, priceLabels, priceShortLabels, type Price } from './prices'
 
@@ -61,6 +62,7 @@ export const PRODUCTS_KEY = ['products'] as const
 export function useProducts(search = '') {
   return useInfiniteQuery({
     queryKey: [...PRODUCTS_KEY, 'list', search],
+    enabled: searchAllowed(search),
     queryFn: async ({ pageParam }) =>
       (
         await api.get<ProductPage>('/products', {
@@ -70,7 +72,7 @@ export function useProducts(search = '') {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor,
     // Keep the previous results on screen while the next search loads.
-    placeholderData: keepPreviousData,
+    placeholderData: searchAllowed(search) ? keepPreviousData : undefined,
   })
 }
 

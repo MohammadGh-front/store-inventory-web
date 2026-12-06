@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test'
 export const seedName = 'شیر کم چرب آزمایشی'
 export const headers = { 'X-Requested-With': 'XMLHttpRequest' }
 
-export async function login(page: Page, role = 'admin') {
+export async function login(page: Page, role = 'admin', origin?: string) {
   // Verify readiness through the same reverse proxy and real API used by the browser.
   await expect
     .poll(
@@ -17,11 +17,11 @@ export async function login(page: Page, role = 'admin') {
       { timeout: 60000 },
     )
     .toBe(200)
-  await page.goto('/products')
+  await page.goto(origin ? new URL('/products', origin).href : '/products')
   await page.getByLabel('نام کاربری', { exact: true }).fill(`e2e-${role}`)
   await page.getByLabel('رمز عبور', { exact: true }).fill('E2ePassw0rd!')
   await page.getByRole('button', { name: 'ورود', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'کالاها', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'محصولات', exact: true })).toBeVisible()
 }
 
 export async function theme(page: Page, dark: boolean) {

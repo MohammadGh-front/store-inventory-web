@@ -1,6 +1,32 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, errorDetail, setSessionLostHandler } from './api'
 import { notAuthenticated, serve } from './test/server'
+
+afterEach(() => setSessionLostHandler(() => {}))
+
+it.each([503, 403, null])(
+  'keeps the session after transient refresh failure %s and permits retry',
+  async (status) => {
+    const lost = vi.fn()
+    setSessionLostHandler(lost)
+    serve({
+      'GET /auth/me': notAuthenticated,
+      ...(status ? { 'POST /auth/refresh': { status } } : {}),
+    })
+    await expect(api.get('/auth/me')).rejects.toThrow()
+    expect(lost).not.toHaveBeenCalled()
+    let renewed = false
+    serve({
+      'GET /auth/me': () => (renewed ? { status: 200, data: 'restored' } : notAuthenticated),
+      'POST /auth/refresh': () => {
+        renewed = true
+        return { status: 200 }
+      },
+    })
+    expect((await api.get('/auth/me')).data).toBe('restored')
+    expect(lost).not.toHaveBeenCalled()
+  },
+)
 
 describe('کلاینت API', () => {
   it('سرآیند اختصاصی را با هر درخواست می‌فرستد', async () => {

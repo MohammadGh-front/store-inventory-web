@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { AuthProvider } from './AuthProvider'
 import { DateField } from './components/DateField'
-import { faDate, faDigits, faPrice, onlyDigits, toman } from './format'
+import { faDate, faDigits, faPrice, onlyDigits } from './format'
 import { todayJalali } from './jalali'
 import type { HistoryEntry, Product } from './products'
 import { renderApp } from './test/render'
@@ -55,8 +55,8 @@ beforeEach(() => {
 describe('قالب‌بندی', () => {
   it('قیمت و تاریخ را با ارقام فارسی نشان می‌دهد', () => {
     expect(faPrice(52000)).toBe('۵۲٬۰۰۰')
-    expect(toman(1250000)).toBe('۱٬۲۵۰٬۰۰۰ تومان')
-    expect(toman(null)).toBe('—')
+    expect(faPrice(1250000)).toBe('۱٬۲۵۰٬۰۰۰')
+    expect(faPrice(null)).toBe('—')
     expect(faDate('1405/08/15')).toBe('۱۴۰۵/۰۸/۱۵')
     expect(faDate(null)).toBe('—')
     expect(onlyDigits('۵۲٬۰۰۰ تومان')).toBe('52000')
@@ -64,8 +64,8 @@ describe('قالب‌بندی', () => {
   })
 })
 
-describe('فهرست کالاها', () => {
-  it('کالاها را بدون کد برای کارمند نشان می‌دهد و صفحه بعد را بارگذاری می‌کند', async () => {
+describe('فهرست محصولات', () => {
+  it('محصولات را بدون کد برای کارمند نشان می‌دهد و صفحه بعد را بارگذاری می‌کند', async () => {
     const cursors: unknown[] = []
     serve({
       ...me(staff),
@@ -97,7 +97,7 @@ describe('فهرست کالاها', () => {
     expect(screen.queryByRole('button', { name: 'نمایش بیشتر' })).not.toBeInTheDocument()
   })
 
-  it('نشان کد را فقط برای مدیر و فقط برای کالای دارای کد نشان می‌دهد', async () => {
+  it('نشان کد را فقط برای مدیر و فقط برای محصول دارای کد نشان می‌دهد', async () => {
     serve({ ...me(admin), 'GET /products': list(milk, yogurt) })
     renderApp('/products')
 
@@ -125,7 +125,7 @@ describe('فهرست کالاها', () => {
         return ok('fake-xlsx-bytes')
       },
     })
-    renderApp('/products?q=شیر')
+    renderApp('/products?q=شیر%20کم')
 
     await screen.findByText('شیر کم چرب')
     fireEvent.click(screen.getByRole('button', { name: 'خروجی اکسل' }))
@@ -133,7 +133,7 @@ describe('فهرست کالاها', () => {
     await waitFor(() =>
       expect(clicked).toEqual([`products-${todayJalali().replaceAll('/', '-')}.xlsx`]),
     )
-    expect(requests).toEqual([{ q: 'شیر' }])
+    expect(requests).toEqual([{ q: 'شیر کم' }])
   })
 
   it('فهرست خالی و خطای بارگذاری را نشان می‌دهد', async () => {
@@ -141,12 +141,12 @@ describe('فهرست کالاها', () => {
     serve({ ...me(staff), 'GET /products': () => replies.shift() ?? list() })
     renderApp('/products')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('فهرست کالاها بارگذاری نشد.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('فهرست محصولات بارگذاری نشد.')
     fireEvent.click(screen.getByRole('button', { name: 'تلاش دوباره' }))
 
-    expect(await screen.findByText('هنوز کالایی ثبت نشده است.')).toBeInTheDocument()
+    expect(await screen.findByText('هنوز محصولی ثبت نشده است.')).toBeInTheDocument()
     expect(
-      within(screen.getByRole('main')).getByRole('link', { name: 'افزودن کالا' }),
+      within(screen.getByRole('main')).getByRole('link', { name: 'افزودن محصول' }),
     ).toHaveAttribute('href', '/products/new')
   })
 
@@ -168,7 +168,7 @@ describe('فهرست کالاها', () => {
   })
 })
 
-describe('جستجوی کالا', () => {
+describe('جستجوی محصول', () => {
   class FakeRecognition {
     static last: FakeRecognition
     lang = ''
@@ -190,7 +190,7 @@ describe('جستجوی کالا', () => {
     }
   }
 
-  const box = () => screen.getByRole('searchbox', { name: 'جستجوی کالا' })
+  const box = () => screen.getByRole('searchbox', { name: 'جستجوی محصول' })
 
   afterEach(() => vi.unstubAllGlobals())
 
@@ -199,23 +199,23 @@ describe('جستجوی کالا', () => {
     serve({ ...me(staff), 'GET /products': searchable(searches, milk, yogurt) })
     renderApp('/products')
     await screen.findByText('ماست')
-    expect(box()).toHaveAttribute('placeholder', 'نام یا قیمت کالا')
+    expect(box()).toHaveAttribute('placeholder', 'نام یا قیمت محصول')
     // This browser has no speech recognition, so there is no microphone button (D92).
     expect(screen.queryByRole('button', { name: 'جستجوی صوتی' })).not.toBeInTheDocument()
 
     fireEvent.change(box(), { target: { value: 'ش' } })
-    fireEvent.change(box(), { target: { value: ' شیر ' } })
+    fireEvent.change(box(), { target: { value: ' شیر کم ' } })
 
     await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
     expect(screen.getByText('شیر کم چرب')).toBeInTheDocument()
-    expect(searches).toEqual([undefined, 'شیر']) // one request, after the typing stopped
+    expect(searches).toEqual([undefined, 'شیر کم']) // one request, after the typing stopped
 
-    fireEvent.change(box(), { target: { value: 'پنیر' } })
-    expect(await screen.findByText('کالایی با این جستجو پیدا نشد.')).toBeInTheDocument()
-    expect(screen.queryByText('هنوز کالایی ثبت نشده است.')).not.toBeInTheDocument()
+    fireEvent.change(box(), { target: { value: 'پنیر تازه' } })
+    expect(await screen.findByText('محصولی با این جستجو پیدا نشد.')).toBeInTheDocument()
+    expect(screen.queryByText('هنوز محصولی ثبت نشده است.')).not.toBeInTheDocument()
 
-    // The «کالاها» link shows the whole list again and empties the box.
-    fireEvent.click(screen.getAllByRole('link', { name: 'کالاها' })[0]!)
+    // The «محصولات» link shows the whole list again and empties the box.
+    fireEvent.click(screen.getAllByRole('link', { name: 'محصولات' })[0]!)
     expect(await screen.findByText('ماست')).toBeInTheDocument()
     expect(box()).toHaveValue('')
   })
@@ -241,33 +241,34 @@ describe('جستجوی کالا', () => {
       </MemoryRouter>,
     )
     await screen.findByText('ماست')
-    fireEvent.change(box(), { target: { value: 'شیر' } })
+    fireEvent.change(box(), { target: { value: 'شیر کم' } })
     await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
-    fireEvent.click(screen.getAllByRole('link', { name: 'کالاها' })[0]!)
+    fireEvent.click(screen.getAllByRole('link', { name: 'محصولات' })[0]!)
     expect(await screen.findByText('ماست')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'بازگشت مرورگر' }))
 
-    await waitFor(() => expect(box()).toHaveValue('شیر'))
+    await waitFor(() => expect(box()).toHaveValue('شیر کم'))
     await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
     // The box and the address agree, so no delayed search undoes the step back.
     await new Promise((resolve) => setTimeout(resolve, 400))
-    expect(box()).toHaveValue('شیر')
+    expect(box()).toHaveValue('شیر کم')
     expect(screen.queryByText('ماست')).not.toBeInTheDocument()
   })
 
   it('جستجوی نشانی صفحه را در کادر نشان می‌دهد و راهنمای مدیر کد را هم نام می‌برد', async () => {
     const searches: unknown[] = []
     serve({ ...me(admin), 'GET /products': searchable(searches, milk, yogurt) })
-    renderApp('/products?q=ماست')
+    renderApp('/products?q=شیر%20کم')
 
-    expect(await screen.findByText('ماست')).toBeInTheDocument()
-    expect(box()).toHaveValue('ماست')
+    expect(await screen.findByText('شیر کم چرب')).toBeInTheDocument()
+    expect(box()).toHaveValue('شیر کم')
     expect(box()).toHaveAttribute('placeholder', 'نام، قیمت، کد یا تأمین‌کننده')
-    expect(searches).toEqual(['ماست'])
+    expect(searches).toEqual(['شیر کم'])
   })
 
   it('گفتار را در کادر می‌نویسد و بی‌درنگ جستجو می‌کند', async () => {
+    vi.stubGlobal('isSecureContext', true)
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     const searches: unknown[] = []
     serve({ ...me(staff), 'GET /products': searchable(searches, milk, yogurt) })
@@ -278,26 +279,27 @@ describe('جستجوی کالا', () => {
     expect(FakeRecognition.last.lang).toBe('fa-IR')
     expect(screen.getByRole('button', { name: 'توقف جستجوی صوتی' })).toBeInTheDocument()
     act(() => {
-      FakeRecognition.last.onresult?.({ results: [[{ transcript: 'شیر' }]] })
+      FakeRecognition.last.onresult?.({ results: [[{ transcript: 'شیر کم' }]] })
       FakeRecognition.last.onend?.()
     })
 
-    expect(box()).toHaveValue('شیر')
+    expect(box()).toHaveValue('شیر کم')
     await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
-    expect(searches).toEqual([undefined, 'شیر'])
+    expect(searches).toEqual([undefined, 'شیر کم'])
     expect(screen.getByRole('button', { name: 'جستجوی صوتی' })).toBeInTheDocument()
 
     // A long sentence is cut to what the search accepts, like typed text.
     fireEvent.click(screen.getByRole('button', { name: 'جستجوی صوتی' }))
     act(() => {
-      FakeRecognition.last.onresult?.({ results: [[{ transcript: 'ب'.repeat(150) }]] })
+      FakeRecognition.last.onresult?.({ results: [[{ transcript: 'ب '.repeat(75) }]] })
       FakeRecognition.last.onend?.()
     })
-    expect(box()).toHaveValue('ب'.repeat(100))
-    await waitFor(() => expect(searches.at(-1)).toBe('ب'.repeat(100)))
+    expect(box()).toHaveValue('ب '.repeat(50))
+    await waitFor(() => expect(searches.at(-1)).toBe('ب '.repeat(50)))
   })
 
   it('اگر میکروفون اجازه نداشته باشد پیام می‌دهد و جستجوی متنی می‌ماند', async () => {
+    vi.stubGlobal('isSecureContext', true)
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     serve({ ...me(staff), 'GET /products': searchable([], milk, yogurt) })
     renderApp('/products')
@@ -312,7 +314,7 @@ describe('جستجوی کالا', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '⚠️ دسترسی به میکروفون داده نشد. لطفاً از جستجوی متنی استفاده کنید.',
     )
-    fireEvent.change(box(), { target: { value: 'شیر' } })
+    fireEvent.change(box(), { target: { value: 'شیر کم' } })
     await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
 
     // A new attempt clears the old message; silence is not reported as a problem.
@@ -326,12 +328,12 @@ describe('جستجوی کالا', () => {
   })
 })
 
-describe('کالاهای ناقص', () => {
+describe('محصولات ناقص', () => {
   const noCode: Product = { ...milk, id: 2, name: 'ماست', code: null }
   const noSupplier: Product = { ...milk, id: 3, name: 'پنیر', supplier: null }
   const neither: Product = { ...milk, id: 4, name: 'دوغ', code: null, supplier: null }
 
-  it('کمبود هر کالا را نشان می‌دهد و پس از تکمیل در فرم ویرایش به همین فهرست برمی‌گردد', async () => {
+  it('کمبود هر محصول را نشان می‌دهد و پس از تکمیل در فرم ویرایش به همین فهرست برمی‌گردد', async () => {
     let remaining = [noCode, neither]
     const bodies: unknown[] = []
     serve({
@@ -347,7 +349,7 @@ describe('کالاهای ناقص', () => {
     })
     renderApp('/incomplete-products')
 
-    expect(await screen.findByText('۲ کالا کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(await screen.findByText('۲ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
     const row = screen.getByText('ماست').closest('li')!
     expect(within(row).getByText('بدون کد')).toBeInTheDocument()
     expect(within(row).queryByText('بدون تأمین‌کننده')).not.toBeInTheDocument()
@@ -356,7 +358,7 @@ describe('کالاهای ناقص', () => {
     expect(within(other).getByText('بدون تأمین‌کننده')).toBeInTheDocument()
 
     fireEvent.click(within(row).getByRole('link', { name: 'تکمیل ماست' }))
-    expect(await screen.findByLabelText('نام کالا')).toHaveValue('ماست')
+    expect(await screen.findByLabelText('نام محصول')).toHaveValue('ماست')
     expect(screen.getByRole('link', { name: 'بستن' })).toHaveAttribute(
       'href',
       '/incomplete-products',
@@ -364,7 +366,7 @@ describe('کالاهای ناقص', () => {
     fill('کد', '77')
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
-    expect(await screen.findByText('۱ کالا کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(await screen.findByText('۱ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
     expect(screen.queryByText('ماست')).not.toBeInTheDocument()
     expect(bodies).toEqual([{ code: 77, version: 3 }])
   })
@@ -386,15 +388,15 @@ describe('کالاهای ناقص', () => {
     fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
     const row = (await screen.findByText('پنیر')).closest('li')!
     expect(within(row).getByText('بدون تأمین‌کننده')).toBeInTheDocument()
-    expect(screen.getByText('۲ کالا کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(screen.getByText('۲ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
 
     empty = true
     await act(() => queryClient.resetQueries())
-    expect(await screen.findByText('همه کالاها کد و تأمین‌کننده دارند.')).toBeInTheDocument()
+    expect(await screen.findByText('همه محصولات کد و تأمین‌کننده دارند.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /تکمیل/ })).not.toBeInTheDocument()
   })
 
-  it('خروجی اکسل کالاهای ناقص را دانلود می‌کند (D175)', async () => {
+  it('خروجی اکسل محصولات ناقص را دانلود می‌کند (D175)', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:export')
     URL.revokeObjectURL = vi.fn()
     const clicked: string[] = []
@@ -424,7 +426,7 @@ describe('کالاهای ناقص', () => {
   })
 })
 
-describe('جزئیات کالا', () => {
+describe('جزئیات محصول', () => {
   const history: HistoryEntry[] = [
     {
       id: 3,
@@ -464,8 +466,8 @@ describe('جزئیات کالا', () => {
     renderApp('/products/1')
 
     expect(await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })).toBeVisible()
-    expect(document.title).toBe('جزئیات کالا | موجودی فروشگاه')
-    expect(screen.getByText(toman(52000))).toBeInTheDocument()
+    expect(document.title).toBe('جزئیات محصول | موجودی فروشگاه')
+    expect(screen.getByText(faPrice(52000))).toBeInTheDocument()
     expect(screen.getByText('۱۴۰۵/۰۸/۱۵')).toBeInTheDocument()
     expect(screen.getByText('بدون تصویر')).toBeInTheDocument()
     expect(screen.queryByText('کد')).not.toBeInTheDocument()
@@ -473,9 +475,9 @@ describe('جزئیات کالا', () => {
 
     const entries = within(await screen.findByRole('list')).getAllByRole('listitem')
     expect(entries.map((entry) => entry.querySelector('p')?.textContent)).toEqual([
-      'کالا بازیابی شد.',
-      `قیمت خرده‌فروشی: از ${toman(50000)} به ${toman(52000)}`,
-      'کالا ثبت شد.',
+      'محصول بازیابی شد.',
+      `قیمت تک: از ${faPrice(50000)} به ${faPrice(52000)}`,
+      'محصول ثبت شد.',
     ])
     expect(entries[0]).toHaveTextContent('توسعه‌دهنده')
     expect(entries[1]).toHaveTextContent('علی رضایی')
@@ -510,7 +512,7 @@ describe('جزئیات کالا', () => {
     fireEvent.click(screen.getByRole('button', { name: 'حذف' }))
     fireEvent.click(screen.getByRole('button', { name: 'بله، حذف شود' }))
 
-    expect(await screen.findByText('هنوز کالایی ثبت نشده است.')).toBeInTheDocument()
+    expect(await screen.findByText('هنوز محصولی ثبت نشده است.')).toBeInTheDocument()
     expect(calls).toContain('DELETE /products/1')
     // The deleted product is not requested again on the way out.
     expect(calls.filter((call) => call.startsWith('GET /products/1'))).toEqual([
@@ -519,15 +521,15 @@ describe('جزئیات کالا', () => {
     ])
   })
 
-  it('برای کالای حذف‌شده یا ناموجود پیام مناسب نشان می‌دهد', async () => {
+  it('برای محصول حذف‌شده یا ناموجود پیام مناسب نشان می‌دهد', async () => {
     serve({ ...me(staff), 'GET /products/9': error(404, 'product_not_found') })
     renderApp('/products/9')
 
-    expect(await screen.findByRole('heading', { name: 'کالا پیدا نشد', level: 1 })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'محصول پیدا نشد', level: 1 })).toBeVisible()
   })
 })
 
-describe('افزودن کالا', () => {
+describe('افزودن محصول', () => {
   it('برای کارمند فیلد کد و تأمین‌کننده ندارد و فقط فیلدهای پرشده را می‌فرستد', async () => {
     const bodies: unknown[] = []
     serve({
@@ -541,24 +543,24 @@ describe('افزودن کالا', () => {
     })
     renderApp('/products/new')
 
-    await screen.findByRole('heading', { name: 'افزودن کالا', level: 1 })
+    await screen.findByRole('heading', { name: 'افزودن محصول', level: 1 })
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument() // full screen (D87)
     expect(screen.queryByLabelText('کد')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('تأمین‌کننده')).not.toBeInTheDocument()
     // A price that is not entered has no date field.
-    expect(screen.queryByLabelText('تاریخ قیمت خرده‌فروشی')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('تاریخ قیمت تک')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
-    expect(screen.getByText('نام کالا را وارد کنید.')).toBeInTheDocument()
-    expect(screen.getByText('قیمت خرده‌فروشی را وارد کنید.')).toBeInTheDocument()
-    expect(screen.getByLabelText('نام کالا')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('نام محصول را وارد کنید.')).toBeInTheDocument()
+    expect(screen.getByText('قیمت تک را وارد کنید.')).toBeInTheDocument()
+    expect(screen.getByLabelText('نام محصول')).toHaveAttribute('aria-invalid', 'true')
     expect(bodies).toEqual([])
 
-    fill('نام کالا', '  شیر کم چرب ')
-    fill('قیمت خرده‌فروشی (تومان)', '۵۲٬۰۰۰')
-    expect(screen.getByLabelText('قیمت خرده‌فروشی (تومان)')).toHaveValue(faPrice(52000))
+    fill('نام محصول', '  شیر کم چرب ')
+    fill('قیمت تک', '۵۲٬۰۰۰')
+    expect(screen.getByLabelText('قیمت تک')).toHaveValue(faPrice(52000))
     // A new price is dated today until the user picks another date.
-    expect(screen.getByLabelText('تاریخ قیمت خرده‌فروشی')).toHaveValue(faDate(todayJalali()))
+    expect(screen.getByLabelText('تاریخ قیمت تک')).toHaveValue(faDate(todayJalali()))
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
     expect(await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })).toBeVisible()
@@ -579,16 +581,16 @@ describe('افزودن کالا', () => {
       'GET /products/8/history': ok([]),
     })
     renderApp('/products/new')
-    await screen.findByRole('heading', { name: 'افزودن کالا', level: 1 })
+    await screen.findByRole('heading', { name: 'افزودن محصول', level: 1 })
 
-    fill('نام کالا', 'شیر کم چرب')
+    fill('نام محصول', 'شیر کم چرب')
     fill('کد', '۱۲۰۱')
     fill('تأمین‌کننده', 'پخش البرز')
-    fill('قیمت خرده‌فروشی (تومان)', '52000')
+    fill('قیمت تک', '52000')
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'کالای دیگری با همین نام ثبت شده است.',
+      'محصول دیگری با همین نام ثبت شده است.',
     )
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره با همین نام' }))
 
@@ -598,7 +600,7 @@ describe('افزودن کالا', () => {
   })
 })
 
-describe('ویرایش کالا', () => {
+describe('ویرایش محصول', () => {
   it('فقط تغییرها را همراه با نسخه می‌فرستد', async () => {
     const bodies: unknown[] = []
     serve({
@@ -612,19 +614,19 @@ describe('ویرایش کالا', () => {
     })
     renderApp('/products/1/edit')
 
-    expect(await screen.findByLabelText('نام کالا')).toHaveValue('شیر کم چرب')
+    expect(await screen.findByLabelText('نام محصول')).toHaveValue('شیر کم چرب')
     expect(screen.getByLabelText('کد')).toHaveValue(faDigits('1201'))
     expect(screen.getByLabelText('تأمین‌کننده')).toHaveValue('پخش البرز')
-    expect(screen.getByLabelText('قیمت خرید (تومان) – اختیاری')).toHaveValue(faPrice(40000))
-    expect(screen.getByLabelText('قیمت عمده‌فروشی (تومان) – اختیاری')).toHaveValue('')
-    const retailDate = screen.getByLabelText('تاریخ قیمت خرده‌فروشی')
+    expect(screen.getByLabelText('قیمت خرید – اختیاری')).toHaveValue(faPrice(40000))
+    expect(screen.getByLabelText('قیمت عمده – اختیاری')).toHaveValue('')
+    const retailDate = screen.getByLabelText('تاریخ قیمت تک')
     expect(retailDate).toHaveValue('۱۴۰۵/۰۸/۱۵')
 
-    fill('قیمت خرده‌فروشی (تومان)', '55000')
+    fill('قیمت تک', '55000')
     // The changed price is dated today; the untouched purchase price keeps its date.
     expect(retailDate).toHaveValue(faDate(todayJalali()))
     expect(screen.getByLabelText('تاریخ قیمت خرید')).toHaveValue('۱۴۰۵/۰۸/۰۱')
-    fill('قیمت خرید (تومان) – اختیاری', '')
+    fill('قیمت خرید – اختیاری', '')
     expect(screen.queryByLabelText('تاریخ قیمت خرید')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
@@ -640,22 +642,20 @@ describe('ویرایش کالا', () => {
       'PATCH /products/1': error(409, 'version_conflict'),
     })
     renderApp('/products/1/edit')
-    await screen.findByLabelText('نام کالا')
+    await screen.findByLabelText('نام محصول')
 
-    fill('نام کالا', 'شیر پرچرب')
+    fill('نام محصول', 'شیر پرچرب')
     current = { ...milk, retail_price: 60000, version: 4 } // someone else saves first
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'این کالا هم‌زمان توسط شخص دیگری تغییر کرده است.',
+      'این محصول هم‌زمان توسط شخص دیگری تغییر کرده است.',
     )
-    expect(screen.getByLabelText('نام کالا')).toHaveValue('شیر پرچرب') // nothing is lost yet
+    expect(screen.getByLabelText('نام محصول')).toHaveValue('شیر پرچرب') // nothing is lost yet
     fireEvent.click(screen.getByRole('button', { name: 'بارگذاری دوباره' }))
 
-    await waitFor(() =>
-      expect(screen.getByLabelText('قیمت خرده‌فروشی (تومان)')).toHaveValue(faPrice(60000)),
-    )
-    expect(screen.getByLabelText('نام کالا')).toHaveValue('شیر کم چرب')
+    await waitFor(() => expect(screen.getByLabelText('قیمت تک')).toHaveValue(faPrice(60000)))
+    expect(screen.getByLabelText('نام محصول')).toHaveValue('شیر کم چرب')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(calls.filter((call) => call === 'PATCH /products/1')).toHaveLength(1)
   })
@@ -673,7 +673,7 @@ describe('ویرایش کالا', () => {
     })
     renderApp('/products/1/edit')
     const input = await screen.findByLabelText('انتخاب تصویر')
-    expect(screen.getByRole('img', { name: 'تصویر کالا' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'تصویر محصول' })).toHaveAttribute(
       'src',
       '/api/media/old.webp',
     )
@@ -685,7 +685,7 @@ describe('ویرایش کالا', () => {
     const photo = new File(['photo'], 'photo.jpg', { type: 'image/jpeg' })
     fireEvent.change(input, { target: { files: [photo] } })
     expect(screen.queryByText('حجم تصویر بیش از ۵ مگابایت است.')).not.toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'تصویر کالا' })).toHaveAttribute('src', 'blob:preview')
+    expect(screen.getByRole('img', { name: 'تصویر محصول' })).toHaveAttribute('src', 'blob:preview')
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
     await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })

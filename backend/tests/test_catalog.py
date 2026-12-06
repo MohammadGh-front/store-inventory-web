@@ -147,11 +147,11 @@ def test_the_catalog_returns_only_public_fields_in_persian_alphabetical_order(
     def found(q: str) -> list[str]:
         return [item["name"] for item in client.get(CATALOG, params={"q": q}).json()["items"]]
 
-    assert found("شیر") == ["شیر"]
-    assert found("48000") == ["شیر"]
+    assert found("شیر شیر") == ["شیر"]
+    assert found("48000 شیر") == ["شیر"]
     # A guest search never reaches Code, Supplier, or the purchase price.
     for q in (str(SECRET_CODE), SECRET_SUPPLIER, "41234"):
-        assert found(q) == [], q
+        assert found(q + " شیر") == [], q
 
     first = client.get(CATALOG, params={"limit": 3}).json()
     second = client.get(CATALOG, params={"limit": 3, "cursor": first["next_cursor"]}).json()

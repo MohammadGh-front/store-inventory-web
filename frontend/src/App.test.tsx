@@ -21,7 +21,7 @@ describe('پوسته برنامه', () => {
     expect(screen.getByRole('heading', { name: 'داشبورد', level: 1 })).toBeInTheDocument()
     expect(document.title).toBe('داشبورد | موجودی فروشگاه')
     expect(
-      screen.getByText('پس از اتصال داده‌ها، آخرین تغییرات کالاها اینجا نمایش داده می‌شود.'),
+      screen.getByText('پس از اتصال داده‌ها، آخرین تغییرات محصولات اینجا نمایش داده می‌شود.'),
     ).toBeInTheDocument()
   })
 
@@ -107,7 +107,7 @@ describe('پوسته برنامه', () => {
     await renderApp()
     const nav = within(screen.getByRole('navigation', { name: 'ناوبری پایین' }))
     const dashboard = nav.getByRole('link', { name: 'داشبورد' })
-    const products = nav.getByRole('link', { name: 'کالاها' })
+    const products = nav.getByRole('link', { name: 'محصولات' })
     expect(dashboard).toHaveAttribute('aria-current', 'page')
     for (const link of nav.getAllByRole('link').filter((link) => link !== dashboard)) {
       expect(link).not.toHaveAttribute('aria-current')

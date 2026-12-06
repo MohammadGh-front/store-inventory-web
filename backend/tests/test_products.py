@@ -408,7 +408,7 @@ def test_text_the_database_cannot_store_is_refused_not_a_server_error(
 ) -> None:
     db.make_user("ali", "staff")
     login(client, "ali")
-    nul = "شیر تازه\x00"
+    nul = "شیر\x00"
     for response in (
         client.get(PRODUCTS, params={"q": nul}),
         client.post(PRODUCTS, json={"name": nul, "retail_price": 1}),

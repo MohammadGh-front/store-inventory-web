@@ -289,6 +289,9 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
     to probe Code or Supplier.
     """
     hidden = hidden_fields(role)
+    if "\x00" in query:
+        # Preserve invalid-text validation even when the minimum-word gate skips SQL.
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_text")
     words = normalize_name(query).split()
     if not words:
         return []

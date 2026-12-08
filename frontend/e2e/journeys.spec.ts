@@ -10,7 +10,7 @@ test('session renews expired access and logout removes authorization', async ({
   await login(page)
   await context.clearCookies({ name: 'access_token' })
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'کالاها', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'محصولات', exact: true })).toBeVisible()
   expect((await context.cookies()).find((cookie) => cookie.name === 'access_token')?.httpOnly).toBe(
     true,
   )
@@ -26,7 +26,7 @@ test('Jalali calendar supports keyboard selection, cancel, and focus restoration
   await page.setViewportSize({ width: 320, height: 800 })
   await login(page)
   await page.goto('/products/1/edit')
-  const field = page.getByLabel('تاریخ قیمت خرده‌فروشی', { exact: true })
+  const field = page.getByLabel('تاریخ قیمت تک', { exact: true })
   const initial = await field.inputValue()
   await field.focus()
   await page.keyboard.press('Enter')
@@ -60,31 +60,31 @@ test('Jalali calendar supports keyboard selection, cancel, and focus restoration
 
 test('Admin creates, edits, searches, exports and deletes a product', async ({ page }) => {
   await login(page)
-  const name = `کالای مرورگر m${Date.now().toString(36)}`
+  const name = `محصول مرورگر m${Date.now().toString(36)}`
   await page.goto('/products/new')
-  await page.getByLabel('نام کالا', { exact: true }).fill(name)
-  await page.getByLabel('قیمت خرده‌فروشی (تومان)', { exact: true }).fill('25000')
+  await page.getByLabel('نام محصول', { exact: true }).fill(name)
+  await page.getByLabel('قیمت تک', { exact: true }).fill('25000')
   await page.getByLabel('کد', { exact: true }).fill('121212')
   await page.getByLabel('تأمین‌کننده', { exact: true }).fill('مرورگر')
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   const detail = page.url()
   await page.getByRole('link', { name: 'ویرایش', exact: true }).click()
-  await page.getByLabel('قیمت خرده‌فروشی (تومان)', { exact: true }).fill('27000')
+  await page.getByLabel('قیمت تک', { exact: true }).fill('27000')
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click()
-  await expect(page.getByText('۲۷٬۰۰۰ تومان', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('۲۷٬۰۰۰', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'تاریخچه تغییرات' })).toBeVisible()
   await page.goto('/products')
-  await page.getByLabel('جستجوی کالا', { exact: true }).fill(name)
+  await page.getByLabel('جستجوی محصول', { exact: true }).fill(name)
   await expect(page.getByRole('link', { name: `جزئیات ${name}` })).toBeVisible()
   await expect(page).toHaveURL(/q=/)
   await page
     .getByRole('navigation', { name: 'ناوبری اصلی', exact: true })
-    .getByRole('link', { name: 'کالاها', exact: true })
+    .getByRole('link', { name: 'محصولات', exact: true })
     .click()
-  await expect(page.getByLabel('جستجوی کالا', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('جستجوی محصول', { exact: true })).toHaveValue('')
   await page.goBack()
-  await expect(page.getByLabel('جستجوی کالا', { exact: true })).toHaveValue(name)
+  await expect(page.getByLabel('جستجوی محصول', { exact: true })).toHaveValue(name)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'خروجی اکسل', exact: true }).click()
   const file = await download
@@ -94,8 +94,8 @@ test('Admin creates, edits, searches, exports and deletes a product', async ({ p
   await page.getByRole('button', { name: 'حذف', exact: true }).click()
   await page.getByRole('button', { name: 'بله، حذف شود', exact: true }).click()
   await expect(page).toHaveURL(/\/products$/)
-  await page.getByLabel('جستجوی کالا', { exact: true }).fill(name)
-  await expect(page.getByText('کالایی با این جستجو پیدا نشد.')).toBeVisible()
+  await page.getByLabel('جستجوی محصول', { exact: true }).fill(name)
+  await expect(page.getByText('محصولی با این جستجو پیدا نشد.')).toBeVisible()
 })
 
 test('Staff cannot receive, search, write, or export protected fields', async ({ page }) => {
@@ -108,13 +108,13 @@ test('Staff cannot receive, search, write, or export protected fields', async ({
   await page.goto('/products/1/edit')
   await expect(page.getByLabel('کد', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('تأمین‌کننده', { exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('قیمت خرید (تومان) – اختیاری')).toBeVisible()
+  await expect(page.getByLabel('قیمت خرید – اختیاری')).toBeVisible()
   const denied = await page.request.patch('/api/products/1', {
     headers: { ...headers, Origin: new URL(page.url()).origin },
     data: { version: product.version, code: 9 },
   })
   expect(denied.status()).toBe(403)
-  const hidden = await page.request.get('/api/products?q=987654321')
+  const hidden = await page.request.get('/api/products?q=987654321%20شیر')
   expect(((await hidden.json()) as { items: unknown[] }).items).toEqual([])
   const history = await page.request.get('/api/products/1/history')
   expect(JSON.stringify(await history.json())).not.toMatch(/"field":"(code|supplier)"/)
@@ -126,15 +126,15 @@ test('Staff cannot receive, search, write, or export protected fields', async ({
     expect((await page.request.get(`/api${route}`)).status()).toBe(403)
   }
   await page.goto('/products/new')
-  const name = `کالای کارمند m${Date.now().toString(36)}`
-  await page.getByLabel('نام کالا', { exact: true }).fill(name)
-  await page.getByLabel('قیمت خرده‌فروشی (تومان)', { exact: true }).fill('1000')
+  const name = `محصول کارمند m${Date.now().toString(36)}`
+  await page.getByLabel('نام محصول', { exact: true }).fill(name)
+  await page.getByLabel('قیمت تک', { exact: true }).fill('1000')
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'ویرایش', exact: true }).click()
-  await page.getByLabel('قیمت خرده‌فروشی (تومان)', { exact: true }).fill('1200')
+  await page.getByLabel('قیمت تک', { exact: true }).fill('1200')
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click()
-  await expect(page.getByText('۱٬۲۰۰ تومان', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('۱٬۲۰۰', { exact: true }).first()).toBeVisible()
   await page.getByRole('button', { name: 'حذف', exact: true }).click()
   await page.getByRole('button', { name: 'بله، حذف شود', exact: true }).click()
   await expect(page).toHaveURL(/\/products$/)
@@ -198,13 +198,13 @@ test('manual encrypted backup, S3 settings masking, and browser download', async
 test('offline retains form values and recovers online', async ({ page, context }) => {
   await login(page)
   await page.goto('/products/new')
-  await page.getByLabel('نام کالا', { exact: true }).fill('ورودی حفظ‌شده')
+  await page.getByLabel('نام محصول', { exact: true }).fill('ورودی حفظ‌شده')
   await context.setOffline(true)
   await expect(page.getByRole('status')).toContainText('اتصال اینترنت قطع است')
-  await expect(page.getByLabel('نام کالا', { exact: true })).toHaveValue('ورودی حفظ‌شده')
+  await expect(page.getByLabel('نام محصول', { exact: true })).toHaveValue('ورودی حفظ‌شده')
   await context.setOffline(false)
   await expect(page.getByText(/اتصال اینترنت قطع است/)).toHaveCount(0)
-  await expect(page.getByLabel('نام کالا', { exact: true })).toHaveValue('ورودی حفظ‌شده')
+  await expect(page.getByLabel('نام محصول', { exact: true })).toHaveValue('ورودی حفظ‌شده')
 })
 
 for (const denied of [false, true]) {
@@ -216,7 +216,7 @@ for (const denied of [false, true]) {
     await page.getByRole('button', { name: 'جستجوی صوتی', exact: true }).click()
     if (denied) await expect(page.getByRole('alert')).toContainText('دسترسی به میکروفون داده نشد')
     else {
-      await expect(page.getByLabel('جستجوی کالا', { exact: true })).toHaveValue('شیر کم چرب')
+      await expect(page.getByLabel('جستجوی محصول', { exact: true })).toHaveValue('شیر کم چرب')
       await expect(page.getByRole('link', { name: `جزئیات ${seedName}` })).toBeVisible()
     }
   })

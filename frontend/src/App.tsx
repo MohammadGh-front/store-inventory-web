@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './auth-context'
 import { AppShell } from './components/AppShell'
+import { AuthLayout } from './components/AuthLayout'
 import { pages, type Page } from './navigation'
 import { BaleOutboxPage } from './pages/BaleOutboxPage'
 import { BackupsPage } from './pages/BackupsPage'
@@ -37,7 +38,7 @@ const implemented: Record<string, ReactNode> = {
 const fullScreen = new Set(['/products/new', '/products/:id/edit'])
 
 export default function App() {
-  const { state, can } = useAuth()
+  const { state, can, retrySession } = useAuth()
   const location = useLocation()
   const { pathname } = location
   const here = pathname + location.search
@@ -47,6 +48,7 @@ export default function App() {
 
   let title = 'صفحه پیدا نشد'
   if (state.status === 'loading') title = 'در حال بارگذاری'
+  else if (state.status === 'unavailable') title = 'ارتباط با سرور'
   else if (state.status === 'anonymous') title = 'ورود'
   else if (mustChangePassword) title = 'تغییر رمز عبور'
   else if (page) title = can(page.permission) ? page.title : NO_ACCESS_TITLE
@@ -68,6 +70,19 @@ export default function App() {
     if (pathname === '/login') return <LoginPage />
     // Remember where the visitor was going, except after an explicit logout (D133).
     return <Navigate to="/login" replace state={state.signedOut ? null : { from: here }} />
+  }
+
+  if (state.status === 'unavailable') {
+    return (
+      <AuthLayout title="ارتباط با سرور">
+        <p role="alert" className="form-error mt-6">
+          بررسی نشست انجام نشد. اتصال را بررسی کنید و دوباره تلاش کنید.
+        </p>
+        <button type="button" className="primary-button mt-4" onClick={retrySession}>
+          تلاش دوباره
+        </button>
+      </AuthLayout>
+    )
   }
 
   if (mustChangePassword) {

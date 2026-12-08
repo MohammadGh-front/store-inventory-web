@@ -75,7 +75,7 @@ def _set_cookies(response: Response, access: str, refresh: str, settings: Settin
         path=_ACCESS_PATH,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="strict",
+        samesite=settings.cookie_samesite,
     )
     response.set_cookie(
         REFRESH_COOKIE,
@@ -84,14 +84,18 @@ def _set_cookies(response: Response, access: str, refresh: str, settings: Settin
         path=_REFRESH_PATH,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="strict",
+        samesite=settings.cookie_samesite,
     )
 
 
 def _clear_cookies(response: Response, settings: Settings) -> None:
     for name, path in ((ACCESS_COOKIE, _ACCESS_PATH), (REFRESH_COOKIE, _REFRESH_PATH)):
         response.delete_cookie(
-            name, path=path, httponly=True, secure=settings.cookie_secure, samesite="strict"
+            name,
+            path=path,
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite=settings.cookie_samesite,
         )
 
 

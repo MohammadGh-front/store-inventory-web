@@ -32,7 +32,7 @@ export function VoiceButton({ onText, onProblem }: Props) {
 
   const scope = window as unknown as Record<string, RecognizerClass | undefined>
   const Recognition = scope.SpeechRecognition ?? scope.webkitSpeechRecognition
-  if (!Recognition) return null
+  if (!Recognition || !window.isSecureContext) return null
 
   const toggle = () => {
     if (recognizer) {

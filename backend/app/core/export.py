@@ -28,10 +28,10 @@ _COLUMNS: tuple[tuple[str, str, bool], ...] = (
     ("supplier", "تأمین‌کننده", False),
     ("purchase_price", "قیمت خرید", True),
     ("purchase_price_date", "تاریخ خرید", False),
-    ("retail_price", "قیمت فروش (خرد)", True),
-    ("retail_price_date", "تاریخ فروش (خرد)", False),
-    ("wholesale_price", "قیمت فروش (عمده)", True),
-    ("wholesale_price_date", "تاریخ فروش (عمده)", False),
+    ("retail_price", "قیمت تک", True),
+    ("retail_price_date", "تاریخ تک", False),
+    ("wholesale_price", "قیمت عمده", True),
+    ("wholesale_price_date", "تاریخ عمده", False),
 )
 
 
@@ -62,6 +62,7 @@ def build_workbook(products: list[Product], role: Role) -> bytes:
     workbook = Workbook()
     sheet = workbook.active
     assert isinstance(sheet, Worksheet)  # a freshly created Workbook always has one
+    sheet.title = "محصولات (تومان)"
     sheet.sheet_view.rightToLeft = True
     sheet.append([header for _, header, _ in columns])
     for cell in sheet[1]:

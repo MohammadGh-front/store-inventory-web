@@ -316,7 +316,7 @@ def test_list_is_recent_first_and_pages_with_a_cursor(client: TestClient, db: Da
     db.make_user("ali", "staff")
     login(client, "ali")
     for number in range(1, 6):
-        create(client, name=f"کالا {number}")
+        create(client, name=f"محصول {number}")
 
     def page(**params: Any) -> tuple[list[int], str | None]:
         body = client.get(PRODUCTS, params=params).json()
@@ -353,25 +353,25 @@ def test_search_matches_names_and_exact_prices(client: TestClient, db: Database)
     everything = [milk, cheese, percent]
     assert found("") == everything
     assert found("   ") == everything
-    assert found("شیر") == [milk]  # the deleted product is not found
-    assert found("یقو") == [cheese]  # anywhere inside the name (D151)
+    assert found("شیر شیر") == [milk]  # the deleted product is not found
+    assert found("یقو پنیر") == [cheese]  # anywhere inside the name (D151)
     assert found("چرب شیر") == [milk]  # every word, in any order (D21)
     assert found("شیر پنیر") == []
     # Look-alike spellings: Arabic letters, half-space or space or nothing, digits, case.
     assert found("شير كم چرب") == [milk]
-    assert found("کمچرب") == [milk]
-    assert found("کم‌چرب") == [milk]
-    assert found("TABRIZ") == [cheese]
+    assert found("کمچرب شیر") == [milk]
+    assert found("کم‌چرب شیر") == [milk]
+    assert found("TABRIZ پنیر") == [cheese]
     # A number matches a price only when equal, and a number inside a name (D152).
-    assert found("۲۰۰") == [milk, cheese]
-    assert found("52000") == [milk]
-    assert found("52,000") == [milk]
-    assert found("5200") == []
-    assert found("180") == [cheese]
+    assert found("۲۰۰ ۲۰۰") == [milk, cheese]
+    assert found("52000 شیر") == [milk]
+    assert found("52,000 شیر") == [milk]
+    assert found("5200 شیر") == []
+    assert found("180 پنیر") == [cheese]
     # The search text is data, not a pattern.
-    assert found("100%") == [percent]
-    assert found("%") == [percent]
-    assert found("_") == []
+    assert found("100% طبیعی") == [percent]
+    assert found("% طبیعی") == [percent]
+    assert found("_ طبیعی") == []
 
     assert client.get(PRODUCTS, params={"q": "x" * 101}).status_code == 422
 
@@ -386,15 +386,21 @@ def test_search_never_reaches_fields_the_role_cannot_see(client: TestClient, db:
     def found(q: str) -> list[int]:
         return [item["id"] for item in client.get(PRODUCTS, params={"q": q}).json()["items"]]
 
-    hidden_searches = (str(SECRET_CODE), SECRET_SUPPLIER, "البرز", "پخش‌البرز", "شیر البرز")
+    hidden_searches = (
+        f"{SECRET_CODE} شیر",
+        SECRET_SUPPLIER,
+        "البرز شیر",
+        "پخش‌البرز شیر",
+        "شیر البرز",
+    )
     for q in hidden_searches:
         assert found(q) == [1], q
-    assert found("98765432") == []  # a Code matches only when equal
+    assert found("98765432 شیر") == []  # a Code matches only when equal
 
     login(client, "ali")
     for q in hidden_searches:
         assert found(q) == [], q
-    assert found("شیر") == [1]
+    assert found("شیر شیر") == [1]
 
 
 def test_text_the_database_cannot_store_is_refused_not_a_server_error(
@@ -420,9 +426,9 @@ def test_search_pages_with_the_cursor(client: TestClient, db: Database) -> None:
         create(client, name=f"شیر {number}")
         create(client, name=f"پنیر {number}")
 
-    first = client.get(PRODUCTS, params={"q": "شیر", "limit": 2}).json()
+    first = client.get(PRODUCTS, params={"q": "شیر شیر", "limit": 2}).json()
     rest = client.get(
-        PRODUCTS, params={"q": "شیر", "limit": 2, "cursor": first["next_cursor"]}
+        PRODUCTS, params={"q": "شیر شیر", "limit": 2, "cursor": first["next_cursor"]}
     ).json()
     assert [item["id"] for item in first["items"]] == [5, 3]
     assert [item["id"] for item in rest["items"]] == [1]
@@ -560,7 +566,7 @@ def test_export_includes_every_matching_product_not_only_one_page(
     assert rows[0][:4] == ("شناسه", "نام", "کد", "تأمین‌کننده")
     assert len(rows) == 4  # header + all three, although the API page size is smaller
 
-    milk_only = client.get(f"{PRODUCTS}/export", params={"q": "شیر"})
+    milk_only = client.get(f"{PRODUCTS}/export", params={"q": "شیر شیر"})
     assert len(workbook_rows(milk_only)) == 3  # header + the two «شیر» products
 
 
@@ -575,10 +581,10 @@ def test_staff_export_omits_code_and_supplier_columns(client: TestClient, db: Da
         "نام",
         "قیمت خرید",
         "تاریخ خرید",
-        "قیمت فروش (خرد)",
-        "تاریخ فروش (خرد)",
-        "قیمت فروش (عمده)",
-        "تاریخ فروش (عمده)",
+        "قیمت تک",
+        "تاریخ تک",
+        "قیمت عمده",
+        "تاریخ عمده",
     )
     assert SECRET_CODE not in rows[1]
     assert SECRET_SUPPLIER not in rows[1]

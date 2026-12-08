@@ -121,7 +121,7 @@ const messages: Record<string, string> = {
   disk_low: 'فضای ذخیره‌سازی کم است. از توسعه‌دهنده بخواهید فضا را آزاد کند، سپس دوباره تلاش کنید.',
   pg_dump_failed: 'تهیه نسخه پایگاه داده انجام نشد. از توسعه‌دهنده کمک بگیرید.',
   gpg_failed: 'رمزگذاری فایل انجام نشد. از توسعه‌دهنده کمک بگیرید.',
-  product_writes_busy: 'تغییر کالاها هنوز تمام نشده است. پس از چند لحظه دوباره تلاش کنید.',
+  product_writes_busy: 'تغییر محصولات هنوز تمام نشده است. پس از چند لحظه دوباره تلاش کنید.',
   worker_interrupted: 'پشتیبان‌گیری پیش از پایان متوقف شد.',
   s3_upload_failed: 'ارسال به فضای ابری انجام نشد. اتصال و تنظیمات را بررسی کنید.',
   s3_delete_failed: 'پاک‌سازی نسخه قدیمی در فضای ابری انجام نشد؛ سامانه دوباره تلاش می‌کند.',
@@ -160,7 +160,7 @@ export const cloudStatus: Record<BackupRow['s3_status'], string> = {
 
 export function backupStage(row: BackupRow): string {
   const stages: Record<string, string> = {
-    waiting_for_writes: 'در انتظار پایان تغییر کالاها',
+    waiting_for_writes: 'در انتظار پایان تغییر محصولات',
     dumping_database: 'تهیه نسخه پایگاه داده',
     packing_images: 'بسته‌بندی تصاویر',
     encrypting: 'رمزگذاری فایل',

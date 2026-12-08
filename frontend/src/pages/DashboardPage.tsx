@@ -1,7 +1,7 @@
 import { Clock3, Database, DatabaseBackup, History, MessageCircle, PackageOpen } from 'lucide-react'
 import { Link } from 'react-router'
 
-const statistics = ['کل کالاها', 'کالاهای ناقص', 'تغییرات امروز', 'آخرین پشتیبان']
+const statistics = ['کل محصولات', 'محصولات ناقص', 'تغییرات امروز', 'آخرین پشتیبان']
 const systemItems = [
   { title: 'پایگاه داده', icon: Database },
   { title: 'صف بله', icon: MessageCircle },
@@ -48,13 +48,13 @@ export function DashboardPage() {
               <PackageOpen size={30} aria-hidden="true" />
             </span>
             <p className="max-w-sm text-sm leading-8 text-slate-600 dark:text-text-dark">
-              پس از اتصال داده‌ها، آخرین تغییرات کالاها اینجا نمایش داده می‌شود.
+              پس از اتصال داده‌ها، آخرین تغییرات محصولات اینجا نمایش داده می‌شود.
             </p>
             <Link
               to="/products"
               className="focus-ring mt-3 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-accent-strong underline decoration-accent-strong/40 underline-offset-4 hover:decoration-accent-strong dark:text-accent dark:decoration-accent/50"
             >
-              مشاهده کالاها
+              مشاهده محصولات
             </Link>
           </div>
         </section>

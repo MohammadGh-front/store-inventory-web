@@ -85,7 +85,7 @@ export function AppShell({ title, children }: AppShellProps) {
                 {canAddProduct ? (
                   <Link to={addProductPage.path} className="add-product me-3 hidden lg:inline-flex">
                     <Plus size={20} aria-hidden="true" />
-                    افزودن کالا
+                    افزودن محصول
                   </Link>
                 ) : null}
                 <ThemeToggle />
@@ -124,11 +124,11 @@ export function AppShell({ title, children }: AppShellProps) {
         {canAddProduct ? (
           <Link
             to={addProductPage.path}
-            aria-label="افزودن کالا"
+            aria-label="افزودن محصول"
             className="add-product fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-30 min-h-12 gap-2 rounded-2xl shadow-lg sm:end-6 lg:hidden"
           >
             <Plus size={23} aria-hidden="true" />
-            افزودن کالا
+            افزودن محصول
           </Link>
         ) : null}
         <nav

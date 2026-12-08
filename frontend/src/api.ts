@@ -3,6 +3,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 // Every request carries the custom header the API requires on state changes (D124).
 export const api = axios.create({
   baseURL: '/api',
+  withCredentials: true,
   headers: { 'X-Requested-With': 'XMLHttpRequest' },
 })
 
@@ -34,9 +35,17 @@ let refreshing: Promise<unknown> | null = null
 const AUTH_CALLS = ['/auth/login', '/auth/refresh']
 
 // The 15-minute access token expires silently: renew it once from the refresh
-// session and repeat the request. Only a failed renewal ends the session (D133).
+// session and repeat the request. Only confirmed rejection ends the session.
 api.interceptors.response.use(undefined, async (error: AxiosError) => {
   const config = error.config as (InternalAxiosRequestConfig & { retried?: boolean }) | undefined
+  if (
+    config?.retried &&
+    error.response?.status === 401 &&
+    errorDetail(error).code === 'not_authenticated'
+  ) {
+    sessionLostHandler()
+    throw error
+  }
   if (
     !config ||
     config.retried ||
@@ -47,14 +56,21 @@ api.interceptors.response.use(undefined, async (error: AxiosError) => {
   }
   config.retried = true
   // Requests that fail together share one renewal.
-  refreshing ??= api.post('/auth/refresh').finally(() => {
-    refreshing = null
-  })
-  try {
-    await refreshing
-  } catch {
-    sessionLostHandler()
-    throw error
-  }
+  refreshing ??= api
+    .post('/auth/refresh')
+    .catch((refreshError: unknown) => {
+      // Offline phones and temporary server failures must not erase a valid session.
+      if (
+        axios.isAxiosError(refreshError) &&
+        refreshError.response?.status === 401 &&
+        errorDetail(refreshError).code === 'not_authenticated'
+      )
+        sessionLostHandler()
+      throw refreshError
+    })
+    .finally(() => {
+      refreshing = null
+    })
+  await refreshing
   return api(config)
 })

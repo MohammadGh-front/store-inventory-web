@@ -25,10 +25,10 @@ export const incompleteProductsPath = '/incomplete-products'
 
 export const primaryNavigation: NavigationItem[] = [
   { path: '/', title: 'داشبورد', icon: LayoutDashboard },
-  { path: '/products', title: 'کالاها', icon: Package, permission: 'product:read' },
+  { path: '/products', title: 'محصولات', icon: Package, permission: 'product:read' },
   {
     path: incompleteProductsPath,
-    title: 'کالاهای ناقص',
+    title: 'محصولات ناقص',
     icon: PackageSearch,
     permission: 'product:incomplete',
   },
@@ -53,19 +53,19 @@ export const secondaryNavigation: NavigationItem[] = [
 
 export const addProductPage: Page = {
   path: '/products/new',
-  title: 'افزودن کالا',
+  title: 'افزودن محصول',
   permission: 'product:write',
 }
 
 export const productDetailPage: Page = {
   path: '/products/:id',
-  title: 'جزئیات کالا',
+  title: 'جزئیات محصول',
   permission: 'product:read',
 }
 
 export const productEditPage: Page = {
   path: '/products/:id/edit',
-  title: 'ویرایش کالا',
+  title: 'ویرایش محصول',
   permission: 'product:write',
 }
 

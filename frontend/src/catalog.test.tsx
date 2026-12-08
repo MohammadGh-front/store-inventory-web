@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { toman } from './format'
+import { faPrice } from './format'
 import { renderApp } from './test/render'
 import { admin, serve, type Reply } from './test/server'
 
@@ -15,7 +15,7 @@ const yogurt = {
 }
 
 describe('کاتالوگ مشتریان', () => {
-  it('بدون ورود، کالاها را با قیمت نشان می‌دهد و جستجو و صفحه بعد دارد', async () => {
+  it('بدون ورود، محصولات را با قیمت نشان می‌دهد و جستجو و صفحه بعد دارد', async () => {
     const requests: unknown[] = []
     const calls = serve({
       'GET /public/products': (config) => {
@@ -30,24 +30,24 @@ describe('کاتالوگ مشتریان', () => {
     const { container } = renderApp('/catalog')
 
     const card = (await screen.findByRole('heading', { name: 'شیر', level: 2 })).closest('li')!
-    expect(within(card).getByText(toman(52000))).toBeInTheDocument()
-    expect(within(card).getByText(toman(48000))).toBeInTheDocument()
-    expect(document.title).toBe('کاتالوگ کالاها')
+    expect(within(card).getByText(faPrice(52000))).toBeInTheDocument()
+    expect(within(card).getByText(faPrice(48000))).toBeInTheDocument()
+    expect(document.title).toBe('کاتالوگ محصولات')
 
     fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
     const other = (await screen.findByRole('heading', { name: 'ماست', level: 2 })).closest('li')!
-    expect(within(other).getByText(toman(38000))).toBeInTheDocument()
+    expect(within(other).getByText(faPrice(38000))).toBeInTheDocument()
     // No wholesale price: the line is left out, with no empty value shown (D171).
-    expect(within(other).queryByText('عمده‌فروشی')).not.toBeInTheDocument()
+    expect(within(other).queryByText('عمده')).not.toBeInTheDocument()
     expect(within(other).queryByText('—')).not.toBeInTheDocument()
     expect(other.querySelector('img')).toHaveAttribute('src', yogurt.image)
     expect(card.querySelector('img')).toBeNull()
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'جستجوی کالا' }), {
-      target: { value: ' شیر ' },
+    fireEvent.change(screen.getByRole('searchbox', { name: 'جستجوی محصول' }), {
+      target: { value: ' شیر تازه ' },
     })
     await waitFor(() => expect(screen.queryByText('ماست')).not.toBeInTheDocument())
-    expect(requests).toEqual([{}, { cursor: 'next-page' }, { q: 'شیر' }])
+    expect(requests).toEqual([{}, { cursor: 'next-page' }, { q: 'شیر تازه' }])
 
     // A visitor has no account: no session is looked up, and nothing leads into the app (D88).
     expect(calls.every((call) => call === 'GET /public/products')).toBe(true)
@@ -71,12 +71,12 @@ describe('کاتالوگ مشتریان', () => {
     serve({ 'GET /public/products': () => replies.shift() ?? ok({ items: [], next_cursor: null }) })
     renderApp('/catalog')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('فهرست کالاها بارگذاری نشد.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('فهرست محصولات بارگذاری نشد.')
     fireEvent.click(screen.getByRole('button', { name: 'تلاش دوباره' }))
-    expect(await screen.findByText('هنوز کالایی برای نمایش وجود ندارد.')).toBeInTheDocument()
+    expect(await screen.findByText('هنوز محصولی برای نمایش وجود ندارد.')).toBeInTheDocument()
 
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'پنیر' } })
-    expect(await screen.findByText('کالایی با این جستجو پیدا نشد.')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'پنیر تازه' } })
+    expect(await screen.findByText('محصولی با این جستجو پیدا نشد.')).toBeInTheDocument()
   })
 })
 

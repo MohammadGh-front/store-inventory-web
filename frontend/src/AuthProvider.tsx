@@ -1,11 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, setSessionLostHandler } from './api'
+import { api, errorDetail, setSessionLostHandler } from './api'
 import { AuthContext, type AuthState, type AuthValue, type User } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [state, setState] = useState<AuthState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const retrySession = useCallback(() => {
+    setState({ status: 'loading' })
+    setAttempt((value) => value + 1)
+  }, [])
 
   // Cached data belongs to the account that loaded it. Drop it whenever the account
   // changes, so the next person on this browser never sees, for example, an Admin's
@@ -21,16 +26,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api
       .get<User>('/auth/me')
       .then(({ data }) => {
-        if (!cancelled) setState({ status: 'authenticated', user: data })
+        if (!cancelled) {
+          forget()
+          setState({ status: 'authenticated', user: data })
+        }
       })
-      .catch(() => {
-        if (!cancelled) setState({ status: 'anonymous', signedOut: false })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        if (errorDetail(error).code === 'not_authenticated') {
+          forget()
+          setState({ status: 'anonymous', signedOut: false })
+        } else setState({ status: 'unavailable' })
       })
     return () => {
       cancelled = true
       setSessionLostHandler(() => {})
     }
-  }, [forget])
+  }, [forget, attempt])
 
   const login = useCallback(
     async (username: string, password: string) => {
@@ -66,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthValue>(
     () => ({
       state,
+      retrySession,
       login,
       logout,
       changePassword,
@@ -75,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sees: (field) =>
         state.status === 'authenticated' && !state.user.hidden_fields.includes(field),
     }),
-    [state, login, logout, changePassword],
+    [state, retrySession, login, logout, changePassword],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

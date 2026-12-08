@@ -2,9 +2,10 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { ImageOff, PackageOpen, SearchX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorDetail } from '../api'
-import { toman } from '../format'
+import { faPrice } from '../format'
 import { priceShortLabels } from '../prices'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { searchTerm } from '../search'
 
 /** Exactly what the public API returns (D88). */
 interface CatalogProduct {
@@ -20,7 +21,7 @@ interface CatalogProducts {
   next_cursor: string | null
 }
 
-const TITLE = 'کاتالوگ کالاها'
+const TITLE = 'کاتالوگ محصولات'
 const SEARCH_DELAY = 300 // milliseconds of quiet typing before the search runs
 const SEARCH_MAX = 100 // the API's limit for `q`
 const notice = 'flex min-h-64 flex-col items-center justify-center px-6 py-10 text-center'
@@ -54,7 +55,7 @@ export function CatalogPage() {
     document.title = TITLE
   }, [])
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(text.trim()), SEARCH_DELAY)
+    const timer = setTimeout(() => setSearch(searchTerm(text)), SEARCH_DELAY)
     return () => clearTimeout(timer)
   }, [text])
 
@@ -76,9 +77,10 @@ export function CatalogPage() {
         <OfflineBanner />
         <div className="mx-auto max-w-5xl px-4 py-3">
           <h1 className="text-lg font-bold">{TITLE}</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-text-dark">قیمت‌ها به تومان</p>
           <div role="search" className="mt-2">
             <label htmlFor="catalog-search" className="sr-only">
-              جستجوی کالا
+              جستجوی محصول
             </label>
             <input
               id="catalog-search"
@@ -88,7 +90,7 @@ export function CatalogPage() {
               maxLength={SEARCH_MAX}
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder="نام یا قیمت کالا"
+              placeholder="نام یا قیمت محصول"
               className="field-input"
             />
           </div>
@@ -98,11 +100,11 @@ export function CatalogPage() {
       <main className="mx-auto max-w-5xl px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
         {query.isPending ? (
           <p role="status" className={`${notice} ${noticeText}`}>
-            در حال بارگذاری کالاها…
+            در حال بارگذاری محصولات…
           </p>
         ) : query.isError ? (
           <div role="alert" className="form-error flex flex-wrap items-center gap-3">
-            <span>فهرست کالاها بارگذاری نشد.</span>
+            <span>فهرست محصولات بارگذاری نشد.</span>
             <button
               type="button"
               onClick={() => void query.refetch()}
@@ -119,16 +121,16 @@ export function CatalogPage() {
               <PackageOpen size={36} className={noticeIcon} aria-hidden="true" />
             )}
             <p role="status" className={noticeText}>
-              {search ? 'کالایی با این جستجو پیدا نشد.' : 'هنوز کالایی برای نمایش وجود ندارد.'}
+              {search ? 'محصولی با این جستجو پیدا نشد.' : 'هنوز محصولی برای نمایش وجود ندارد.'}
             </p>
           </div>
         ) : (
           <>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {products.map((product) => (
                 <li
                   key={product.id}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal"
+                  className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal"
                 >
                   {product.image ? (
                     // The name is right below, so the picture adds nothing for a screen reader.
@@ -150,7 +152,9 @@ export function CatalogPage() {
                         <dt className="text-xs leading-5 text-slate-600 dark:text-text-dark">
                           {priceShortLabels.retail}
                         </dt>
-                        <dd className="font-medium">{toman(product.retail_price)}</dd>
+                        <dd className="break-words font-medium tabular-nums">
+                          {faPrice(product.retail_price)}
+                        </dd>
                       </div>
                       {/* No wholesale price, no line: customers see no empty value (D171). */}
                       {product.wholesale_price != null ? (
@@ -158,7 +162,9 @@ export function CatalogPage() {
                           <dt className="text-xs leading-5 text-slate-600 dark:text-text-dark">
                             {priceShortLabels.wholesale}
                           </dt>
-                          <dd className="font-medium">{toman(product.wholesale_price)}</dd>
+                          <dd className="break-words font-medium tabular-nums">
+                            {faPrice(product.wholesale_price)}
+                          </dd>
                         </div>
                       ) : null}
                     </dl>

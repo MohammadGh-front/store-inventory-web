@@ -47,7 +47,7 @@ def test_login_sets_protected_cookies_and_returns_the_account(
     for cookie in cookies:
         assert "HttpOnly" in cookie
         assert "Secure" in cookie
-        assert "SameSite=strict" in cookie
+        assert "SameSite=lax" in cookie
     assert PASSWORD not in response.text
     assert "password_hash" not in response.text
     assert client.get(ME).json()["username"] == "Ali"

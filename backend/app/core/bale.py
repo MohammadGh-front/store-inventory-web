@@ -53,10 +53,10 @@ _FIELD_LABELS = {
     "name": "نام",
     "purchase_price": "قیمت خرید",
     "purchase_price_date": "تاریخ قیمت خرید",
-    "retail_price": "قیمت خرده‌فروشی",
-    "retail_price_date": "تاریخ قیمت خرده‌فروشی",
-    "wholesale_price": "قیمت عمده‌فروشی",
-    "wholesale_price_date": "تاریخ قیمت عمده‌فروشی",
+    "retail_price": "قیمت تک",
+    "retail_price_date": "تاریخ قیمت تک",
+    "wholesale_price": "قیمت عمده",
+    "wholesale_price_date": "تاریخ قیمت عمده",
     "image": "تصویر",
 }
 
@@ -118,14 +118,14 @@ def _product_message(
         lines = [
             "➕ محصول جدید ثبت شد",
             f"👤 کاربر: {_actor_label(actor)}",
-            f"📦 نام کالا: {product.name}",
-            f"💰 قیمت خرده‌فروشی: {product.retail_price:,} تومان",
+            f"📦 نام محصول: {product.name}",
+            f"💰 قیمت تک: {product.retail_price:,} تومان",
         ]
     elif event_type == "product_deleted":
         lines = [
             "🗑️ محصول حذف شد",
             f"👤 کاربر: {_actor_label(actor)}",
-            f"📦 نام کالا: {product.name}",
+            f"📦 نام محصول: {product.name}",
         ]
     else:
         visible = [(field, old, new) for field, old, new in changes if field in _FIELD_LABELS]
@@ -135,7 +135,7 @@ def _product_message(
         lines = [
             "✏️ محصول ویرایش شد",
             f"👤 کاربر: {_actor_label(actor)}",
-            f"📦 نام کالا: {product.name}",
+            f"📦 نام محصول: {product.name}",
             f"📝 تغییرات: {described}",
         ]
     lines.append(f"⏰ زمان: {jalali.now_text()}")

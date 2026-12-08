@@ -42,7 +42,13 @@ export function NavigationLinks({ items, onNavigate, variant = 'vertical' }: Nav
             />
           ) : null}
           <Icon size={21} className="shrink-0" aria-hidden="true" />
-          <span className={variant === 'bottom' ? 'whitespace-nowrap' : undefined}>{title}</span>
+          <span
+            className={
+              variant === 'bottom' ? 'max-w-full whitespace-normal text-center' : undefined
+            }
+          >
+            {title}
+          </span>
         </>
       )}
     </NavLink>

@@ -288,9 +288,12 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
     to probe Code or Supplier.
     """
     hidden = hidden_fields(role)
+    if "\x00" in query:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_text")
+    words = normalize_name(query).split()
     name = func.replace(Product.name_normalized, " ", "")
     conditions = []
-    for word in normalize_name(query).split()[:_SEARCH_MAX_WORDS]:
+    for word in words[:_SEARCH_MAX_WORDS]:
         matches: list[ColumnElement[bool]] = [name.contains(word, autoescape=True)]
         if "supplier" not in hidden:
             supplier = func.translate(func.lower(Product.supplier), _FOLD_FROM, _FOLD_TO)

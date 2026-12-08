@@ -29,7 +29,7 @@ const saveErrors: Record<string, string> = {
   backup_in_progress: BACKUP_IN_PROGRESS_MESSAGE,
   invalid_date: 'تاریخ واردشده معتبر نیست.',
   future_date: 'تاریخ قیمت نمی‌تواند در آینده باشد.',
-  product_not_found: 'این کالا حذف شده است و دیگر قابل ویرایش نیست.',
+  product_not_found: 'این محصول حذف شده است و دیگر قابل ویرایش نیست.',
   network_error: 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.',
 }
 
@@ -69,6 +69,7 @@ function FullScreen({ title, backTo, children }: FullScreenProps) {
             <X size={22} aria-hidden="true" />
           </Link>
           <h1 className="text-base font-bold">{title}</h1>
+          <p className="ms-auto text-xs">قیمت‌ها به تومان</p>
         </div>
       </header>
       <main className="flex flex-1 flex-col">{children}</main>
@@ -158,8 +159,8 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
   async function save(confirmDuplicate: boolean) {
     const trimmedName = name.trim()
     const found: Record<string, string> = {}
-    if (!trimmedName) found.name = 'نام کالا را وارد کنید.'
-    if (prices.retail.amount === '') found.retail_price = 'قیمت خرده‌فروشی را وارد کنید.'
+    if (!trimmedName) found.name = 'نام محصول را وارد کنید.'
+    if (prices.retail.amount === '') found.retail_price = 'قیمت تک را وارد کنید.'
     setErrors(found)
     setProblem(null)
     if (Object.keys(found).length > 0) return
@@ -234,7 +235,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
       <div className="mx-auto w-full max-w-xl flex-1 space-y-5 px-4 py-6">
         <div>
           <label htmlFor="name" className="field-label">
-            نام کالا
+            نام محصول
           </label>
           <input
             id="name"
@@ -282,7 +283,8 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
             <legend className="sr-only">{priceLabels[price]}</legend>
             <div>
               <label htmlFor={`${price}_price`} className="field-label">
-                {priceLabels[price]} (تومان){price === 'retail' ? '' : ' – اختیاری'}
+                {priceLabels[price]}
+                {price === 'retail' ? '' : ' – اختیاری'}
               </label>
               <input
                 id={`${price}_price`}
@@ -316,7 +318,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
           <div className="flex items-center gap-4">
             <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-text-dark/25 dark:bg-charcoal">
               {shownImage ? (
-                <img src={shownImage} alt="تصویر کالا" className="size-full object-contain" />
+                <img src={shownImage} alt="تصویر محصول" className="size-full object-contain" />
               ) : (
                 <ImageOff size={28} className="text-slate-500" aria-hidden="true" />
               )}
@@ -364,7 +366,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
         ) : null}
         {problem === 'duplicate' ? (
           <div role="alert" className="form-error">
-            <p>کالای دیگری با همین نام ثبت شده است.</p>
+            <p>محصول دیگری با همین نام ثبت شده است.</p>
             <div className="mt-3 flex flex-wrap gap-3">
               <button
                 type="button"
@@ -390,8 +392,8 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
         {problem === 'conflict' ? (
           <div role="alert" className="form-error">
             <p>
-              این کالا هم‌زمان توسط شخص دیگری تغییر کرده است. برای دیدن آخرین اطلاعات، فرم را دوباره
-              بارگذاری کنید. تغییرات ذخیره‌نشده شما از بین می‌رود.
+              این محصول هم‌زمان توسط شخص دیگری تغییر کرده است. برای دیدن آخرین اطلاعات، فرم را
+              دوباره بارگذاری کنید. تغییرات ذخیره‌نشده شما از بین می‌رود.
             </p>
             <button
               type="button"
@@ -421,10 +423,10 @@ function EditProduct({ id }: { id: number }) {
   if (query.isError) {
     const missing = errorDetail(query.error).code === 'product_not_found' || Number.isNaN(id)
     return (
-      <FullScreen title="ویرایش کالا" backTo="/products">
+      <FullScreen title="ویرایش محصول" backTo="/products">
         <div className="mx-auto w-full max-w-xl px-4 py-6">
           <p role="alert" className="form-error">
-            {missing ? 'کالا پیدا نشد.' : 'کالا بارگذاری نشد. دوباره تلاش کنید.'}
+            {missing ? 'محصول پیدا نشد.' : 'محصول بارگذاری نشد. دوباره تلاش کنید.'}
           </p>
         </div>
       </FullScreen>
@@ -434,15 +436,15 @@ function EditProduct({ id }: { id: number }) {
   // with old values and overwrite someone else's change without a conflict (D143).
   if (!query.data || !query.isFetchedAfterMount) {
     return (
-      <FullScreen title="ویرایش کالا" backTo={backTo}>
+      <FullScreen title="ویرایش محصول" backTo={backTo}>
         <p role="status" className="px-4 py-6 text-center text-sm">
-          در حال بارگذاری کالا…
+          در حال بارگذاری محصول…
         </p>
       </FullScreen>
     )
   }
   return (
-    <FullScreen title="ویرایش کالا" backTo={backTo}>
+    <FullScreen title="ویرایش محصول" backTo={backTo}>
       <ProductForm
         key={attempt}
         initial={query.data}
@@ -456,7 +458,7 @@ export function ProductFormPage() {
   const { id } = useParams()
   if (id !== undefined) return <EditProduct id={Number(id)} />
   return (
-    <FullScreen title="افزودن کالا" backTo="/products">
+    <FullScreen title="افزودن محصول" backTo="/products">
       <ProductForm initial={null} />
     </FullScreen>
   )

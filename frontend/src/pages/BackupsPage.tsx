@@ -58,7 +58,7 @@ export function BackupsPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold leading-tight lg:text-3xl">پشتیبان‌گیری</h1>
-          <p className={`${muted} mt-2`}>نسخه‌های رمزگذاری‌شده پایگاه داده و تصاویر کالاها.</p>
+          <p className={`${muted} mt-2`}>نسخه‌های رمزگذاری‌شده پایگاه داده و تصاویر محصولات.</p>
         </div>
         <button
           type="button"

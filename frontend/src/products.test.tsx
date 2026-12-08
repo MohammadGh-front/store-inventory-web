@@ -295,7 +295,8 @@ describe('جستجوی محصول', () => {
       FakeRecognition.last.onend?.()
     })
     expect(box()).toHaveValue('ب '.repeat(50))
-    await waitFor(() => expect(searches.at(-1)).toBe('ب '.repeat(50)))
+    // The search itself is trimmed like typed text (D209).
+    await waitFor(() => expect(searches.at(-1)).toBe('ب '.repeat(50).trim()))
   })
 
   it('اگر میکروفون اجازه نداشته باشد پیام می‌دهد و جستجوی متنی می‌ماند', async () => {

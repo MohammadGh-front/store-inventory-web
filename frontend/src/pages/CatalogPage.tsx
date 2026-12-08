@@ -5,7 +5,7 @@ import { api, errorDetail } from '../api'
 import { faPrice } from '../format'
 import { priceShortLabels } from '../prices'
 import { OfflineBanner } from '../components/OfflineBanner'
-import { searchReady, SEARCH_HINT } from '../search'
+import { searchTerm } from '../search'
 
 /** Exactly what the public API returns (D88). */
 interface CatalogProduct {
@@ -31,7 +31,6 @@ const noticeIcon = 'mb-4 text-accent-strong dark:text-accent'
 function useCatalog(search: string) {
   return useInfiniteQuery({
     queryKey: ['catalog', search],
-    enabled: searchReady(search),
     queryFn: async ({ pageParam }) =>
       (
         await api.get<CatalogProducts>('/public/products', {
@@ -41,7 +40,7 @@ function useCatalog(search: string) {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor,
     // Keep the previous results on screen while the next search loads.
-    placeholderData: searchReady(search) ? keepPreviousData : undefined,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -50,14 +49,13 @@ export function CatalogPage() {
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const query = useCatalog(search)
-  const shortSearch = !searchReady(text) || !searchReady(search)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
 
   useEffect(() => {
     document.title = TITLE
   }, [])
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(text.trim()), SEARCH_DELAY)
+    const timer = setTimeout(() => setSearch(searchTerm(text)), SEARCH_DELAY)
     return () => clearTimeout(timer)
   }, [text])
 
@@ -100,11 +98,7 @@ export function CatalogPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
-        {shortSearch ? (
-          <p role="status" className={`${notice} ${noticeText}`}>
-            {SEARCH_HINT}
-          </p>
-        ) : query.isPending ? (
+        {query.isPending ? (
           <p role="status" className={`${notice} ${noticeText}`}>
             در حال بارگذاری محصولات…
           </p>

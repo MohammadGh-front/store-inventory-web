@@ -3,38 +3,48 @@ import { expect, it, vi } from 'vitest'
 import { VoiceButton } from './components/VoiceButton'
 import { renderApp } from './test/render'
 import { admin, serve, notAuthenticated } from './test/server'
-import { searchReady, SEARCH_HINT } from './search'
+import { searchTerm } from './search'
 
-it('needs at least two trimmed characters before searching (D209)', () => {
-  expect(searchReady('')).toBe(true) // empty browses everything
-  expect(searchReady('   ')).toBe(true)
-  expect(searchReady('ع')).toBe(false)
-  expect(searchReady('  ع  ')).toBe(false)
-  expect(searchReady('عس')).toBe(true)
-  expect(searchReady('شیر')).toBe(true)
+it('ignores fewer than two trimmed characters (D209)', () => {
+  expect(searchTerm('')).toBe('')
+  expect(searchTerm('   ')).toBe('')
+  expect(searchTerm('ع')).toBe('')
+  expect(searchTerm('  ع  ')).toBe('')
+  expect(searchTerm(' عس ')).toBe('عس')
+  expect(searchTerm('شیر کم')).toBe('شیر کم')
 })
 
 it.each([
   ['/products', 'GET /products'],
   ['/catalog', 'GET /public/products'],
-])('sends no request for one character at %s (D209)', async (route, endpoint) => {
-  const calls = serve({
-    'GET /auth/me': { status: 200, data: admin },
-    'GET /products': { status: 200, data: { items: [], next_cursor: null } },
-    'GET /public/products': { status: 200, data: { items: [], next_cursor: null } },
-  })
-  renderApp(route)
-  const input = await screen.findByRole('searchbox')
-  await waitFor(() => expect(calls).toContain(endpoint))
-  const before = calls.filter((call) => call === endpoint).length
-  fireEvent.change(input, { target: { value: ' ع ' } })
-  expect(await screen.findByText(SEARCH_HINT)).toBeVisible()
-  await new Promise((resolve) => setTimeout(resolve, 400)) // past the 300 ms debounce
-  expect(calls.filter((call) => call === endpoint)).toHaveLength(before)
-  fireEvent.change(input, { target: { value: 'عس' } })
-  await waitFor(() => expect(calls.filter((call) => call === endpoint).length).toBe(before + 1))
-  expect(screen.queryByText(SEARCH_HINT)).not.toBeInTheDocument()
-})
+])(
+  'one character keeps the full list with no request or message at %s (D209)',
+  async (route, endpoint) => {
+    const calls = serve({
+      'GET /auth/me': { status: 200, data: admin },
+      'GET /products': {
+        status: 200,
+        data: { items: [{ id: 1, name: 'عسلی', retail_price: 1000 }], next_cursor: null },
+      },
+      'GET /public/products': {
+        status: 200,
+        data: { items: [{ id: 1, name: 'عسلی', retail_price: 1000 }], next_cursor: null },
+      },
+    })
+    renderApp(route)
+    const input = await screen.findByRole('searchbox')
+    expect(await screen.findByText('عسلی')).toBeVisible()
+    const count = () => calls.filter((call) => call === endpoint).length
+    const before = count()
+    fireEvent.change(input, { target: { value: ' ع ' } })
+    await new Promise((resolve) => setTimeout(resolve, 400)) // past the 300 ms debounce
+    expect(count()).toBe(before)
+    expect(screen.getByText('عسلی')).toBeVisible()
+    expect(screen.queryByText(/حداقل/)).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'عس' } })
+    await waitFor(() => expect(count()).toBe(before + 1))
+  },
+)
 
 it.each([
   ['/products', 'GET /products'],

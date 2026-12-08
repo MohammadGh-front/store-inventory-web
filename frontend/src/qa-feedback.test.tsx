@@ -3,6 +3,39 @@ import { expect, it, vi } from 'vitest'
 import { VoiceButton } from './components/VoiceButton'
 import { renderApp } from './test/render'
 import { admin, serve, notAuthenticated } from './test/server'
+import { searchReady, SEARCH_HINT } from './search'
+
+it('needs at least two trimmed characters before searching (D209)', () => {
+  expect(searchReady('')).toBe(true) // empty browses everything
+  expect(searchReady('   ')).toBe(true)
+  expect(searchReady('ع')).toBe(false)
+  expect(searchReady('  ع  ')).toBe(false)
+  expect(searchReady('عس')).toBe(true)
+  expect(searchReady('شیر')).toBe(true)
+})
+
+it.each([
+  ['/products', 'GET /products'],
+  ['/catalog', 'GET /public/products'],
+])('sends no request for one character at %s (D209)', async (route, endpoint) => {
+  const calls = serve({
+    'GET /auth/me': { status: 200, data: admin },
+    'GET /products': { status: 200, data: { items: [], next_cursor: null } },
+    'GET /public/products': { status: 200, data: { items: [], next_cursor: null } },
+  })
+  renderApp(route)
+  const input = await screen.findByRole('searchbox')
+  await waitFor(() => expect(calls).toContain(endpoint))
+  const before = calls.filter((call) => call === endpoint).length
+  fireEvent.change(input, { target: { value: ' ع ' } })
+  expect(await screen.findByText(SEARCH_HINT)).toBeVisible()
+  await new Promise((resolve) => setTimeout(resolve, 400)) // past the 300 ms debounce
+  expect(calls.filter((call) => call === endpoint)).toHaveLength(before)
+  fireEvent.change(input, { target: { value: 'عس' } })
+  await waitFor(() => expect(calls.filter((call) => call === endpoint).length).toBe(before + 1))
+  expect(screen.queryByText(SEARCH_HINT)).not.toBeInTheDocument()
+})
+
 it.each([
   ['/products', 'GET /products'],
   ['/catalog', 'GET /public/products'],

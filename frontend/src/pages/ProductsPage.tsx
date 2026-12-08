@@ -8,6 +8,7 @@ import { PullToRefresh } from '../components/PullToRefresh'
 import { faDigits, faPrice } from '../format'
 import { addProductPage } from '../navigation'
 import { exportProducts, PRICES, priceShortLabels, useProducts } from '../products'
+import { searchReady, SEARCH_HINT } from '../search'
 
 const panel =
   'mt-6 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal'
@@ -47,6 +48,7 @@ export function ProductsPage() {
   const [text, setText] = useState(search)
   const [voiceProblem, setVoiceProblem] = useState<VoiceProblem | null>(null)
   const query = useProducts(search)
+  const shortSearch = !searchReady(text) || !searchReady(search)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
   const exportMutation = useMutation({ mutationFn: () => exportProducts(search) })
 
@@ -70,7 +72,7 @@ export function ProductsPage() {
   }, [text, search, setParams])
 
   return (
-    <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
+    <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching || shortSearch}>
       <section>
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -84,7 +86,7 @@ export function ProductsPage() {
               <button
                 type="button"
                 aria-label="خروجی اکسل"
-                disabled={exportMutation.isPending}
+                disabled={exportMutation.isPending || shortSearch}
                 onClick={() => exportMutation.mutate()}
                 className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
               >
@@ -94,7 +96,7 @@ export function ProductsPage() {
             <button
               type="button"
               aria-label="تازه‌سازی فهرست"
-              disabled={query.isFetching}
+              disabled={query.isFetching || shortSearch}
               onClick={() => void query.refetch()}
               className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
             >
@@ -143,7 +145,11 @@ export function ProductsPage() {
           </p>
         ) : null}
 
-        {query.isPending ? (
+        {shortSearch ? (
+          <p role="status" className={`${panel} p-6 text-sm`}>
+            {SEARCH_HINT}
+          </p>
+        ) : query.isPending ? (
           <>
             <p role="status" className="sr-only">
               در حال بارگذاری محصولات…
@@ -231,7 +237,7 @@ export function ProductsPage() {
                 </li>
               ))}
             </ul>
-            {query.hasNextPage ? (
+            {query.hasNextPage && !shortSearch ? (
               <button
                 type="button"
                 disabled={query.isFetchingNextPage}

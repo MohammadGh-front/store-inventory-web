@@ -13,7 +13,6 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
-from sqlalchemy import false as sqlalchemy_false
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -290,14 +289,8 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
     """
     hidden = hidden_fields(role)
     if "\x00" in query:
-        # Preserve invalid-text validation even when the minimum-word gate skips SQL.
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_text")
     words = normalize_name(query).split()
-    if not words:
-        return []
-    if len(words) < 2:
-        # A supplied search needs two words. An omitted/empty q still lists products.
-        return [sqlalchemy_false()]
     name = func.replace(Product.name_normalized, " ", "")
     conditions = []
     for word in words[:_SEARCH_MAX_WORDS]:

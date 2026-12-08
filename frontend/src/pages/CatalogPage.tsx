@@ -3,7 +3,6 @@ import { ImageOff, PackageOpen, SearchX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorDetail } from '../api'
 import { faPrice } from '../format'
-import { searchAllowed, SEARCH_HINT } from '../search'
 import { priceShortLabels } from '../prices'
 import { OfflineBanner } from '../components/OfflineBanner'
 
@@ -31,7 +30,6 @@ const noticeIcon = 'mb-4 text-accent-strong dark:text-accent'
 function useCatalog(search: string) {
   return useInfiniteQuery({
     queryKey: ['catalog', search],
-    enabled: searchAllowed(search),
     queryFn: async ({ pageParam }) =>
       (
         await api.get<CatalogProducts>('/public/products', {
@@ -41,7 +39,7 @@ function useCatalog(search: string) {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor,
     // Keep the previous results on screen while the next search loads.
-    placeholderData: searchAllowed(search) ? keepPreviousData : undefined,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -50,7 +48,6 @@ export function CatalogPage() {
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const query = useCatalog(search)
-  const shortSearch = !searchAllowed(text) || !searchAllowed(search)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
 
   useEffect(() => {
@@ -100,11 +97,7 @@ export function CatalogPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
-        {shortSearch ? (
-          <p role="status" className={`${notice} ${noticeText}`}>
-            {SEARCH_HINT}
-          </p>
-        ) : query.isPending ? (
+        {query.isPending ? (
           <p role="status" className={`${notice} ${noticeText}`}>
             در حال بارگذاری محصولات…
           </p>

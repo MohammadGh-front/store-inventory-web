@@ -1,29 +1,22 @@
 import { expect, test } from '@playwright/test'
 import { headers, login, noOverflow } from './helpers'
 
-test('single words never expose stale results, including the public API', async ({ page }) => {
+test('one partial word and several words both find products (D208)', async ({ page }) => {
   await login(page)
-  const calls: string[] = []
-  page.on('request', (request) => {
-    if (request.url().includes('/api/products?')) calls.push(request.url())
-  })
-  await page.getByLabel('جستجوی محصول', { exact: true }).fill('شیر')
-  await expect(page.getByText('برای جستجو، حداقل دو کلمه وارد کنید.')).toBeVisible()
-  await expect(page.getByRole('link', { name: /^جزئیات / })).toHaveCount(0)
-  const body = (await (await page.request.get('/api/products?q=شیر')).json()) as {
-    items: unknown[]
-  }
-  expect(body.items).toEqual([])
-  expect(calls.filter((url) => new URL(url).searchParams.get('q') === 'شیر')).toEqual([])
-  await page.getByLabel('جستجوی محصول', { exact: true }).fill('شیر کم')
-  await expect(page.getByRole('link', { name: /^جزئیات شیر/ })).toBeVisible()
+  const search = page.getByLabel('جستجوی محصول', { exact: true })
+  const seed = page.getByRole('link', { name: /^جزئیات شیر کم چرب/ })
+  await search.fill('شی')
+  await expect(seed).toBeVisible()
+  await search.fill('شیر کم')
+  await expect(seed).toBeVisible()
+  await search.fill('شیر ناموجودxyz')
+  await expect(page.getByText('محصولی با این جستجو پیدا نشد.')).toBeVisible()
   await page.goto('/catalog')
-  await page.getByLabel('جستجوی محصول', { exact: true }).fill('شیر')
-  await expect(page.getByText('برای جستجو، حداقل دو کلمه وارد کنید.')).toBeVisible()
-  expect(
-    ((await (await page.request.get('/api/public/products?q=شیر')).json()) as { items: unknown[] })
-      .items,
-  ).toEqual([])
+  const catalogSearch = page.getByLabel('جستجوی محصول', { exact: true })
+  await catalogSearch.fill('شی')
+  await expect(page.getByText(/شیر کم چرب/).first()).toBeVisible()
+  await catalogSearch.fill('شیر کم')
+  await expect(page.getByText(/شیر کم چرب/).first()).toBeVisible()
 })
 
 test('long supplier text wraps and compact prices use the new labels', async ({ page }) => {

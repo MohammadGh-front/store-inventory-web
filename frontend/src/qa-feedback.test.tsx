@@ -3,40 +3,26 @@ import { expect, it, vi } from 'vitest'
 import { VoiceButton } from './components/VoiceButton'
 import { renderApp } from './test/render'
 import { admin, serve, notAuthenticated } from './test/server'
-import { searchAllowed, searchWordCount, SEARCH_HINT } from './search'
-
-it('counts words after removing invisible marks and distinguishes browsing from one-word searches', () => {
-  expect(searchAllowed('')).toBe(true)
-  expect(searchAllowed(' \u200f ')).toBe(true)
-  expect(searchAllowed('شیر')).toBe(false)
-  expect(searchAllowed('کم‌چرب')).toBe(false)
-  expect(searchWordCount(' شیر\t\n کم‌چرب ')).toBe(2)
-  expect(searchAllowed(' شیر\tکم‌چرب ')).toBe(true)
+it.each([
+  ['/products', 'GET /products'],
+  ['/catalog', 'GET /public/products'],
+])('searches one partial word and several words at %s (D208)', async (route, endpoint) => {
+  const calls = serve({
+    'GET /auth/me': { status: 200, data: admin },
+    'GET /products': { status: 200, data: { items: [], next_cursor: null } },
+    'GET /public/products': { status: 200, data: { items: [], next_cursor: null } },
+  })
+  renderApp(route)
+  const input = await screen.findByRole('searchbox')
+  await waitFor(() => expect(calls).toContain(endpoint))
+  const before = calls.length
+  fireEvent.change(input, { target: { value: 'عس' } })
+  await waitFor(() => expect(calls.length).toBeGreaterThan(before))
+  const afterOneWord = calls.length
+  fireEvent.change(input, { target: { value: 'شیر کم' } })
+  await waitFor(() => expect(calls.length).toBeGreaterThan(afterOneWord))
+  expect(screen.queryByText(/حداقل دو کلمه/)).not.toBeInTheDocument()
 })
-
-it.each(['/products?q=شیر', '/catalog'])(
-  'does not request single-word results at %s',
-  async (route) => {
-    const calls = serve({
-      'GET /auth/me': { status: 200, data: admin },
-      'GET /products': { status: 200, data: { items: [], next_cursor: null } },
-      'GET /public/products': { status: 200, data: { items: [], next_cursor: null } },
-    })
-    renderApp(route)
-    const input = await screen.findByRole('searchbox')
-    fireEvent.change(input, { target: { value: 'شیر' } })
-    expect(await screen.findByText(SEARCH_HINT)).toBeVisible()
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    expect(calls.filter((call) => call === 'GET /products')).toHaveLength(0)
-    expect(calls.filter((call) => call === 'GET /public/products').length).toBeLessThanOrEqual(1)
-    fireEvent.change(input, { target: { value: 'شیر کم' } })
-    await waitFor(() =>
-      expect(calls).toContain(
-        route.startsWith('/products') ? 'GET /products' : 'GET /public/products',
-      ),
-    )
-  },
-)
 
 it('preserves a product form when a phone loses connectivity during refresh', async () => {
   serve({

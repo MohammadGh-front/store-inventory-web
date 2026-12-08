@@ -7,20 +7,32 @@ from tests.test_catalog import CATALOG, switch_catalog_on
 from tests.test_products import PRODUCTS, create, workbook_rows
 
 
-def test_search_requires_two_words_for_api_catalog_and_export(
+def test_one_word_partial_and_multi_word_search_for_api_catalog_and_export(
     client: TestClient, db: Database
 ) -> None:
+    """D208: one partial word must match; several words must all match (D21)."""
     switch_catalog_on(client, db)
-    create(client, name="شیر کم‌چرب", retail_price=52000)
-    for query in ("شیر", "کم‌چرب", "۵۲۰۰۰", "\u200fشیر\u200f"):
+    create(client, name="عسلی", retail_price=10000)
+    create(client, name="شیر کم چرب", retail_price=52000)
+    create(client, name="شیر پرچرب", retail_price=48000)
+    cases = {
+        "عس": {"عسلی"},
+        "‏عس‏": {"عسلی"},
+        "شیر": {"شیر کم چرب", "شیر پرچرب"},
+        "شیر کم": {"شیر کم چرب"},
+        "شير\tكم": {"شیر کم چرب"},  # Arabic letter forms and a tab
+        "کم‌چرب": {"شیر کم چرب"},  # ZWNJ and spaces are ignored (D151)
+        "۵۲۰۰۰": {"شیر کم چرب"},  # exact price (D152)
+        "شیر عس": set(),
+    }
+    for query, expected in cases.items():
         for endpoint in (PRODUCTS, CATALOG):
-            body = client.get(endpoint, params={"q": query}).json()
-            assert body["items"] == []
-            assert body["next_cursor"] is None
-        assert len(workbook_rows(client.get(f"{PRODUCTS}/export", params={"q": query}))) == 1
+            items = client.get(endpoint, params={"q": query}).json()["items"]
+            assert {item["name"] for item in items} == expected, (endpoint, query)
+        rows = workbook_rows(client.get(f"{PRODUCTS}/export", params={"q": query}))
+        assert len(rows) == 1 + len(expected), query  # header row plus matches
     for endpoint in (PRODUCTS, CATALOG):
-        assert len(client.get(endpoint).json()["items"]) == 1
-        assert len(client.get(endpoint, params={"q": "شير\tكم‌چرب"}).json()["items"]) == 1
+        assert len(client.get(endpoint).json()["items"]) == 3
 
 
 def test_local_http_cookies_and_repeated_refresh_are_stable(

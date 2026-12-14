@@ -217,6 +217,7 @@ def test_previous_approved_main_version_stays_selectable_for_rollback(
     monkeypatch.setattr(host_helper, "STATE", tmp_path)
     monkeypatch.setattr(host_helper, "ALLOW_DEPLOY", True)
     monkeypatch.setattr(host_helper, "TOKEN_FILE", tmp_path / "token")
+    monkeypatch.setattr(host_helper, "github_token", lambda: "test-token")
     monkeypatch.setattr(host_helper, "current", lambda: {"commit": previous})
     monkeypatch.setattr(host_helper, "ci_approved", lambda commit: commit != untested)
 
@@ -231,6 +232,51 @@ def test_previous_approved_main_version_stays_selectable_for_rollback(
 
     monkeypatch.setattr(host_helper, "run", run)
     assert [row["commit"] for row in host_helper.versions()["items"]] == [recent, previous]
+
+
+def test_private_fetch_keeps_token_out_of_arguments_and_credential_storage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import base64
+
+    monkeypatch.setattr(host_helper, "github_token", lambda: "test-private-token")
+    captured: dict[str, Any] = {}
+
+    def run(args: list[str], **kwargs: Any) -> str:
+        captured.update(args=args, **kwargs)
+        return ""
+
+    monkeypatch.setattr(host_helper, "run", run)
+    host_helper.fetch_main()
+    assert "test-private-token" not in " ".join(captured["args"])
+    assert captured["args"][-1] == "refs/heads/main:refs/remotes/origin/main"
+    environment = captured["environment"]
+    assert environment["GIT_CONFIG_KEY_1"] == "credential.helper"
+    assert environment["GIT_CONFIG_VALUE_1"] == ""
+    assert (
+        base64.b64decode(environment["GIT_CONFIG_VALUE_0"].split()[-1])
+        == b"x-access-token:test-private-token"
+    )
+    monkeypatch.setattr(
+        host_helper, "current", lambda: {"commit": "a" * 40, "directory": str(host_helper.REPO)}
+    )
+    _, next_environment = host_helper.compose()
+    assert environment["GIT_CONFIG_VALUE_0"] not in next_environment.values()
+    assert "--recurse-submodules=no" in captured["args"]
+
+
+def test_github_token_rejects_embedded_control_characters(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        host_helper,
+        "TOKEN_FILE",
+        SimpleNamespace(
+            is_file=lambda: True,
+            stat=lambda: SimpleNamespace(st_uid=0, st_mode=0o100600),
+            read_text=lambda: "token\nInjected: header",
+        ),
+    )
+    with pytest.raises(host_helper.Rejected, match="invalid_github_token"):
+        host_helper.github_token()
 
 
 def test_delete_partial_s3_failure_is_durable_and_retryable(

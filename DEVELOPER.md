@@ -74,14 +74,22 @@ Deploy is disabled by default. Root must separately configure read-only GitHub
 repository/check access and enable the helper's `--allow-deploy` option with
 `--github-token-file /etc/store-inventory-ops/github-token`. That token file must
 be root-owned, mode 0600, outside the app checkout and containers. Do not copy a
-personal token into `.env` or the database. Network/registry access for production
+personal token into `.env` or the database. The helper uses this token only for
+GitHub check reads and a single noninteractive fetch of the fixed repository/main.
+The repository-scoped HTTP header is passed only through that child process
+environment, with tracing, credential storage, prompts and submodule recursion
+disabled. It is never passed to builds/containers or written to Git configuration.
+Network/registry access for production
 builds must be available; the initial VPS had upstream 403 restrictions.
 
 Only commits on fetched `origin/main` with successful GitHub Actions checks named
 Backend, Frontend, and E2E and Accessibility are offered. They must carry
 `deploy/ops-protocol.json` protocol 1. No branch or free-form git ref is accepted.
 Versions predating the independent control protocol are not safe panel rollback
-targets. Current and target commits are displayed before confirmation.
+targets. The latest 20 main commits and protected previous deployment targets
+from the last ten deployment/rollback journals are checked; unrelated restarts
+do not hide the previous version. Current and target commits are displayed
+before confirmation.
 
 Images are built under release-specific SHA tags. The previous running version
 is not overwritten by a failed build. Every actual deploy/rollback stops the API,

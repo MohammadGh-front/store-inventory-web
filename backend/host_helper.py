@@ -5,6 +5,7 @@ path, branch, environment variable, Docker option or executable.
 """
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -286,13 +287,52 @@ def status() -> dict[str, Any]:
     }
 
 
-def ci_approved(commit: str) -> bool:
+def github_token() -> str:
     if TOKEN_FILE is None or not TOKEN_FILE.is_file():
-        return False
+        raise Rejected("github_access_not_configured")
     info = TOKEN_FILE.stat()
     if info.st_uid != 0 or info.st_mode & 0o077:
         raise Rejected("unsafe_github_token_permissions")
-    token = TOKEN_FILE.read_text().strip()
+    token = TOKEN_FILE.read_text().rstrip("\r\n")
+    if not token or any(ord(character) < 33 or ord(character) > 126 for character in token):
+        raise Rejected("invalid_github_token")
+    return token
+
+
+def fetch_main() -> None:
+    # Private-repository auth exists only in this root-owned child environment.
+    # Never place the credential in argv, the checkout, a URL, or credential storage.
+    credential = base64.b64encode(f"x-access-token:{github_token()}".encode()).decode()
+    environment = os.environ.copy()
+    for key in list(environment):
+        if key.startswith("GIT_TRACE") or key == "GIT_CURL_VERBOSE":
+            environment.pop(key)
+    environment.update(
+        {
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_ASKPASS": "/bin/false",
+            "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": "http.https://github.com/MohammadGh-front/store-inventory-web.git.extraheader",
+            "GIT_CONFIG_VALUE_0": f"Authorization: Basic {credential}",
+            "GIT_CONFIG_KEY_1": "credential.helper",
+            "GIT_CONFIG_VALUE_1": "",
+        }
+    )
+    run(
+        [
+            "git",
+            "fetch",
+            "--no-tags",
+            "--recurse-submodules=no",
+            "https://github.com/MohammadGh-front/store-inventory-web.git",
+            "refs/heads/main:refs/remotes/origin/main",
+        ],
+        environment=environment,
+    )
+
+
+def ci_approved(commit: str) -> bool:
+    token = github_token()
     request = urllib.request.Request(
         f"https://api.github.com/repos/MohammadGh-front/store-inventory-web/commits/{commit}/check-runs?per_page=100",
         headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
@@ -319,7 +359,7 @@ def versions() -> dict[str, Any]:
             "items": [],
             "current_commit": current()["commit"],
         }
-    run(["git", "fetch", "origin", "main"])
+    fetch_main()
     candidates = {}
     for line in run(["git", "log", "-20", "--format=%H%x09%s", "origin/main"]).splitlines():
         commit, title = line.split("\t", 1)

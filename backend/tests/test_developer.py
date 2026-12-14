@@ -279,6 +279,49 @@ def test_github_token_rejects_embedded_control_characters(monkeypatch: pytest.Mo
         host_helper.github_token()
 
 
+@pytest.mark.parametrize("incompatible_rollback", [False, True])
+def test_unsafe_release_transition_never_migrates_or_starts_target(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, incompatible_rollback: bool
+) -> None:
+    import json
+
+    target = "b" * 40
+    commands: list[list[str]] = []
+    monkeypatch.setattr(host_helper, "STATE", tmp_path)
+    monkeypatch.setattr(
+        host_helper, "current", lambda: {"commit": "a" * 40, "directory": str(tmp_path)}
+    )
+    monkeypatch.setattr(host_helper, "versions", lambda: {"items": [{"commit": target}]})
+    monkeypatch.setattr(host_helper, "run", lambda *args, **kwargs: "")
+
+    def dc(arguments: list[str], **kwargs: Any) -> str:
+        commands.append(arguments)
+        return json.dumps({"head": host_helper.CONTROL_SCHEMA}) if "schema" in arguments else ""
+
+    def cli(action: str, *args: str) -> dict[str, Any]:
+        if action == "schema":
+            return {
+                "current": "future-schema" if incompatible_rollback else host_helper.CONTROL_SCHEMA
+            }
+        raise host_helper.Rejected("safety_backup_failed")
+
+    monkeypatch.setattr(host_helper, "dc", dc)
+    monkeypatch.setattr(host_helper, "cli", cli)
+    payload = {
+        "action": "rollback" if incompatible_rollback else "deploy",
+        "version": target,
+        "actor": "owner",
+    }
+    with pytest.raises(
+        host_helper.Rejected,
+        match="database_restore_required" if incompatible_rollback else "safety_backup_failed",
+    ):
+        host_helper.perform(payload, {"id": str(uuid4())}, tmp_path / "job.json")
+    assert not any("alembic" in command or command[0] == "up" for command in commands)
+    if incompatible_rollback:
+        assert not any(command[0] == "stop" for command in commands)
+
+
 def test_delete_partial_s3_failure_is_durable_and_retryable(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

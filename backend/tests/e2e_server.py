@@ -34,7 +34,7 @@ async def seed() -> None:
         async with async_sessionmaker(engine)() as session:
             if await session.scalar(select(User.id).limit(1)) is not None:
                 return
-            for role in ("admin", "staff"):
+            for role in ("developer", "admin", "staff"):
                 session.add(
                     User(
                         username=f"e2e-{role}",

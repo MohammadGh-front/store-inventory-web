@@ -2,9 +2,9 @@
 # docker compose -f docker-compose.yml -f compose.https.yml ...
 services:
   backend:
-    image: store-inventory-backend:production
+    image: ${INVENTORY_BACKEND_IMAGE:-store-inventory-backend:production}
   nginx:
-    image: store-inventory-nginx:production
+    image: ${INVENTORY_NGINX_IMAGE:-store-inventory-nginx:production}
     build:
       args:
         NGINX_IMAGE: ${NGINX_IMAGE:-nginx:stable-alpine}

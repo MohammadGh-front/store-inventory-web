@@ -37,6 +37,8 @@ async def get_auth(request: Request, session: SessionDep, settings: SettingsDep)
     The session row and the account are re-read on every request, so a revoked
     session or a deactivated account is refused immediately (D121).
     """
+    if isinstance(cached := getattr(request.state, "developer_auth", None), AuthContext):
+        return cached
     unauthenticated = api_error(status.HTTP_401_UNAUTHORIZED, "not_authenticated")
     token = request.cookies.get(ACCESS_COOKIE)
     session_id = read_access_token(token, settings) if token else None

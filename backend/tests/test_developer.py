@@ -1,0 +1,264 @@
+"""Concealment, current-role authorization and safe operation boundaries."""
+
+import hashlib
+import io
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import host_helper
+import manage
+from app.core import backup_s3, developer_backups, host_client
+from app.core.backup_policy import BackupConfig
+from app.core.config import Settings
+from app.models import SecurityEvent
+from tests.conftest import Database, login
+
+PATHS = [
+    "/api/developer/system",
+    "/api/developer/users",
+    "/api/developer/security-events",
+    "/api/developer/operations",
+    "/api/developer/s3-backups",
+    "/api/developer/safety-backups",
+    "/api/developer/deleted-products",
+    "/api/developer/system-outbox",
+    "/api/backups",
+    "/api/backups/settings",
+    f"/api/backups/{uuid4()}/download",
+]
+
+
+def test_denied_get_does_not_write_during_maintenance(
+    client: TestClient, db: Database, tmp_path: Path, application: FastAPI
+) -> None:
+    from app.core.config import get_settings
+
+    (tmp_path / "maintenance.json").write_text("{}")
+    settings = db.settings.model_copy(update={"developer_socket": str(tmp_path / "control.sock")})
+    application.dependency_overrides[get_settings] = lambda: settings
+    assert client.get("/api/developer/users").status_code == 404
+
+    async def count(session: AsyncSession) -> list[SecurityEvent]:
+        return list(await session.scalars(select(SecurityEvent)))
+
+    assert db.run(count) == []
+
+
+@pytest.mark.parametrize("role", [None, "admin", "staff"])
+def test_hidden_routes_always_404_and_audit(
+    role: str | None, client: TestClient, db: Database
+) -> None:
+    if role:
+        db.make_user("person", role)
+        login(client, "person")
+    for path in PATHS:
+        assert client.get(path).status_code == 404
+    # Even malformed JSON and missing CSRF must not disclose a privileged route.
+    assert (
+        client.post(
+            "/api/developer/operations", content="{bad", headers={"Origin": "https://evil.test"}
+        ).status_code
+        == 404
+    )
+
+    async def events(session: AsyncSession) -> list[SecurityEvent]:
+        return list(
+            await session.scalars(
+                select(SecurityEvent).where(SecurityEvent.event_type == "developer_access_denied")
+            )
+        )
+
+    assert len(db.run(events)) == len(PATHS) + 1
+
+
+def test_developer_access_and_cli_role_revocation(client: TestClient, db: Database) -> None:
+    db.make_user("owner", "developer")
+    signed_in = login(client, "owner")
+    assert signed_in.status_code == 200
+    assert "developer_session=" in ";".join(signed_in.headers.get_list("set-cookie"))
+    assert client.get("/api/developer/users").status_code == 200
+    assert "password_hash" not in client.get("/api/developer/users").text
+    assert client.get("/api/backups/settings").status_code == 200
+    db.run(lambda session: manage.set_role(session, "owner", "admin"))
+    assert client.get("/api/developer/users").status_code == 404
+    assert client.get("/api/backups/settings").status_code == 404
+
+
+def test_hard_navigation_cookie_only_opens_gate(client: TestClient, db: Database) -> None:
+    db.make_user("owner", "developer")
+    response = login(client, "owner")
+    cookie = response.cookies.get("refresh_token")
+    # Browser requests to /developer carry only this narrowly scoped cookie.
+    token = response.cookies.get("developer_session")
+    assert token and cookie
+    client.cookies.clear()
+    assert (
+        client.get(
+            "/api/developer/access", headers={"Cookie": f"developer_session={token}"}
+        ).status_code
+        == 204
+    )
+    assert (
+        client.get(
+            "/api/developer/users", headers={"Cookie": f"developer_session={token}"}
+        ).status_code
+        == 404
+    )
+
+
+def test_confirmation_and_password_before_host_call(
+    client: TestClient, db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db.make_user("owner", "developer")
+    login(client, "owner")
+    calls: list[dict[str, Any]] = []
+
+    async def fake(
+        _: Settings, method: str, path: str, payload: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        assert method == "POST" and path == "/jobs"
+        assert payload is not None
+        calls.append(payload)
+        return {"id": str(uuid4()), "status": "queued"}
+
+    monkeypatch.setattr(host_client, "call", fake)
+    body = {
+        "action": "restart",
+        "service": "backend",
+        "confirmed": True,
+        "current_password": "bad-password",
+    }
+    assert client.post("/api/developer/operations", json=body).status_code == 400
+    assert not calls
+    body["current_password"] = "Passw0rd"
+    assert client.post("/api/developer/operations", json=body).status_code == 202
+    assert len(calls) == 1 and "current_password" not in calls[0]
+    body["command"] = "rm -rf /"
+    assert client.post("/api/developer/operations", json=body).status_code == 422
+    assert len(calls) == 1
+
+
+def test_dashboard_is_real_role_filtered_and_contains_no_backups(
+    client: TestClient, db: Database
+) -> None:
+    for username, role in (("boss", "admin"), ("clerk", "staff")):
+        db.make_user(username, role)
+        login(client, username)
+        response = client.get("/api/dashboard")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total_products"] == data["changes_today"] == 0
+        assert data["recent_changes"] == []
+        assert "backup" not in response.text and "database" not in response.text
+        assert ("incomplete_products" in data) == (role == "admin")
+        assert ("bale_outbox" in data) == (role == "admin")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"action": "shell", "actor": "owner"},
+        {"action": "restart", "service": "db;rm -rf /", "actor": "owner"},
+        {"action": "deploy", "version": "main;id", "actor": "owner"},
+        {"action": "restore", "source": "s3", "object_key": "../../.env", "actor": "owner"},
+        {"action": "restart", "service": "backend", "actor": "owner", "command": "id"},
+    ],
+)
+def test_helper_refuses_non_allowlisted_input(payload: dict[str, Any]) -> None:
+    with pytest.raises((host_helper.Rejected, ValueError)):
+        host_helper.validate(payload)
+
+
+def test_helper_redacts_credentials(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    monkeypatch.setattr(host_helper, "REPO", tmp_path)
+    (tmp_path / ".env").write_text("JWT_SECRET=private-value-123456\n")
+    result = host_helper.redact(
+        "INFO started\nsecret=private-value-123456\n"
+        "https://bot123:pass@example.test\nAuthorization: abc"
+    )
+    assert "private-value" not in result and "Authorization:" not in result
+    assert "INFO started" in result
+
+
+def test_offsite_download_checks_hash_and_cleans_partial_file(
+    db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = b"encrypted-archive-test-content"
+    checksum = hashlib.sha256(content).hexdigest()
+    settings = db.settings.model_copy(update={"backup_dir": str(tmp_path)})
+    config = BackupConfig(
+        s3_enabled=True,
+        s3_endpoint="https://s3.example.test",
+        s3_bucket="test",
+        s3_access_key="key",
+        s3_secret_key="secret",
+    )
+
+    def fake_client(_: BackupConfig) -> Any:
+        return SimpleNamespace(
+            head_object=lambda **kwargs: {
+                "ContentLength": len(content),
+                "Metadata": {"sha256": checksum},
+            },
+            get_object=lambda **kwargs: {"Body": io.BytesIO(content)},
+            close=lambda: None,
+        )
+
+    monkeypatch.setattr(backup_s3, "client", fake_client)
+    key = f"backups/{uuid4()}/backup_2026-12-14_12-00-00.tar.gz.gpg"
+    target = tmp_path / "download.gpg"
+    developer_backups.download_offsite(config, settings, key, target)
+    assert target.read_bytes() == content
+    target.unlink()
+    checksum = "0" * 64
+    with pytest.raises(Exception, match="s3_checksum_mismatch"):
+        developer_backups.download_offsite(config, settings, key, target)
+    assert not target.exists()
+
+
+def test_uncertain_job_blocks_new_operations_after_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(host_helper, "STATE", tmp_path)
+    monkeypatch.setattr(host_helper, "SOCKET_DIRECTORY", tmp_path)
+    (tmp_path / "request.lock").touch()
+    lock = threading.Lock()
+    lock.acquire()
+    monkeypatch.setattr(host_helper, "BUSY", lock)
+
+    def uncertain(*args: Any) -> dict[str, Any]:
+        raise host_helper.UncertainCompletion("maintenance_completion_uncertain")
+
+    monkeypatch.setattr(host_helper, "perform", uncertain)
+    job = {"id": str(uuid4()), "status": "queued"}
+    host_helper.worker({"action": "migrate", "actor": "owner"}, job)
+    assert job["status"] == "failed"
+    assert (tmp_path / "blocked.json").exists()
+    with pytest.raises(host_helper.Rejected, match="operator_reconciliation_required"):
+        host_helper.submit({"action": "restart", "service": "backend", "actor": "owner"})
+
+
+def test_helper_local_delete_failure_is_not_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(host_helper, "STATE", tmp_path)
+    monkeypatch.setattr(host_helper, "SOCKET_DIRECTORY", tmp_path)
+    (tmp_path / "request.lock").touch()
+    lock = threading.Lock()
+    lock.acquire()
+    monkeypatch.setattr(host_helper, "BUSY", lock)
+    monkeypatch.setattr(
+        host_helper, "perform", lambda *args: {"local": "failed", "s3": "not_present"}
+    )
+    job = {"id": str(uuid4()), "status": "queued"}
+    host_helper.worker({"action": "delete-backup", "actor": "owner"}, job)
+    assert job["status"] == "failed"

@@ -30,7 +30,9 @@ from app.db.base import Base
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('admin', 'staff')", name="role_valid"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('developer', 'admin', 'staff')", name="role_valid"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # As typed at creation, for display. Matching always uses username_normalized (D120).
@@ -71,6 +73,7 @@ class SecurityEvent(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     event_type: Mapped[str] = mapped_column(String(32), index=True)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     # SET NULL keeps the event when a mistaken account is deleted; username stays as text.
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     username: Mapped[str] = mapped_column(String(64))

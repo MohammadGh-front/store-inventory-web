@@ -3,13 +3,15 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from app.api.deps import SessionDep, SettingsDep, api_error, require
+from app.api.developer import Confirmation, confirm
 from app.core import backups
+from app.core.accounts import record_event
 from app.core.backup_policy import MASK, BackupConfig, read_config, save_config
 from app.core.policy import Action
 from app.core.scheduler import wake_backups
@@ -68,7 +70,7 @@ async def settings_get(_: Manager, session: SessionDep, settings: SettingsDep) -
 
 @router.patch("/settings")
 async def settings_patch(
-    body: ConfigPatch, _: Manager, session: SessionDep, settings: SettingsDep
+    body: ConfigPatch, user: Manager, session: SessionDep, settings: SettingsDep
 ) -> dict[str, Any]:
     try:
         previous = await read_config(session, settings)
@@ -82,6 +84,12 @@ async def settings_patch(
         await save_config(session, settings, config)
     except ValueError:
         raise api_error(422, "invalid_backup_settings") from None
+    record_event(
+        session,
+        "backup_settings_changed",
+        user=user,
+        details={"fields": sorted(body.model_fields_set)},
+    )
     await session.commit()
     return {
         "config": config.masked(),
@@ -93,6 +101,7 @@ async def settings_patch(
 async def listing(
     _: Manager,
     session: SessionDep,
+    settings: SettingsDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> dict[str, Any]:
@@ -109,7 +118,15 @@ async def listing(
         )
     ).all()
     return {
-        "items": [output(row, upload) for row, upload in rows[:limit]],
+        "items": [
+            output(row, upload)
+            | {
+                "local_available": bool(
+                    row.filename and backups.archive_path(settings, row).is_file()
+                )
+            }
+            for row, upload in rows[:limit]
+        ],
         "next_offset": offset + limit if len(rows) > limit else None,
     }
 
@@ -190,3 +207,24 @@ async def retry_upload(
     await session.commit()
     wake_backups()
     return output(backup, upload)
+
+
+@router.delete("/{backup_id}")
+async def delete(
+    backup_id: UUID,
+    body: Confirmation,
+    user: Manager,
+    session: SessionDep,
+    settings: SettingsDep,
+    request: Request,
+) -> dict[str, Any]:
+    from app.core import host_client
+
+    await confirm(body, user, session, settings, request)
+    await session.commit()
+    return await host_client.call(
+        settings,
+        "POST",
+        "/jobs",
+        {"action": "delete-backup", "backup_id": str(backup_id), "actor": user.username},
+    )

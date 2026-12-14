@@ -4,6 +4,7 @@ A responsive, server-hosted store inventory management system with role-based ac
 
 > **Status:** P0–P9 implementation complete. Batches 1–27 are complete (D1–D198). P1 (scaffold) is on `main` as `7faa875` (PR #1). P2 (authentication and policies) is on `main` as `6da3257` (backend, PR #2) and `b74cfed` (frontend, PR #3), completed on 2026-11-30 (D138). P3 (products) is on `main` as `7854019` (backend, PR #4) and `b79db7d` (frontend, PR #5), completed on 2026-11-30 (D150). P4 (search) is on `main` as `5453dfe` (PR #6), completed on 2026-12-01 (D157). P5 (Admin and guest catalog) is on `main` as `6ba14de` (Incomplete Products page, PR #7) and `d455969` (guest catalog and Settings page, PR #8), completed on 2026-12-01 (D173). The QR code was scanned successfully with a phone on 2026-12-03 (D176); the catalog's local-network testing task is done. P6 (Excel export) is on `main` as `9bfbe32` (PR #10), completed on 2026-12-03 (D177). P7 (Bale notifications) is on `main` as `4df44b7` (PR #12), completed on 2026-12-03 (D178–D181), including an owner-required fix to encrypt the bot token before merge. P8 (server-side backups) is implemented in backend PR #15 (`2830c53`, green CI) and frontend PR #16 (D192–D195): encrypted archives, S3, alerts, restore CLI, and Admin Dashboard/Settings. All 116 backend and 89 frontend tests pass. Live setup and the Pending Manual Tests in §13 remain before production. P9 is merged as `800cec3` through PR #17 with all CI checks passing (D196–D199). Manual QA corrections (D200–D209; D208 restores one-word partial search and replaces D200; D209 ignores input shorter than two characters) are merged as `3d538d4` through PR #18 with all CI checks passing; 119 backend and 103 frontend tests pass. The owner verified text search on a phone on 2026-12-08; real voice search is deferred to P10 HTTPS (D210). The next requirements phase is P10; manual production checks remain open. Purchase Price is available to Admin and Staff; PWA installation is deferred until trusted domain HTTPS.
 > **Live deployment (2026-12-14, D216–D217):** https://aziin-shop.ir and https://www.aziin-shop.ir serve the production frontend and health API over trusted HTTPS. Migrations through `0006_backups` completed. Both health endpoints returned 200 with the database connected; the Persian login screen rendered in a browser. HTTP redirects, HSTS on HTML/assets, Certbot webroot renewal and the reload hook were verified. The owner still needs to choose the first Admin password using the command in [DEPLOYMENT.md](DEPLOYMENT.md). Remaining operations/manual checks stay open; P10 is not fully complete.
+> **Developer management in progress (D218–D219):** the owner authorized a separate Developer role/panel, developer-only backups/S3 and restricted host operations, real dashboard data, concealment and UI corrections. See [DEVELOPER.md](DEVELOPER.md). These changes are being prepared as backend/frontend PRs; production is unchanged.
 > This README is the **single source of truth** for the plan, decisions, and progress.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
@@ -66,6 +67,8 @@ Reusable ideas from the reference:
 Explicitly **not** carried over: offline activation codes, local recovery keys and manager vault, process lock, ZIP import/export, sending backups/Excel to Bale, PyInstaller/installer scripts, exit-time backup lifecycle.
 
 ## 3. Requirements
+
+**Current role policy (D218–D219):** Developer is a distinct highest-privilege account. Backups, S3, system status/actions and the new panel are Developer-only; Admin retains product/catalog/Bale management. This supersedes older Admin-backup wording below and in historical decisions.
 
 ### 3.1 Functional
 
@@ -389,6 +392,8 @@ Rules:
 
 ## 7. Security and access-control plan
 
+**Developer control update:** all Developer/backup endpoints conceal access with 404 before parsing, use current DB roles, audit denials, and never rely on frontend hiding. See [DEVELOPER.md](DEVELOPER.md) for confirmation/re-authentication, root-owned helper, independent control API, and interrupted-operation safeguards.
+
 > These policies **will change over time**. Keep them configurable, centralized, and documented here.
 
 - **Authentication:** JWT-based login in secure httpOnly cookies. Access token lifetime is 15 minutes; persistent refresh token lifetime is 7 days. Closing the browser does not log the user out before refresh expiry; explicit logout clears both tokens. Passwords are hashed with Argon2id.
@@ -433,6 +438,8 @@ Rules:
 **MFA:** not in the initial release; keep the auth design extensible for TOTP later. Expected scale is 1–3 Admins and 5–10 Staff.
 
 ## 8. Backup and versioning plan
+
+**Current access (D218–D219):** Developer alone manages backup/S3 settings and archives. Confirmed deletion covers local and S3 with durable partial-failure retry; restore supports verified local and S3 staging. Existing protected safety-backup and stopped-API restore rules remain mandatory.
 
 > Backup policy **will change over time**. Schedule, retention, and destination are configurable.
 
@@ -521,6 +528,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- Developer backend preparation: added role/CLI/migration, early concealed access/auditing, independent control API, real role-filtered dashboard, restricted helper protocol and protected backup workflows. Validation and PR delivery are in progress; no production migration/helper installation was performed.
 
 - P10 server preparation (2026-12-14, D212–D214): Ubuntu 24.04 LTS, 2 CPUs, 3.8 GiB RAM, approximately 55 GiB initially free; system updates completed; Ubuntu-packaged Docker 29.1.3, Compose 2.40.3, and Buildx 0.30.1 installed. Docker is active and enabled. UFW permits TCP 22/80/443 on IPv4 and IPv6; a fresh SSH connection was verified after enabling it. The private repository was cloned with full `main` history through a verified Git bundle at `e01bdbe`, with the GitHub origin URL restored and no personal GitHub credentials stored on the server. Production `.env` is root-owned, mode `0600`, git-ignored, and contains fresh independent secrets, `COOKIE_SECURE=true`, and `PUBLIC_APP_URL=https://aziin-shop.ir`. The external backup directory is `/var/lib/store-inventory/backups`, mode `0700`, owned by `10001:10001`. Production Compose configuration validation passed; no reboot is required. This is server preparation, not application deployment.
 - P10 pause and handoff (2026-12-14, D215): the owner requested committing/pushing the README record and opening a PR while DNS propagates. This documentation delivery uses `feat/p10-server-preparation`; application deployment remains paused for the next session.
@@ -652,6 +661,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- Developer rollout: finish backend/frontend PR validation/review, then obtain approval before production role migration, control/helper installation or deployment. Preserve all unchecked manual tests. Existing accounts must never be silently promoted.
+
 - **First Admin:** run the interactive `create-admin admin` command in [DEPLOYMENT.md](DEPLOYMENT.md) on the server to choose a display name/password. It has not been run by the agent; first login forces a password change.
 - **P10 remaining operations:** production is live, but server hardening, monitoring, public API rate limiting and all unchecked manual tests still need completion.
 - **P10 private-repository updates:** the server clone has its normal GitHub origin, but no persistent GitHub credential/deploy key. Agree on a credential mechanism or continue verified bundle transfers before later updates.
@@ -687,6 +698,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+The Developer backup-delete scope, local/S3 restore and approved-main rollback questions are answered in D219. Remaining helper installation/GitHub credentials and production deployment are operational prerequisites, not authorization inferred from implementation.
 
 1. **Docker Hub access (P10):** direct Docker Hub and Docker's upstream apt repository return HTTP 403 from the VPS. Ubuntu's signed Docker packages are installed. An explicit pull/run of ArvanCloud's HTTPS mirror image `docker.arvancloud.ir/library/hello-world:latest` succeeded. All four exact base images (`postgres:16-alpine`, `python:3.12-slim`, `node:24-alpine`, `nginx:stable-alpine`) were pulled explicitly from that mirror and tagged under their normal local names. Their source digests and the preparation handoff are recorded privately on the server in `/root/store-inventory-preparation.txt`; no secrets are in that report. Automatic approval review rejected a persistent global mirror setting because it redirects all image pulls through a third party; that setting was not applied. These cached images do not verify upstream provenance or a successful application build. Validate build-time registry access before deployment; any global mirror choice remains an owner decision.
 2. **Remaining operations:** settle persistent private-repository access, SSH-key/sudo-user hardening, monitoring, public API rate limiting, recovery-key retention and the pending manual checks. DNS, certificate issuance and initial production startup are complete.
@@ -941,6 +954,10 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D217 | Live deployment verified (2026-12-14): Certbot issued the apex/www certificate without email, expiring 2027-03-14. Production images were built locally and transferred over SSH with SHA-256 verification; no global Docker mirror or existing secret was changed. PostgreSQL was started first, Alembic applied through `0006_backups`, then the production backend/nginx started using the explicit HTTPS override. Public apex/www health and frontend requests returned 200, HTTP redirected to HTTPS, HSTS was checked on HTML and a JS asset, and the Persian login screen rendered in a real browser. Certbot was reconfigured from standalone to webroot; its timer is enabled and a renewal dry-run with the nginx test/reload hook succeeded. Local checks passed: 119 backend tests, 103 frontend tests, lint/format/types/build. The owner may run the documented interactive Admin command; no Admin password was chosen by the agent. Remaining hardening/monitoring/public API rate-limit and unchecked manual tests remain open. |
 
+| D218 | Owner requested Developer management and UI changes: new highest-privilege developer role, concealed developer-only panel/APIs and backup/S3 access, audited allowlisted host maintenance, safe backup delete/restore, deleted-product recovery, security/user overview, system outbox, real dashboard data, branding/sidebar/search corrections, robots/noindex/rate limits, and backend/frontend PRs. Implementation is authorized; production deployment and inventory migration require separate approval. Backup deletion scope, restore sources, and deploy rollback selection are awaiting clarification. |
+
+| D219 | Owner clarified Developer operations: deletion covers local and S3, forbids active creation/upload or held safety backups, audits results and supports visible partial-failure retry. Restore supports local and S3-only archives with bounded streamed staging, disk checks, the existing verified restore/safety pipeline and cleanup. Deploy/rollback selects only CI-approved main versions, displays current/target, creates a protected pre-deploy safety backup, avoids blind DB downgrade, audits versions and verifies health. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -963,7 +980,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** production is live (D217). Provide/run the interactive first-Admin command in [DEPLOYMENT.md](DEPLOYMENT.md), preserving all existing keys, and complete the remaining hardening/monitoring/manual checks. Every production Compose command must explicitly name `docker-compose.yml` and `compose.https.yml`; never load the development override. Keep the existing unchecked §13 manual items open.
+**Current next step:** complete the owner-authorized Developer/backend and frontend PRs (D218–D219), using [DEVELOPER.md](DEVELOPER.md). Run required checks, retain separate reviews, and do not deploy, migrate production or install the helper without owner approval. Preserve existing keys and all unchecked manual tests.
 
 ## License
 

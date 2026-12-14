@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -13,11 +14,14 @@ from app import __version__
 from app.api.auth import router as auth_router
 from app.api.backups import router as backups_router
 from app.api.bale_outbox import router as bale_outbox_router
+from app.api.dashboard import router as dashboard_router
+from app.api.developer import router as developer_router
 from app.api.health import router as health_router
 from app.api.products import router as products_router
 from app.api.settings import router as settings_router
 from app.core import backup_restore
 from app.core.config import get_settings
+from app.core.developer_access import guard as developer_guard
 from app.core.scheduler import finish_jobs, start_scheduler
 from app.db.session import dispose_engine
 
@@ -83,10 +87,27 @@ async def refuse_unstorable_text(_: Request, error: Exception) -> Response:
     )
 
 
+async def safe_validation_error(_: Request, error: Exception) -> Response:
+    # Pydantic's default 'input' field can echo an entire confirmation body,
+    # including passwords or saved S3 credentials. Never include request input.
+    return JSONResponse(status_code=422, content={"detail": {"code": "invalid_request"}})
+
+
 def create_app() -> FastAPI:
-    application = FastAPI(title="Store Inventory API", version=__version__, lifespan=lifespan)
+    application = FastAPI(
+        title="Store Inventory API",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     application.middleware("http")(csrf_guard)
+    application.middleware("http")(developer_guard)
     application.add_exception_handler(DBAPIError, refuse_unstorable_text)
+    application.add_exception_handler(RequestValidationError, safe_validation_error)
+    application.include_router(developer_router)
+    application.include_router(dashboard_router)
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(products_router)

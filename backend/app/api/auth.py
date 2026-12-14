@@ -67,7 +67,19 @@ def _source(request: Request) -> str:
     return request.client.host if request.client else ""
 
 
-def _set_cookies(response: Response, access: str, refresh: str, settings: Settings) -> None:
+def _set_cookies(
+    response: Response, access: str, refresh: str, settings: Settings, *, developer: bool = False
+) -> None:
+    if developer:
+        response.set_cookie(
+            "developer_session",
+            refresh,
+            max_age=settings.refresh_token_days * 86400,
+            path="/developer",
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite=settings.cookie_samesite,
+        )
     response.set_cookie(
         ACCESS_COOKIE,
         access,
@@ -89,7 +101,11 @@ def _set_cookies(response: Response, access: str, refresh: str, settings: Settin
 
 
 def _clear_cookies(response: Response, settings: Settings) -> None:
-    for name, path in ((ACCESS_COOKIE, _ACCESS_PATH), (REFRESH_COOKIE, _REFRESH_PATH)):
+    for name, path in (
+        (ACCESS_COOKIE, _ACCESS_PATH),
+        (REFRESH_COOKIE, _REFRESH_PATH),
+        ("developer_session", "/developer"),
+    ):
         response.delete_cookie(
             name,
             path=path,
@@ -147,7 +163,9 @@ async def login(
     result = _user_out(user)
     access_token = create_access_token(user.id, device.id, settings)
     await session.commit()
-    _set_cookies(response, access_token, refresh_token, settings)
+    _set_cookies(
+        response, access_token, refresh_token, settings, developer=user.role == Role.DEVELOPER
+    )
     return result
 
 
@@ -180,7 +198,7 @@ async def refresh(
     # ponytail: the refresh token is not rotated, so two tabs refreshing at once cannot
     # log each other out. Add rotation with a short grace window if token theft from the
     # httpOnly cookie ever becomes a realistic threat.
-    _set_cookies(response, access_token, token, settings)
+    _set_cookies(response, access_token, token, settings, developer=user.role == Role.DEVELOPER)
     return result
 
 

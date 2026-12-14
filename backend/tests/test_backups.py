@@ -117,8 +117,10 @@ def fake_archive(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_admin_only_api_and_no_delete_or_restore(client: TestClient, db: Database) -> None:
-    assert client.get(API).status_code == 401
+def test_developer_only_api_and_delete_requires_confirmation(
+    client: TestClient, db: Database
+) -> None:
+    assert client.get(API).status_code == 404
     db.make_user("ali", "staff")
     login(client, "ali")
     for method, url in (
@@ -129,15 +131,15 @@ def test_admin_only_api_and_no_delete_or_restore(client: TestClient, db: Databas
         ("GET", f"{API}/{uuid4()}/download"),
     ):
         assert (
-            client.request(method, url, json={} if method == "PATCH" else None).status_code == 403
+            client.request(method, url, json={} if method == "PATCH" else None).status_code == 404
         )
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     login(client, "boss")
     first = client.post(API)
     assert first.status_code == 202
     assert client.post(API).json()["id"] == first.json()["id"]
     assert len(client.get(API).json()["items"]) == 1
-    assert client.delete(f"{API}/{first.json()['id']}").status_code == 405
+    assert client.delete(f"{API}/{first.json()['id']}").status_code == 422
     assert client.post(f"{API}/{first.json()['id']}/restore").status_code == 404
     assert client.get(f"{API}/{first.json()['id']}/download").status_code == 409
 
@@ -145,7 +147,7 @@ def test_admin_only_api_and_no_delete_or_restore(client: TestClient, db: Databas
 def test_settings_are_masked_encrypted_and_patch_preserves_secrets(
     client: TestClient, db: Database
 ) -> None:
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     login(client, "boss")
     config = s3_config(db, db.settings)
     saved = client.get(API + "/settings").json()["config"]
@@ -173,7 +175,7 @@ def test_settings_are_masked_encrypted_and_patch_preserves_secrets(
 def test_pause_blocks_all_product_mutations_but_allows_browsing(
     client: TestClient, db: Database
 ) -> None:
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     login(client, "boss")
     product = create(client)
 
@@ -222,7 +224,7 @@ def test_real_encrypted_database_and_images_round_trip(
     isolated: Settings,
     with_catalog: bool,
 ) -> None:
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     image = "a" * 32 + ".webp"
     (Path(isolated.media_dir) / image).write_bytes(b"original-image")
 
@@ -361,7 +363,7 @@ def test_worker_lock_prevents_a_second_worker(
     isolated: Settings,
     client: TestClient,
 ) -> None:
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     login(client, "boss")
     request_backup(db)
 
@@ -503,7 +505,7 @@ def test_postgres_product_mutex_refuses_writes_even_before_state_is_visible(
 ) -> None:
     from app.core.backup_locks import PRODUCT_LOCK
 
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     login(client, "boss")
 
     async def locked() -> None:
@@ -570,7 +572,7 @@ def test_s3_request_retry_refreshes_credentials_but_refuses_a_different_destinat
 ) -> None:
     from app.core.crypto import encrypt
 
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     login(client, "boss")
     config = s3_config(db, db.settings)
 
@@ -777,7 +779,7 @@ def test_encrypted_download_is_admin_only_and_never_cached(
 
     application.dependency_overrides[get_settings] = lambda: isolated
     fake_archive(monkeypatch)
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     login(client, "boss")
     job = client.post(API).json()["id"]
     tick(db, isolated)
@@ -786,7 +788,7 @@ def test_encrypted_download_is_admin_only_and_never_cached(
     assert response.headers["cache-control"] == "no-store"
     db.make_user("ali", "staff")
     login(client, "ali")
-    assert client.get(f"{API}/{job}/download").status_code == 403
+    assert client.get(f"{API}/{job}/download").status_code == 404
 
 
 def test_missing_backup_key_disables_creation_without_disabling_reads(
@@ -799,7 +801,7 @@ def test_missing_backup_key_disables_creation_without_disabling_reads(
     application.dependency_overrides[get_settings] = lambda: db.settings.model_copy(
         update={"backup_encryption_key": SecretStr("")},
     )
-    db.make_user("boss", "admin")
+    db.make_user("boss", "developer")
     login(client, "boss")
     assert client.get(API).status_code == 200
     assert client.get(API + "/settings").json()["available"] is False

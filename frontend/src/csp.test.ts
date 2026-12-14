@@ -16,7 +16,7 @@ it('nginx allows the date picker stylesheet by hash', async () => {
   )
   expect(injected.length).toBeGreaterThan(0)
 
-  const policies = ['nginx/default.conf', 'nginx/https.conf']
+  const policies = ['nginx/default.conf', 'nginx/https.conf', 'nginx/developer.conf']
     .flatMap((file) => readFileSync(file, 'utf8').split('\n'))
     .filter((line) => line.includes('Content-Security-Policy'))
   expect(policies.length).toBeGreaterThan(0)

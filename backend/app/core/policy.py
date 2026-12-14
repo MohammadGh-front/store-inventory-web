@@ -10,15 +10,17 @@ from typing import Any
 
 
 class Role(StrEnum):
+    DEVELOPER = "developer"
     ADMIN = "admin"
     STAFF = "staff"
     GUEST = "guest"  # unauthenticated; never stored on an account
 
 
-ACCOUNT_ROLES = (Role.ADMIN, Role.STAFF)
+ACCOUNT_ROLES = (Role.DEVELOPER, Role.ADMIN, Role.STAFF)
 
 
 class Action(StrEnum):
+    DEVELOPER_MANAGE = "developer:manage"
     CATALOG_READ = "catalog:read"
     PRODUCT_READ = "product:read"
     PRODUCT_WRITE = "product:write"
@@ -42,7 +44,8 @@ _STAFF_ACTIONS = frozenset(
 )
 
 PERMISSIONS: Mapping[Role, frozenset[Action]] = {
-    Role.ADMIN: frozenset(Action),
+    Role.DEVELOPER: frozenset(Action),
+    Role.ADMIN: frozenset(Action) - {Action.BACKUP_MANAGE, Action.DEVELOPER_MANAGE},
     Role.STAFF: _STAFF_ACTIONS,
     Role.GUEST: frozenset({Action.CATALOG_READ}),
 }
@@ -50,6 +53,7 @@ PERMISSIONS: Mapping[Role, frozenset[Action]] = {
 # Fields a role must never read, write, search, export, or see in history.
 _SENSITIVE = frozenset({"code", "supplier"})
 HIDDEN_FIELDS: Mapping[Role, frozenset[str]] = {
+    Role.DEVELOPER: frozenset(),
     Role.ADMIN: frozenset(),
     Role.STAFF: _SENSITIVE,
     # The public catalog additionally uses an exact allow-list schema (D88).
@@ -82,3 +86,7 @@ def reject_hidden_writes(role: Role, fields: Iterable[str]) -> None:
     blocked = HIDDEN_FIELDS[role].intersection(fields)
     if blocked:
         raise HiddenFieldWriteError(blocked)
+
+
+def is_developer(role: str) -> bool:
+    return role == Role.DEVELOPER

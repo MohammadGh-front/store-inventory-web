@@ -37,7 +37,7 @@ quote-style = "double"
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["app", "tests", "alembic", "manage.py", "backup.py"]
+files = ["app", "tests", "alembic", "manage.py", "backup.py", "developer_ops.py", "host_helper.py"]
 
 [[tool.mypy.overrides]]
 # jdatetime and apscheduler ship no type information.

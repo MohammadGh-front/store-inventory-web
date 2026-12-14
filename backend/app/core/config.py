@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     cookie_samesite: Literal["lax", "strict"] = "lax"
     # Product images. A persistent volume in Compose; included in backups.
+    developer_socket: str = ""
     media_dir: str = "/data/media"
     # Developer-only backup paths and limits. Missing key disables backup creation,
     # not the API; existing installations can configure P8 after upgrading.

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import timedelta
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,10 +19,12 @@ def record_event(
     user: User | None = None,
     username: str = "",
     source: str = "",
+    details: dict[str, Any] | None = None,
 ) -> None:
     session.add(
         SecurityEvent(
             event_type=event_type,
+            details=details or {},
             user_id=user.id if user else None,
             username=(user.username if user else username)[:64],
             source=source[:64],

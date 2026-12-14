@@ -37,7 +37,7 @@ async def _get_row(session: SessionDep, outbox_id: str) -> BaleOutbox:
     except ValueError:
         raise api_error(status.HTTP_404_NOT_FOUND, "not_found") from None
     row = await session.get(BaleOutbox, parsed)
-    if row is None:
+    if row is None or row.priority != 2:
         raise api_error(status.HTTP_404_NOT_FOUND, "not_found")
     return row
 
@@ -48,7 +48,12 @@ async def list_outbox(_: Manager, session: SessionDep) -> list[dict[str, Any]]:
     shown here, since `sent` and `ignored` rows are pruned on their own retention
     timers anyway and seeing them is only useful, never a problem.
     """
-    statement = select(BaleOutbox).order_by(BaleOutbox.created_at.desc()).limit(_LIST_LIMIT)
+    statement = (
+        select(BaleOutbox)
+        .where(BaleOutbox.priority == 2)
+        .order_by(BaleOutbox.created_at.desc())
+        .limit(_LIST_LIMIT)
+    )
     return [_row_out(row) for row in await session.scalars(statement)]
 
 

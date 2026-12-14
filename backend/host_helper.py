@@ -320,9 +320,34 @@ def versions() -> dict[str, Any]:
             "current_commit": current()["commit"],
         }
     run(["git", "fetch", "origin", "main"])
-    items = []
+    candidates = {}
     for line in run(["git", "log", "-20", "--format=%H%x09%s", "origin/main"]).splitlines():
         commit, title = line.split("\t", 1)
+        candidates[commit] = title
+    # Preserve the last deployment's rollback target even after more than twenty
+    # main commits. Durable journals supply candidates, never unvalidated refs.
+    paths = sorted(
+        (STATE / "jobs").glob("*.json"), key=lambda path: path.stat().st_mtime, reverse=True
+    )
+    retained = 0
+    for path in paths:
+        journal = json.loads(path.read_text())
+        request = journal.get("request", {})
+        if not isinstance(request, dict) or request.get("action") not in {"deploy", "rollback"}:
+            continue
+        commit = journal.get("previous_commit", "")
+        if not isinstance(commit, str) or not SHA.fullmatch(commit) or commit in candidates:
+            continue
+        retained += 1
+        try:
+            run(["git", "merge-base", "--is-ancestor", commit, "origin/main"])
+            candidates[commit] = run(["git", "show", "-s", "--format=%s", commit]).strip()
+        except Rejected:
+            continue
+        if retained >= 10:
+            break
+    items = []
+    for commit, title in candidates.items():
         try:
             protocol = json.loads(run(["git", "show", f"{commit}:deploy/ops-protocol.json"]))
             if protocol.get("protocol") == 1 and ci_approved(commit):

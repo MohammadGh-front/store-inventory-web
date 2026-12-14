@@ -198,6 +198,41 @@ def test_certificate_expiry_is_iso_or_unavailable(monkeypatch: pytest.MonkeyPatc
     assert host_helper.certificate_expiry() is None
 
 
+def test_previous_approved_main_version_stays_selectable_for_rollback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import json
+
+    recent, previous, untested = "a" * 40, "b" * 40, "c" * 40
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    (jobs / "last.json").write_text(
+        json.dumps({"previous_commit": previous, "request": {"action": "deploy"}})
+    )
+    (jobs / "unapproved.json").write_text(
+        json.dumps({"previous_commit": untested, "request": {"action": "rollback"}})
+    )
+    for index in range(12):
+        (jobs / f"restart-{index}.json").write_text(json.dumps({"request": {"action": "restart"}}))
+    monkeypatch.setattr(host_helper, "STATE", tmp_path)
+    monkeypatch.setattr(host_helper, "ALLOW_DEPLOY", True)
+    monkeypatch.setattr(host_helper, "TOKEN_FILE", tmp_path / "token")
+    monkeypatch.setattr(host_helper, "current", lambda: {"commit": previous})
+    monkeypatch.setattr(host_helper, "ci_approved", lambda commit: commit != untested)
+
+    def run(args: list[str], **kwargs: Any) -> str:
+        if args[1] == "log":
+            return f"{recent}\tRecent main version"
+        if args[1:3] == ["show", "-s"]:
+            return "Prior main version"
+        if args[1] == "show":
+            return '{"protocol": 1}'
+        return ""
+
+    monkeypatch.setattr(host_helper, "run", run)
+    assert [row["commit"] for row in host_helper.versions()["items"]] == [recent, previous]
+
+
 def test_delete_partial_s3_failure_is_durable_and_retryable(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

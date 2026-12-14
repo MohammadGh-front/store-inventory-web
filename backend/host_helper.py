@@ -17,7 +17,6 @@ import tempfile
 import threading
 import time
 import urllib.request
-from contextlib import suppress
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -216,6 +215,27 @@ def redact(text: str) -> str:
     )[-20000:]
 
 
+def certificate_expiry() -> str | None:
+    try:
+        value = (
+            run(
+                [
+                    "openssl",
+                    "x509",
+                    "-in",
+                    "/etc/letsencrypt/live/aziin-shop.ir/fullchain.pem",
+                    "-noout",
+                    "-enddate",
+                ]
+            )
+            .strip()
+            .split("=", 1)[1]
+        )
+        return datetime.strptime(value, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC).isoformat()
+    except (Rejected, OSError, ValueError, IndexError):
+        return None
+
+
 def status() -> dict[str, Any]:
     usage = shutil.disk_usage("/")
     memory: dict[str, int] = {}
@@ -248,22 +268,6 @@ def status() -> dict[str, Any]:
         }
         for row in containers
     ]
-    cert_expiry = None
-    with suppress(Rejected, OSError):
-        cert_expiry = (
-            run(
-                [
-                    "openssl",
-                    "x509",
-                    "-in",
-                    "/etc/letsencrypt/live/aziin-shop.ir/fullchain.pem",
-                    "-noout",
-                    "-enddate",
-                ]
-            )
-            .strip()
-            .split("=", 1)[1]
-        )
     return {
         "available": True,
         "containers": safe_containers,
@@ -274,7 +278,7 @@ def status() -> dict[str, Any]:
         "disk_total": usage.total,
         "disk_used": usage.used,
         "uptime_seconds": float(Path("/proc/uptime").read_text().split()[0]),
-        "ssl_expires": cert_expiry,
+        "ssl_expires": certificate_expiry(),
         "current_commit": current()["commit"],
         "deploy_available": ALLOW_DEPLOY and TOKEN_FILE is not None,
         "maintenance_blocked": (STATE / "blocked.json").exists(),

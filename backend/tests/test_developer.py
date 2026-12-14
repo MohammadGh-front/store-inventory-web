@@ -9,7 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +19,9 @@ import manage
 from app.core import backup_s3, developer_backups, host_client
 from app.core.backup_policy import BackupConfig
 from app.core.config import Settings
-from app.models import SecurityEvent
+from app.core.crypto import encrypt
+from app.db.session import dispose_engine
+from app.models import BackupRecord, BackupUpload, SecurityEvent
 from tests.conftest import Database, login
 
 PATHS = [
@@ -187,6 +189,103 @@ def test_helper_redacts_credentials(monkeypatch: pytest.MonkeyPatch, tmp_path: A
     )
     assert "private-value" not in result and "Authorization:" not in result
     assert "INFO started" in result
+
+
+def test_certificate_expiry_is_iso_or_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(host_helper, "run", lambda *args: "notAfter=Mar  1 04:00:00 2027 GMT\n")
+    assert host_helper.certificate_expiry() == "2027-03-01T04:00:00+00:00"
+    monkeypatch.setattr(host_helper, "run", lambda *args: "invalid")
+    assert host_helper.certificate_expiry() is None
+
+
+def test_delete_partial_s3_failure_is_durable_and_retryable(
+    db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core import backups
+
+    db.make_user("owner", "developer")
+    actor = db.user("owner")
+    settings = db.settings.model_copy(update={"backup_dir": str(tmp_path)})
+    config = BackupConfig(
+        s3_enabled=True,
+        s3_endpoint="https://s3.example.test",
+        s3_bucket="test",
+        s3_access_key="key",
+        s3_secret_key="secret",
+    )
+    backup_id = uuid4()
+    row = BackupRecord(
+        id=backup_id,
+        trigger="manual",
+        status="succeeded",
+        filename="backup_2026-12-14_12-00-00.tar.gz.gpg",
+    )
+    archive = backups.archive_path(settings, row)
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    archive.write_bytes(b"encrypted")
+
+    async def seed(session: AsyncSession) -> None:
+        session.add(row)
+        await session.flush()
+        session.add(
+            BackupUpload(
+                backup_id=backup_id,
+                destination=encrypt(config.model_dump_json(), settings),
+                object_key=f"backups/{backup_id}/{row.filename}",
+                status="sent",
+            )
+        )
+
+    db.run(seed)
+    attempts: list[str] = []
+
+    def remove(_: BackupConfig, key: str) -> None:
+        attempts.append(key)
+        if len(attempts) == 1:
+            raise OSError("network_failure")
+
+    monkeypatch.setattr(backup_s3, "delete", remove)
+
+    async def perform(_: AsyncSession) -> dict[str, Any]:
+        try:
+            return await developer_backups.delete_backup(settings, backup_id, actor)
+        finally:
+            await dispose_engine()
+
+    result = db.run(perform)
+    assert result["local"] == "deleted" and result["s3"] == "failed_retry_pending"
+    assert not archive.exists()
+
+    async def inspect(session: AsyncSession) -> tuple[str, str | None]:
+        upload = await session.scalar(select(BackupUpload))
+        assert upload
+        return upload.status, upload.error_code
+
+    assert db.run(inspect) == ("delete_pending", "s3_delete_failed")
+    assert db.run(perform)["s3"] == "deleted"
+    assert db.run(inspect) == ("deleted", None)
+
+
+@pytest.mark.parametrize("status", ["pending", "processing", "retry_wait"])
+def test_in_progress_backup_cannot_be_deleted(db: Database, status: str) -> None:
+    db.make_user("owner", "developer")
+    actor = db.user("owner")
+    backup_id = uuid4()
+
+    async def seed(session: AsyncSession) -> None:
+        session.add(BackupRecord(id=backup_id, trigger="manual", status=status))
+
+    db.run(seed)
+
+    async def perform(_: AsyncSession) -> None:
+        try:
+            await developer_backups.delete_backup(db.settings, backup_id, actor)
+        finally:
+            await dispose_engine()
+
+    with pytest.raises(HTTPException) as error:
+        db.run(perform)
+    assert error.value.status_code == 409
 
 
 def test_offsite_download_checks_hash_and_cleans_partial_file(

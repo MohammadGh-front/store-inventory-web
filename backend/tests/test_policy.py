@@ -52,7 +52,9 @@ def test_staff_write_to_hidden_field_is_rejected() -> None:
 
 
 def test_permission_map() -> None:
-    assert all(can(Role.ADMIN, action) for action in Action)
+    assert all(can(Role.DEVELOPER, action) for action in Action)
+    assert not can(Role.ADMIN, Action.BACKUP_MANAGE)
+    assert not can(Role.ADMIN, Action.DEVELOPER_MANAGE)
     assert can(Role.STAFF, Action.PRODUCT_DELETE)
     assert can(Role.STAFF, Action.PRODUCT_EXPORT)
     for action in (Action.INCOMPLETE_PRODUCTS, Action.SETTINGS_MANAGE, Action.BACKUP_MANAGE):

@@ -123,7 +123,7 @@ test('Staff cannot receive, search, write, or export protected fields', async ({
   expect(exported.headers()['content-type']).toContain('spreadsheetml')
   // The actual workbook's column exclusion is also checked with openpyxl in backend tests.
   for (const route of ['/settings', '/backups', '/bale-outbox', '/products/incomplete']) {
-    expect((await page.request.get(`/api${route}`)).status()).toBe(403)
+    expect((await page.request.get(`/api${route}`)).status()).toBe(route === '/backups' ? 404 : 403)
   }
   await page.goto('/products/new')
   const name = `محصول کارمند m${Date.now().toString(36)}`
@@ -163,7 +163,7 @@ test('Guest sees only public prices and no session lookup', async ({ page }) => 
 })
 
 test('manual encrypted backup, S3 settings masking, and browser download', async ({ page }) => {
-  await login(page)
+  await login(page, 'developer')
   await page.goto('/settings')
   await page.getByLabel('مدت نگه‌داری نسخه‌ها (روز)').fill('14')
   await page.getByLabel('نشانی سرویس S3').fill('https://s3.example.test')

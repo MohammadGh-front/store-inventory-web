@@ -197,7 +197,9 @@ async def deleted_products(session: AsyncSession) -> str:
     )
 
 
-async def restore_product(session: AsyncSession, product_id: int) -> str:
+async def restore_product(
+    session: AsyncSession, product_id: int, *, actor_id: int | None = None
+) -> str:
     from app.core.backup_locks import BackupBusyError, guard_product_write
 
     try:
@@ -218,7 +220,7 @@ async def restore_product(session: AsyncSession, product_id: int) -> str:
         raise CommandError(f"Product {product_id} ({product.name!r}) is not deleted.")
     product.deleted_at = None
     product.updated_at = now_utc()
-    session.add(ProductHistory(product_id=product.id, actor_id=None, action="restored"))
+    session.add(ProductHistory(product_id=product.id, actor_id=actor_id, action="restored"))
     return f"Restored product {product_id} ({product.name!r})."
 
 
@@ -240,6 +242,7 @@ def _build_parser() -> argparse.ArgumentParser:
             command.add_argument("username")
         return command
 
+    add("create-developer", "Create a Developer account")
     add("create-admin", "Create an Admin account")
     add("create-user", "Create an account").add_argument(
         "--role", choices=ACCOUNT_ROLES, default=Role.STAFF
@@ -265,8 +268,14 @@ def _build_parser() -> argparse.ArgumentParser:
 def _plan(args: argparse.Namespace) -> Callable[[AsyncSession], Awaitable[str]]:
     """Collect interactive input first, then return the database work to run."""
     command: str = args.command
-    if command in ("create-admin", "create-user"):
-        role = Role.ADMIN if command == "create-admin" else args.role
+    if command in ("create-developer", "create-admin", "create-user"):
+        role = (
+            Role.DEVELOPER
+            if command == "create-developer"
+            else Role.ADMIN
+            if command == "create-admin"
+            else args.role
+        )
         display_name = input("Display name: ")
         password = _prompt_password()
         return lambda session: create_user(session, args.username, display_name, password, role)

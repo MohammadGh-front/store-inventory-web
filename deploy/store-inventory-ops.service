@@ -1,0 +1,24 @@
+[Unit]
+Description=Allowlisted Store Inventory Developer operations
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+Group=10001
+RuntimeDirectory=store-inventory-ops
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=restart
+StateDirectory=store-inventory-ops
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 /usr/local/lib/store-inventory-ops/host_helper.py
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

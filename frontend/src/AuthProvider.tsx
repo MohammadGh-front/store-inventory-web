@@ -84,6 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changePassword,
       can: (permission) =>
         state.status === 'authenticated' &&
+        (!['developer:manage', 'backup:manage'].includes(permission ?? '') ||
+          state.user.role === 'developer') &&
         (permission === undefined || state.user.permissions.includes(permission)),
       sees: (field) =>
         state.status === 'authenticated' && !state.user.hidden_fields.includes(field),

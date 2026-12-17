@@ -164,7 +164,7 @@ test('Guest sees only public prices and no session lookup', async ({ page }) => 
 
 test('manual encrypted backup, S3 settings masking, and browser download', async ({ page }) => {
   await login(page, 'developer')
-  await page.goto('/settings')
+  await page.goto('/developer/settings')
   await page.getByLabel('مدت نگه‌داری نسخه‌ها (روز)').fill('14')
   await page.getByLabel('نشانی سرویس S3').fill('https://s3.example.test')
   await page.getByLabel('نام مخزن (Bucket)').fill('test-backups')
@@ -174,10 +174,10 @@ test('manual encrypted backup, S3 settings masking, and browser download', async
   await page.getByRole('button', { name: 'ذخیره تنظیمات پشتیبان' }).click()
   await expect(page.getByText('تنظیمات پشتیبان ذخیره شد.')).toBeVisible()
   await expect(page.getByLabel('کلید محرمانه S3')).toHaveValue('********')
-  await page.goto('/backups')
+  await page.goto('/developer/backups')
   await expect(page.getByRole('button', { name: 'پشتیبان‌گیری اکنون' })).toBeEnabled()
   await page.getByRole('button', { name: 'پشتیبان‌گیری اکنون' }).click()
-  await expect(page.getByText('درخواست مدیر · آماده دریافت').first()).toBeVisible({
+  await expect(page.getByText('درخواست دستی · آماده دریافت').first()).toBeVisible({
     timeout: 45000,
   })
   await expect(page.getByText('ارسال شد', { exact: true }).first()).toBeVisible({ timeout: 45000 })
@@ -192,7 +192,8 @@ test('manual encrypted backup, S3 settings masking, and browser download', async
   expect(bytes.length).toBeGreaterThan(100)
   expect(bytes.subarray(0, 2)).not.toEqual(Buffer.from([0x1f, 0x8b]))
   expect(bytes.includes(Buffer.from(seedName))).toBe(false)
-  await expect(page.getByRole('button', { name: /حذف|بازیابی/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'حذف پشتیبان' }).first()).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'بازیابی محلی' }).first()).toBeDisabled()
 })
 
 test('offline retains form values and recovers online', async ({ page, context }) => {

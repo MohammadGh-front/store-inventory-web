@@ -6,3 +6,5 @@ graphify-out/
 Dockerfile
 .dockerignore
 nginx/
+playwright-report/
+test-results/

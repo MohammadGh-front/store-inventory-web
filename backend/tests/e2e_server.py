@@ -4,14 +4,14 @@ import asyncio
 import hashlib
 import os
 import subprocess
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from shutil import copyfile
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.core import backup_s3, bale
+from app.core import backup_s3, bale, developer_backups
 from app.core.app_settings import set_text
 from app.core.backup_policy import BackupConfig
 from app.core.config import get_settings
@@ -75,12 +75,28 @@ def fake_s3(config: BackupConfig, path: Path, key: str, checksum: str) -> None:
     if hashlib.sha256(path.read_bytes()).hexdigest() != checksum:
         raise AssertionError("S3 checksum mismatch")
     cloud = Path(settings.backup_dir) / "fake-s3"
-    cloud.mkdir(exist_ok=True)
-    copyfile(path, cloud / Path(key).name)
+    destination = cloud / key
+    destination.parent.mkdir(exist_ok=True, parents=True)
+    copyfile(path, destination)
 
 
 def fake_delete(config: BackupConfig, key: str) -> None:
-    (Path(settings.backup_dir) / "fake-s3" / Path(key).name).unlink(missing_ok=True)
+    (Path(settings.backup_dir) / "fake-s3" / key).unlink(missing_ok=True)
+
+
+def fake_offsite(config: BackupConfig, cursor: str | None = None) -> dict[str, object]:
+    root = Path(settings.backup_dir) / "fake-s3"
+    return {
+        "items": [
+            {
+                "object_key": path.relative_to(root).as_posix(),
+                "size": path.stat().st_size,
+                "modified_at": datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(),
+            }
+            for path in sorted(root.glob("backups/*/*.gpg"))
+        ][:100],
+        "next_cursor": None,
+    }
 
 
 subprocess.run(["alembic", "upgrade", "head"], check=True)
@@ -89,6 +105,7 @@ Path(settings.backup_dir).mkdir(parents=True, exist_ok=True)
 asyncio.run(seed())
 backup_s3.upload = fake_s3
 backup_s3.delete = fake_delete
+developer_backups.list_offsite = fake_offsite
 bale._send = fake_bale
 
 from app.main import app as app  # noqa: E402 -- install external-boundary fakes before startup

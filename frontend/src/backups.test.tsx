@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BackupRow } from './backups'
 import { BACKUP_IN_PROGRESS_MESSAGE } from './api'
 import { renderApp } from './test/render'
-import { admin, defaultBackupSettings, serve, staff, type Reply } from './test/server'
+import { developer, defaultBackupSettings, serve, staff, type Reply } from './test/server'
 
 const ok = (data?: unknown): Reply => ({ status: 200, data })
-const me = { 'GET /auth/me': ok(admin) }
+const me = { 'GET /auth/me': ok(developer) }
 const job: BackupRow = {
   id: '11111111-1111-4111-8111-111111111111',
   trigger: 'manual',
@@ -27,19 +27,20 @@ const job: BackupRow = {
 }
 const page = (...items: BackupRow[]) => ok({ items, next_offset: null })
 
-describe('پشتیبان‌های مدیر', () => {
-  it('وضعیت محلی و ابری را جدا نشان می‌دهد و حذف و بازیابی ندارد', async () => {
+describe('پشتیبان‌های توسعه‌دهنده', () => {
+  it('وضعیت محلی و ابری را جدا نشان می‌دهد و عملیات سرور بدون helper غیرفعال است', async () => {
     serve({
       ...me,
       'GET /backups': page({ ...job, s3_status: 'failed', s3_error_code: 's3_upload_failed' }),
     })
-    renderApp('/backups')
-    const row = (await screen.findByText('درخواست مدیر · آماده دریافت')).closest('li')!
+    renderApp('/developer/backups')
+    const row = (await screen.findByText('درخواست دستی · آماده دریافت')).closest('li')!
     expect(within(row).getByText('ارسال ناموفق')).toBeInTheDocument()
     expect(within(row).getByText('۲ کیلوبایت')).toBeInTheDocument()
     expect(within(row).getByRole('button', { name: /دریافت فایل/ })).toBeEnabled()
     expect(within(row).getByRole('button', { name: 'تلاش دوباره ارسال' })).toBeEnabled()
-    expect(screen.queryByRole('button', { name: /حذف|بازیابی/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'حذف پشتیبان' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'بازیابی محلی' })).toBeDisabled()
   })
 
   it('درخواست را ثبت می‌کند و مرحله واقعی کار را نشان می‌دهد', async () => {
@@ -60,7 +61,7 @@ describe('پشتیبان‌های مدیر', () => {
         return { status: 202, data: active }
       },
     })
-    renderApp('/backups')
+    renderApp('/developer/backups')
     const start = await screen.findByRole('button', { name: 'پشتیبان‌گیری اکنون' })
     await waitFor(() => expect(start).toBeEnabled())
     fireEvent.click(start)
@@ -74,7 +75,7 @@ describe('پشتیبان‌های مدیر', () => {
       ...me,
       'POST /backups': { status: 503, data: { detail: { code: 'backup_not_configured' } } },
     })
-    renderApp('/backups')
+    renderApp('/developer/backups')
     const start = await screen.findByRole('button', { name: 'پشتیبان‌گیری اکنون' })
     await waitFor(() => expect(start).toBeEnabled())
     fireEvent.click(start)
@@ -90,7 +91,7 @@ describe('پشتیبان‌های مدیر', () => {
       anchors.push(this)
     })
     const calls = serve({ ...me, 'GET /backups': page(job), [`GET /backups/${job.id}`]: ok(job) })
-    renderApp('/backups')
+    renderApp('/developer/backups')
     fireEvent.click(await screen.findByRole('button', { name: /دریافت فایل/ }))
     await waitFor(() => expect(anchors).toHaveLength(1))
     expect(calls).toContain(`GET /backups/${job.id}`)
@@ -108,7 +109,7 @@ describe('پشتیبان‌های مدیر', () => {
         return ok(job)
       },
     })
-    renderApp('/backups')
+    renderApp('/developer/backups')
     fireEvent.click(await screen.findByRole('button', { name: 'تلاش دوباره ارسال' }))
     await waitFor(() => expect(paths).toEqual([job.id]))
   })
@@ -124,10 +125,10 @@ describe('پشتیبان‌های مدیر', () => {
         return offset ? page(job, older) : ok({ items: [job], next_offset: 50 })
       },
     })
-    renderApp('/backups')
+    renderApp('/developer/backups')
     fireEvent.click(await screen.findByRole('button', { name: 'نمایش بیشتر' }))
-    expect(await screen.findByText('درخواست مدیر · پایان نگه‌داری')).toBeInTheDocument()
-    expect(screen.getAllByText('درخواست مدیر · آماده دریافت')).toHaveLength(1)
+    expect(await screen.findByText('درخواست دستی · پایان نگه‌داری')).toBeInTheDocument()
+    expect(screen.getAllByText('درخواست دستی · آماده دریافت')).toHaveLength(1)
     expect(offsets).toEqual([0, 50])
   })
 
@@ -137,7 +138,7 @@ describe('پشتیبان‌های مدیر', () => {
       'GET /backups': page(job),
       'GET /backups/settings': ok({ ...defaultBackupSettings, available: false }),
     })
-    renderApp('/backups')
+    renderApp('/developer/backups')
     expect(await screen.findByText(/برای آماده‌سازی با توسعه‌دهنده/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'پشتیبان‌گیری اکنون' })).toBeDisabled()
     expect(await screen.findByRole('button', { name: /دریافت فایل/ })).toBeEnabled()
@@ -145,8 +146,8 @@ describe('پشتیبان‌های مدیر', () => {
 
   it('برای کارمند هیچ داده پشتیبانی درخواست نمی‌کند', async () => {
     const calls = serve({ 'GET /auth/me': ok(staff) })
-    renderApp('/backups')
-    expect(await screen.findByText('شما به این بخش دسترسی ندارید')).toBeInTheDocument()
+    renderApp('/developer/backups')
+    expect(await screen.findByText('این نشانی در دسترس نیست.')).toBeInTheDocument()
     expect(calls.some((call) => call.includes('/backups'))).toBe(false)
   })
 })
@@ -178,7 +179,7 @@ describe('تنظیمات پشتیبان', () => {
         return ok({ ...configured, config: { ...configured.config, retention_days: 14 } })
       },
     })
-    renderApp('/settings')
+    renderApp('/developer/settings')
     const days = await screen.findByLabelText('مدت نگه‌داری نسخه‌ها (روز)')
     expect(screen.getByLabelText('کلید محرمانه S3')).toHaveAttribute('type', 'password')
     expect(screen.getByLabelText('کلید محرمانه S3')).toHaveValue('********')
@@ -190,7 +191,7 @@ describe('تنظیمات پشتیبان', () => {
 
   it.each(['۰', '-1'])('مدت نامعتبر %s را بدون ارسال رد می‌کند', async (value) => {
     const calls = serve({ ...me, 'GET /settings': ok(settings) })
-    renderApp('/settings')
+    renderApp('/developer/settings')
     const days = await screen.findByLabelText('مدت نگه‌داری نسخه‌ها (روز)')
     fireEvent.change(days, { target: { value } })
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره تنظیمات پشتیبان' }))
@@ -202,7 +203,7 @@ describe('تنظیمات پشتیبان', () => {
 
   it('خطای ذخیره را نشان می‌دهد و مقدار واردشده را نگه می‌دارد', async () => {
     serve({ ...me, 'GET /settings': ok(settings), 'PATCH /backups/settings': { status: 500 } })
-    renderApp('/settings')
+    renderApp('/developer/settings')
     const zone = await screen.findByLabelText('منطقه زمانی')
     fireEvent.change(zone, { target: { value: 'UTC' } })
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره تنظیمات پشتیبان' }))

@@ -118,8 +118,8 @@ function BackupSettingsForm({ settings }: { settings: BackupSettings }) {
             ) : null}
           </div>
           <p id="backup-retention-help" className={`${muted} self-center`}>
-            نسخه‌های قدیمی‌تر از این مدت، خودکار از سرور و فضای ابری پاک می‌شوند. بازیابی و مدیریت
-            نسخه‌های ایمنی با توسعه‌دهنده است.
+            نسخه‌های قدیمی‌تر از این مدت، خودکار از سرور و فضای ابری پاک می‌شوند. نسخه‌های ایمنی تا
+            تأیید پایداری و پایان حداقل زمان نگه‌داری محافظت می‌شوند.
           </p>
         </div>
       </fieldset>
@@ -262,7 +262,7 @@ export function BackupSettingsSection() {
           پشتیبان‌گیری خودکار
         </h2>
         <Link
-          to="/backups"
+          to="/developer/backups"
           className="focus-ring inline-flex min-h-11 items-center rounded text-sm underline"
         >
           تاریخچه پشتیبان‌ها

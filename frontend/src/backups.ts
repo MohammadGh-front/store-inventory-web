@@ -4,7 +4,8 @@ import { api, errorDetail } from './api'
 export interface BackupRow {
   id: string
   trigger: 'manual' | 'scheduled'
-  status: 'pending' | 'processing' | 'retry_wait' | 'succeeded' | 'failed' | 'expired'
+  status: 'pending' | 'processing' | 'retry_wait' | 'succeeded' | 'failed' | 'expired' | 'deleted'
+  local_available?: boolean
   stage: string
   attempts: number
   filename: string | null
@@ -145,6 +146,7 @@ export const backupStatus: Record<BackupRow['status'], string> = {
   succeeded: 'آماده دریافت',
   failed: 'ناموفق',
   expired: 'پایان نگه‌داری',
+  deleted: 'حذف‌شده',
 }
 
 export const cloudStatus: Record<BackupRow['s3_status'], string> = {

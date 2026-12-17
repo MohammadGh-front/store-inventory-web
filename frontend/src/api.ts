@@ -37,7 +37,22 @@ const AUTH_CALLS = ['/auth/login', '/auth/refresh']
 // The 15-minute access token expires silently: renew it once from the refresh
 // session and repeat the request. Only confirmed rejection ends the session.
 api.interceptors.response.use(undefined, async (error: AxiosError) => {
-  const config = error.config as (InternalAxiosRequestConfig & { retried?: boolean }) | undefined
+  const config = error.config as
+    (InternalAxiosRequestConfig & { retried?: boolean; concealedRetried?: boolean }) | undefined
+  // Concealed endpoints return 404 even for an expired access token. Probe the
+  // ordinary session endpoint (which renews normally), then retry only a Developer.
+  if (
+    config &&
+    !config.concealedRetried &&
+    error.response?.status === 404 &&
+    errorDetail(error).code === 'not_found' &&
+    /^\/(developer|backups)(\/|$)/.test(config.url ?? '')
+  ) {
+    config.concealedRetried = true
+    const { data } = await api.get<{ role: string }>('/auth/me')
+    if (data.role === 'developer') return api(config)
+    throw error
+  }
   if (
     config?.retried &&
     error.response?.status === 401 &&

@@ -21,7 +21,7 @@ export function AuthLayout({ title, children }: AuthLayoutProps) {
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent">
             <Boxes size={24} aria-hidden="true" />
           </span>
-          <span className="text-base font-bold">موجودی فروشگاه</span>
+          <span className="text-base font-bold">آذین شاپ</span>
         </div>
         <h1 className="text-2xl font-bold leading-tight">{title}</h1>
         {children}

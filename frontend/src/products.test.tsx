@@ -545,7 +545,7 @@ describe('افزودن محصول', () => {
     renderApp('/products/new')
 
     await screen.findByRole('heading', { name: 'افزودن محصول', level: 1 })
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument() // full screen (D87)
+    expect(screen.getByTestId('desktop-sidebar')).toHaveClass('lg:flex')
     expect(screen.queryByLabelText('کد')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('تأمین‌کننده')).not.toBeInTheDocument()
     // A price that is not entered has no date field.

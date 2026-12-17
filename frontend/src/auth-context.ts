@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 export interface User {
   username: string
   display_name: string
-  role: 'admin' | 'staff'
+  role: 'developer' | 'admin' | 'staff'
   must_change_password: boolean
   /** Action names from the API's policy map, e.g. `settings:manage`. */
   permissions: string[]
@@ -45,4 +45,8 @@ export function useUser(): User {
   return state.user
 }
 
-export const roleLabels: Record<User['role'], string> = { admin: 'مدیر', staff: 'کارمند' }
+export const roleLabels: Record<User['role'], string> = {
+  developer: 'توسعه‌دهنده',
+  admin: 'مدیر',
+  staff: 'کارمند',
+}

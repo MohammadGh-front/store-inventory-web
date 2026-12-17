@@ -16,10 +16,17 @@ import {
   type BackupRow,
 } from '../backups'
 import { faDateTime, faDigits } from '../format'
+import type { OperationInput } from '../developer'
 
 const muted = 'text-sm leading-7 text-slate-600 dark:text-text-dark/80'
 
-export function BackupsPage() {
+export function BackupsPage({
+  onOperation,
+  maintenanceEnabled = false,
+}: {
+  onOperation?: (input: OperationInput, target: string, description?: string) => void
+  maintenanceEnabled?: boolean
+}) {
   const query = useBackups()
   const settings = useBackupSettings()
   const trigger = useTriggerBackup()
@@ -143,7 +150,7 @@ export function BackupsPage() {
           </div>
         )}
         <Link
-          to="/settings"
+          to="/developer/settings"
           className="focus-ring inline-flex min-h-11 items-center rounded px-2 text-sm font-medium underline"
         >
           تنظیمات پشتیبان
@@ -216,7 +223,7 @@ export function BackupsPage() {
               <div className="min-w-0">
                 <h3 className="text-sm font-bold tabular-nums">{faDateTime(row.created_at)}</h3>
                 <p className={`${muted} mt-1`}>
-                  {row.trigger === 'manual' ? 'درخواست مدیر' : 'زمان‌بندی روزانه'} ·{' '}
+                  {row.trigger === 'manual' ? 'درخواست دستی' : 'زمان‌بندی روزانه'} ·{' '}
                   {backupStatus[row.status]}
                 </p>
                 {row.error_code ? (
@@ -256,7 +263,7 @@ export function BackupsPage() {
                 ) : null}
               </dl>
               <div className="flex flex-wrap items-start gap-2 md:flex-col">
-                {row.status === 'succeeded' ? (
+                {row.status === 'succeeded' && row.local_available !== false ? (
                   <button
                     type="button"
                     className="secondary-button w-auto"
@@ -266,6 +273,41 @@ export function BackupsPage() {
                   >
                     <Download size={18} aria-hidden="true" />
                     {downloading === row.id ? 'در حال آماده‌سازی…' : 'دریافت فایل'}
+                  </button>
+                ) : null}
+                {onOperation && row.status === 'succeeded' && row.local_available !== false ? (
+                  <button
+                    type="button"
+                    className="secondary-button w-auto"
+                    disabled={!maintenanceEnabled}
+                    onClick={() =>
+                      onOperation(
+                        { action: 'restore', source: 'local', backup_id: row.id },
+                        row.filename ?? row.id,
+                        'این عملیات اطلاعات و حساب‌های فعلی را جایگزین می‌کند. ابتدا نسخهٔ ایمنی تهیه و فایل بررسی می‌شود؛ ممکن است پس از بازیابی نیاز به ورود دوباره باشد.',
+                      )
+                    }
+                  >
+                    بازیابی محلی
+                  </button>
+                ) : null}
+                {onOperation &&
+                !['pending', 'processing', 'retry_wait'].includes(row.status) &&
+                !['pending', 'processing'].includes(row.s3_status) &&
+                (row.status !== 'deleted' || row.s3_status === 'delete_pending') ? (
+                  <button
+                    type="button"
+                    className="secondary-button w-auto"
+                    disabled={!maintenanceEnabled}
+                    onClick={() =>
+                      onOperation(
+                        { action: 'delete-backup', backup_id: row.id },
+                        row.filename ?? row.id,
+                        'فایل رمزگذاری‌شدهٔ محلی و نسخهٔ S3 متناظر حذف می‌شوند. اگر حذف S3 ناموفق باشد، خطا ثبت و حذف دوباره پیگیری می‌شود.',
+                      )
+                    }
+                  >
+                    {row.s3_status === 'delete_pending' ? 'تلاش دوباره حذف S3' : 'حذف پشتیبان'}
                   </button>
                 ) : null}
                 {row.status === 'succeeded' && row.s3_status === 'failed' ? (

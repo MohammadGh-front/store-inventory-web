@@ -6,9 +6,13 @@ test('public catalog and role boundaries @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await login(page, 'staff')
   await expect(page.getByRole('link', { name: `جزئیات ${seedName}` })).toBeVisible()
-  for (const route of ['/settings', '/backups', '/bale-outbox', '/incomplete-products']) {
+  for (const route of ['/settings', '/bale-outbox', '/incomplete-products']) {
     await page.goto(route)
     await expect(page.getByText('شما به این بخش دسترسی ندارید')).toBeVisible()
+  }
+  for (const route of ['/backups', '/developer', '/developer/backups']) {
+    await page.goto(route)
+    await expect(page.getByRole('heading', { name: 'صفحه پیدا نشد' })).toBeVisible()
   }
   await page.goto('/catalog')
   await expect(page.getByRole('heading', { name: seedName })).toBeVisible()

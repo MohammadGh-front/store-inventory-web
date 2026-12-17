@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { encode } from 'uqr'
 import { api } from '../api'
-import { BackupSettingsSection } from '../components/BackupSettingsSection'
 
 interface AppSettings {
   catalog_enabled: boolean
@@ -340,7 +339,6 @@ export function SettingsPage() {
       )}
 
       {settings ? <BaleSection settings={settings} queryClient={queryClient} /> : null}
-      <BackupSettingsSection />
     </section>
   )
 }

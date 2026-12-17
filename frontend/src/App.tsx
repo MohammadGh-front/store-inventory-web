@@ -5,7 +5,7 @@ import { AppShell } from './components/AppShell'
 import { AuthLayout } from './components/AuthLayout'
 import { pages, type Page } from './navigation'
 import { BaleOutboxPage } from './pages/BaleOutboxPage'
-import { BackupsPage } from './pages/BackupsPage'
+import { DeveloperPage } from './pages/DeveloperPage'
 import { ChangePasswordPage, ForcedPasswordChangePage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { IncompleteProductsPage } from './pages/IncompleteProductsPage'
@@ -31,10 +31,9 @@ const implemented: Record<string, ReactNode> = {
   '/incomplete-products': <IncompleteProductsPage />,
   '/settings': <SettingsPage />,
   '/bale-outbox': <BaleOutboxPage />,
-  '/backups': <BackupsPage />,
 }
 
-// The add/edit form takes the whole screen, without the navigation shell (D87).
+// Forms keep the immersive mobile layout (D87) and desktop sidebar (D218).
 const fullScreen = new Set(['/products/new', '/products/:id/edit'])
 
 export default function App() {
@@ -45,23 +44,43 @@ export default function App() {
   const from = (location.state as { from?: string } | null)?.from
   const page = pages.find((candidate) => matchPath({ path: candidate.path, end: true }, pathname))
   const mustChangePassword = state.status === 'authenticated' && state.user.must_change_password
+  const developerRoute = pathname === '/developer' || pathname.startsWith('/developer/')
+  const developerAllowed =
+    state.status === 'authenticated' && state.user.role === 'developer' && can('developer:manage')
 
   let title = 'صفحه پیدا نشد'
   if (state.status === 'loading') title = 'در حال بارگذاری'
   else if (state.status === 'unavailable') title = 'ارتباط با سرور'
+  else if (developerRoute && !developerAllowed) title = 'صفحه پیدا نشد'
   else if (state.status === 'anonymous') title = 'ورود'
+  else if (developerRoute) title = 'پنل توسعه‌دهنده'
   else if (mustChangePassword) title = 'تغییر رمز عبور'
   else if (page) title = can(page.permission) ? page.title : NO_ACCESS_TITLE
 
   useEffect(() => {
-    document.title = `${title} | موجودی فروشگاه`
+    document.title = `${title} | ${title === 'ورود' ? 'آذین شاپ' : 'موجودی فروشگاه'}`
   }, [title])
+  useEffect(() => {
+    const robots = document.createElement('meta')
+    robots.name = 'robots'
+    robots.content = 'noindex, nofollow'
+    document.head.append(robots)
+    return () => robots.remove()
+  }, [])
 
   if (state.status === 'loading') {
     return (
       <p role="status" className="flex min-h-dvh items-center justify-center text-sm">
         در حال بارگذاری…
       </p>
+    )
+  }
+
+  if (developerRoute && !developerAllowed) {
+    return (
+      <main className="mx-auto max-w-2xl p-6">
+        <PlaceholderPage title="صفحه پیدا نشد" variant="notFound" />
+      </main>
     )
   }
 
@@ -93,6 +112,13 @@ export default function App() {
 
   if (pathname === '/login') return <Navigate to={from ?? '/'} replace />
 
+  if (developerRoute)
+    return (
+      <AppShell title={title}>
+        <DeveloperPage />
+      </AppShell>
+    )
+
   function element(candidate: Page): ReactNode {
     // Hiding a link is not enough: a typed address gets the no-access page (D132).
     // The API refuses the data with 403 regardless.
@@ -104,7 +130,11 @@ export default function App() {
       )
     }
     const content = implemented[candidate.path] ?? <PlaceholderPage title={candidate.title} />
-    return fullScreen.has(candidate.path) ? content : <AppShell title={title}>{content}</AppShell>
+    return (
+      <AppShell title={title} immersive={fullScreen.has(candidate.path)}>
+        {content}
+      </AppShell>
+    )
   }
 
   return (

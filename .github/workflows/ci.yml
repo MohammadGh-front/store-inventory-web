@@ -2,7 +2,6 @@ name: CI
 
 "on":
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
@@ -21,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Start disposable API, PostgreSQL, and built frontend
-        run: docker compose -f compose.e2e.yml up -d --build --wait backend frontend
+        run: docker compose -f compose.e2e.yml up -d --build --wait backend frontend edge
       - name: Chromium journeys and responsive accessibility; Firefox and WebKit smoke
         run: docker compose -f compose.e2e.yml run --rm tests
       - name: Upload browser evidence

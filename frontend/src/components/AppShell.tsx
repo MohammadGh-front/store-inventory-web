@@ -11,9 +11,10 @@ import { OfflineBanner } from './OfflineBanner'
 interface AppShellProps {
   title: string
   children: ReactNode
+  immersive?: boolean
 }
 
-export function AppShell({ title, children }: AppShellProps) {
+export function AppShell({ title, children, immersive = false }: AppShellProps) {
   const location = useLocation()
   const { can, logout } = useAuth()
   const user = useUser()
@@ -43,7 +44,10 @@ export function AppShell({ title, children }: AppShellProps) {
         >
           پرش به محتوای اصلی
         </a>
-        <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 flex-col border-e border-text-dark/10 bg-charcoal text-text-dark lg:flex">
+        <aside
+          data-testid="desktop-sidebar"
+          className="fixed inset-y-0 right-0 z-30 hidden w-64 flex-col border-e border-text-dark/10 bg-charcoal text-text-dark lg:flex"
+        >
           <Link
             to="/"
             className="focus-ring-on-dark mx-4 mb-6 mt-6 flex min-h-14 items-center gap-3 rounded-xl px-3"
@@ -77,7 +81,9 @@ export function AppShell({ title, children }: AppShellProps) {
           </div>
         </aside>
         <div className="min-h-dvh lg:ms-64">
-          <header className="sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal">
+          <header
+            className={`${immersive ? 'hidden lg:block' : ''} sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal`}
+          >
             <OfflineBanner />
             <div className="flex min-h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:min-h-20 lg:px-8">
               <span className="min-w-0 text-sm font-bold leading-6 sm:text-base">{title}</span>
@@ -113,15 +119,20 @@ export function AppShell({ title, children }: AppShellProps) {
               </div>
             </div>
           </header>
-          <main
+          <div
+            role={immersive ? undefined : 'main'}
             id="main-content"
             tabIndex={-1}
-            className="mx-auto max-w-7xl px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] pt-6 focus:outline-none sm:px-6 sm:pt-8 lg:px-8 lg:pb-10"
+            className={
+              immersive
+                ? 'focus:outline-none'
+                : 'mx-auto max-w-7xl px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] pt-6 focus:outline-none sm:px-6 sm:pt-8 lg:px-8 lg:pb-10'
+            }
           >
             {children}
-          </main>
+          </div>
         </div>
-        {canAddProduct ? (
+        {canAddProduct && !immersive ? (
           <Link
             to={addProductPage.path}
             aria-label="افزودن محصول"
@@ -131,15 +142,17 @@ export function AppShell({ title, children }: AppShellProps) {
             افزودن محصول
           </Link>
         ) : null}
-        <nav
-          aria-label="ناوبری پایین"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[env(safe-area-inset-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden"
-        >
-          {/* Equal columns for however many links the role has: four for Admin, two for Staff. */}
-          <div className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col gap-1">
-            <NavigationLinks items={primary} variant="bottom" />
-          </div>
-        </nav>
+        {!immersive ? (
+          <nav
+            aria-label="ناوبری پایین"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[env(safe-area-inset-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden"
+          >
+            {/* Equal columns for however many links the role has: four for Admin, two for Staff. */}
+            <div className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col gap-1">
+              <NavigationLinks items={primary} variant="bottom" />
+            </div>
+          </nav>
+        ) : null}
       </div>
       {drawerOpen ? <MobileDrawer onClose={closeDrawer} triggerRef={triggerRef} /> : null}
     </>

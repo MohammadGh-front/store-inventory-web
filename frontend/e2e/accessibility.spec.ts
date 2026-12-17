@@ -12,7 +12,6 @@ const routes = [
   '/change-password',
   '/incomplete-products',
   '/settings',
-  '/backups',
   '/bale-outbox',
   '/catalog',
 ]
@@ -55,6 +54,9 @@ for (const width of [320, 390, 768, 1023, 1024, 1280]) {
             path: testInfo.outputPath(`${route.replaceAll('/', '-')}.png`),
             fullPage: true,
           })
+        }
+        if (width >= 1024 && route !== '/catalog') {
+          await expect(page.getByTestId('desktop-sidebar')).toBeVisible()
         }
         if (route === '/products') {
           await expect(

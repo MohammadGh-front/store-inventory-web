@@ -42,7 +42,7 @@ describe('ورود', () => {
 
     expect(await screen.findByRole('heading', { name: 'ورود', level: 1 })).toBeInTheDocument()
     // The title is set just after the page renders, so wait for it.
-    await waitFor(() => expect(document.title).toBe('ورود | موجودی فروشگاه'))
+    await waitFor(() => expect(document.title).toBe('ورود | آذین شاپ'))
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(screen.getByLabelText('رمز عبور')).toHaveAttribute('type', 'password')
 
@@ -118,7 +118,7 @@ describe('دسترسی بر اساس نقش', () => {
     ])
   })
 
-  it.each(['/settings', '/incomplete-products', '/backups', '/bale-outbox'])(
+  it.each(['/settings', '/incomplete-products', '/bale-outbox'])(
     'نشانی %s را برای کارمند با پیام عدم دسترسی نشان می‌دهد',
     async (path) => {
       serve({ 'GET /auth/me': { status: 200, data: staff } })
@@ -132,13 +132,11 @@ describe('دسترسی بر اساس نقش', () => {
     },
   )
 
-  it('همه بخش‌ها را به مدیر نشان می‌دهد', async () => {
+  it('بخش‌های مجاز را به مدیر نشان می‌دهد', async () => {
     serve({ 'GET /auth/me': { status: 200, data: admin } })
-    renderAt('/backups')
+    renderAt('/products')
 
-    expect(
-      await screen.findByRole('heading', { name: 'پشتیبان‌گیری', level: 1 }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'محصولات', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'مدیریت سیستم' })).toBeInTheDocument()
     const bottom = within(screen.getByRole('navigation', { name: 'ناوبری پایین' }))
     expect(bottom.getAllByRole('link').map((link) => link.textContent)).toEqual([
@@ -243,8 +241,8 @@ describe('پروفایل و خروج', () => {
       'POST /auth/logout': { status: 204 },
       'POST /auth/login': { status: 200, data: staff },
     })
-    renderAt('/backups')
-    await screen.findByRole('heading', { name: 'پشتیبان‌گیری', level: 1 })
+    renderAt('/products')
+    await screen.findByRole('heading', { name: 'محصولات', level: 1 })
 
     fireEvent.click(screen.getByRole('button', { name: 'خروج' }))
 

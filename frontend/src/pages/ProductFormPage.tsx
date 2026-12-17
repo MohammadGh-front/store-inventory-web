@@ -57,9 +57,11 @@ function useCameFromIncomplete(): boolean {
 
 function FullScreen({ title, backTo, children }: FullScreenProps) {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal">
-        <OfflineBanner />
+    <div className="flex min-h-dvh flex-col lg:min-h-[calc(100dvh-5rem)]">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:top-20">
+        <div className="lg:hidden">
+          <OfflineBanner />
+        </div>
         <div className="mx-auto flex min-h-16 w-full max-w-xl items-center gap-2 px-4">
           <Link
             to={backTo}

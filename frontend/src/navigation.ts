@@ -1,5 +1,5 @@
 import {
-  DatabaseBackup,
+  ShieldCheck,
   KeyRound,
   LayoutDashboard,
   MessageCircle,
@@ -42,7 +42,12 @@ export const desktopSecondaryNavigation: NavigationItem[] = [
     icon: MessageCircle,
     permission: 'settings:manage',
   },
-  { path: '/backups', title: 'پشتیبان‌گیری', icon: DatabaseBackup, permission: 'backup:manage' },
+  {
+    path: '/developer',
+    title: 'پنل توسعه‌دهنده',
+    icon: ShieldCheck,
+    permission: 'developer:manage',
+  },
 ]
 
 export const secondaryNavigation: NavigationItem[] = [

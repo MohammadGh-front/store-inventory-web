@@ -21,6 +21,9 @@ export const defaultBackupSettings: BackupSettings = {
 const backupDefaults: Record<string, Reply> = {
   'GET /backups/settings': { status: 200, data: defaultBackupSettings },
   'GET /backups': { status: 200, data: { items: [], next_offset: null } },
+  'GET /developer/system': { status: 200, data: { available: false } },
+  'GET /developer/s3-backups': { status: 200, data: { available: false, items: [] } },
+  'GET /developer/safety-backups': { status: 200, data: [] },
 }
 
 export interface Reply {
@@ -35,7 +38,6 @@ export const admin: User = {
   role: 'admin',
   must_change_password: false,
   permissions: [
-    'backup:manage',
     'catalog:read',
     'history:read',
     'product:delete',
@@ -46,6 +48,13 @@ export const admin: User = {
     'settings:manage',
   ],
   hidden_fields: [],
+}
+
+export const developer: User = {
+  ...admin,
+  username: 'owner',
+  role: 'developer',
+  permissions: [...admin.permissions, 'backup:manage', 'developer:manage'],
 }
 
 export const staff: User = {
@@ -83,7 +92,19 @@ export function serve(routes: Record<string, Route>): string[] {
   api.defaults.adapter = async (config) => {
     const key = `${config.method?.toUpperCase()} ${config.url}`
     calls.push(key)
-    const route = routes[key] ?? backupDefaults[key]
+    const accountRoute = routes['GET /auth/me']
+    const isStaff =
+      typeof accountRoute !== 'function' &&
+      (accountRoute?.data as User | undefined)?.role === 'staff'
+    const dashboard = {
+      total_products: 42,
+      changes_today: 5,
+      recent_changes: [],
+      ...(isStaff ? {} : { incomplete_products: 3, bale_outbox: { pending: 2, failed: 1 } }),
+    }
+    const route =
+      routes[key] ??
+      (key === 'GET /dashboard' ? { status: 200, data: dashboard } : backupDefaults[key])
     if (!route) throw new AxiosError(`No fake route for ${key}`, 'ERR_NETWORK', config)
     const reply = typeof route === 'function' ? route(config) : route
     const response = {

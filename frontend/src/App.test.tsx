@@ -20,9 +20,8 @@ describe('پوسته برنامه', () => {
     await renderApp()
     expect(screen.getByRole('heading', { name: 'داشبورد', level: 1 })).toBeInTheDocument()
     expect(document.title).toBe('داشبورد | موجودی فروشگاه')
-    expect(
-      screen.getByText('پس از اتصال داده‌ها، آخرین تغییرات محصولات اینجا نمایش داده می‌شود.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('هنوز تغییری ثبت نشده است.')).toBeInTheDocument()
+    expect(screen.getByText('۴۲')).toBeInTheDocument()
   })
 
   it('انتخاب حالت تاریک را ذخیره می‌کند', async () => {
@@ -119,16 +118,13 @@ describe('پوسته برنامه', () => {
     }
   })
 
-  it('مقادیر ناموجود را با متن قابل خواندن برای صفحه‌خوان نمایش می‌دهد', async () => {
+  it('مقادیر واقعی را با رقم فارسی نمایش می‌دهد', async () => {
     await renderApp()
+    await screen.findByText('۴۲')
     const summary = within(screen.getByRole('region', { name: 'خلاصه موجودی' }))
     const values = summary.getAllByRole('definition')
     expect(values).toHaveLength(4)
-    for (const value of values) {
-      expect(value).not.toHaveAttribute('aria-label')
-      expect(within(value).getByText('—')).toHaveAttribute('aria-hidden', 'true')
-      expect(within(value).getByText('داده‌ای موجود نیست')).toHaveClass('sr-only')
-    }
+    expect(values.map((value) => value.textContent)).toEqual(['۴۲', '۳', '۵', '۲'])
   })
 
   it('مسیر ناشناخته را با پیوند بازگشت نمایش می‌دهد', async () => {

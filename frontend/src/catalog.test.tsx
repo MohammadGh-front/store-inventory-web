@@ -59,16 +59,41 @@ describe('کاتالوگ مشتریان', () => {
     // Public shop contacts are allowed; account/internal navigation stays absent.
     const links = screen.getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بلوار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
       'https://www.instagram.com/kharazi.azzin',
       'https://ble.ir/kharazi_azin',
+      'tel:+982155594721',
+      'tel:+989358092609',
+      'tel:+989123042617',
     ])
-    for (const link of links) {
+    for (const link of links.filter((link) => link.getAttribute('href')?.startsWith('https://'))) {
       expect(link).toHaveAttribute('target', '_blank')
       expect(link).toHaveAttribute('rel', 'noopener noreferrer')
       expect(link).toHaveAccessibleName(/باز شدن در برگه جدید/)
     }
     expect(screen.queryByRole('button', { name: 'جستجوی صوتی' })).not.toBeInTheDocument()
+  })
+
+  it('اطلاعات تماس را جمع‌وجور نگه می‌دارد و شماره‌ها را برای تماس باز می‌کند', async () => {
+    serve({ 'GET /public/products': ok({ items: [milk], next_cursor: null }) })
+    renderApp('/catalog')
+    await screen.findByRole('heading', { name: 'شیر', level: 2 })
+    const summary = screen.getByText('فروشگاه آنلاین خرازی آذین').closest('summary')!
+    const details = summary.closest('details')!
+    expect(details).not.toHaveAttribute('open')
+    fireEvent.click(summary)
+    expect(details).toHaveAttribute('open')
+    expect(screen.getByText(/خرازی آذین \| فروش انواع دکمه/)).toBeVisible()
+    const numbers = [
+      ['۰۲۱-۵۵۵۹۴۷۲۱', 'tel:+982155594721'],
+      ['۰۹۳۵۸۰۹۲۶۰۹', 'tel:+989358092609'],
+      ['۰۹۱۲۳۰۴۲۶۱۷', 'tel:+989123042617'],
+    ] as const
+    for (const [display, href] of numbers) {
+      const link = screen.getByRole('link', { name: `تماس با شماره ${display}` })
+      expect(link).toHaveAttribute('href', href)
+      expect(link).toHaveTextContent(display)
+    }
   })
 
   it('وقتی کاتالوگ خاموش است فقط یک پیام کوتاه نشان می‌دهد', async () => {

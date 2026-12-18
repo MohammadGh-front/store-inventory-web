@@ -64,11 +64,20 @@ for (const width of [320, 390, 768, 1024, 1280]) {
           'href',
           'https://ble.ir/kharazi_azin',
         )
+        const instagram = await page.getByRole('link', { name: /اینستاگرام/ }).boundingBox()
+        const bale = await page.getByRole('link', { name: /کانال بله/ }).boundingBox()
+        expect(instagram!.x).toBeGreaterThan(bale!.x)
+        expect(instagram!.height).toBe(bale!.height)
+        await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toHaveAttribute(
+          'href',
+          `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
+        )
         await page.keyboard.press('Tab')
         await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toBeFocused()
-        await expect(page.locator('main li').first()).toBeVisible()
+        const grid = page.getByRole('list', { name: 'محصولات کاتالوگ' })
+        await expect(grid.getByRole('listitem').first()).toBeVisible()
         const columns = await page
-          .locator('main ul')
+          .getByRole('list', { name: 'محصولات کاتالوگ' })
           .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)
         expect(columns).toBe(width < 640 ? 2 : width < 1024 ? 3 : 4)
         await noOverflow(page)
@@ -78,6 +87,35 @@ for (const width of [320, 390, 768, 1024, 1280]) {
         expect(scan.violations).toEqual([])
         expect(errors).toEqual([])
         await page.screenshot({ path: testInfo.outputPath('catalog.png'), fullPage: true })
+        const summary = page.locator('summary').filter({ hasText: 'فروشگاه آنلاین خرازی آذین' })
+        const details = page.locator('details').filter({ has: summary })
+        await expect(details).not.toHaveAttribute('open')
+        await summary.focus()
+        await summary.press('Enter')
+        await expect(details).toHaveAttribute('open')
+        await expect(
+          page.getByText(
+            'خرازی آذین | فروش انواع دکمه، زیپ، قیچی و سایر ابزارآلات خیاطی — خرید آنلاین و حضوری',
+          ),
+        ).toBeVisible()
+        for (const [display, href] of [
+          ['۰۲۱-۵۵۵۹۴۷۲۱', 'tel:+982155594721'],
+          ['۰۹۳۵۸۰۹۲۶۰۹', 'tel:+989358092609'],
+          ['۰۹۱۲۳۰۴۲۶۱۷', 'tel:+989123042617'],
+        ] as const) {
+          const phone = page.getByRole('link', { name: `تماس با شماره ${display}` })
+          await expect(phone).toHaveText(display)
+          await expect(phone).toHaveAttribute('href', href)
+        }
+        await noOverflow(page)
+        const expandedScan = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze()
+        expect(expandedScan.violations).toEqual([])
+        await page.screenshot({
+          path: testInfo.outputPath('catalog-contact-expanded.png'),
+          fullPage: true,
+        })
       } finally {
         await context.close()
       }

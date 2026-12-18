@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { ImageOff, MapPin, Package, PackageOpen, Search, SearchX, Tag } from 'lucide-react'
+import { ImageOff, MapPin, Package, PackageOpen, Phone, Search, SearchX, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorDetail } from '../api'
 import { BaleIcon, InstagramIcon } from '../components/CatalogSocialIcons'
@@ -24,10 +24,15 @@ interface CatalogProducts {
 
 const TITLE = 'کاتالوگ محصولات'
 const SUBTITLE = 'قیمت محصولات به تومان می‌باشد'
-const ADDRESS = 'بلوار ۱۵ خرداد، سرای حاج حسن، راهرو دوم'
+const ADDRESS = 'بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم'
 const MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`
 const INSTAGRAM_URL = 'https://www.instagram.com/kharazi.azzin'
 const BALE_URL = 'https://ble.ir/kharazi_azin'
+const PHONES = [
+  { display: '۰۲۱-۵۵۵۹۴۷۲۱', href: 'tel:+982155594721' },
+  { display: '۰۹۳۵۸۰۹۲۶۰۹', href: 'tel:+989358092609' },
+  { display: '۰۹۱۲۳۰۴۲۶۱۷', href: 'tel:+989123042617' },
+]
 const SEARCH_DELAY = 300 // milliseconds of quiet typing before the search runs
 const SEARCH_MAX = 100 // the API's limit for `q`
 const notice = 'flex min-h-64 flex-col items-center justify-center px-6 py-10 text-center'
@@ -115,7 +120,7 @@ export function CatalogPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="اینستاگرام خیاطی و خرازی آذین: kharazi.azzin (باز شدن در برگه جدید)"
-                className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white/90 px-3 py-1.5 font-medium transition-colors hover:bg-white dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+                className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white px-3 py-1.5 font-medium transition-colors hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
               >
                 <span className="text-pink-800">
                   <InstagramIcon />
@@ -130,7 +135,7 @@ export function CatalogPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="کانال بله آذین شاپ (باز شدن در برگه جدید)"
-                className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white/90 px-3 py-1.5 font-medium transition-colors hover:bg-white dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+                className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white px-3 py-1.5 font-medium transition-colors hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
               >
                 <span className="text-pink-800">
                   <BaleIcon />
@@ -164,6 +169,32 @@ export function CatalogPage() {
       </header>
       <main className="pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6">
+          <details className="mb-4 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-text-dark/15 dark:bg-charcoal">
+            <summary className="focus-ring min-h-11 cursor-pointer rounded-lg py-3 font-bold">
+              <span>فروشگاه آنلاین خرازی آذین</span>
+              <span className="ms-2 text-xs font-normal text-slate-600 dark:text-text-dark">
+                درباره و تماس
+              </span>
+            </summary>
+            <div className="pb-3">
+              <p className="leading-7 text-slate-700 dark:text-text-dark">
+                خرازی آذین | فروش انواع دکمه، زیپ، قیچی و سایر ابزارآلات خیاطی — خرید آنلاین و حضوری
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {PHONES.map((phone) => (
+                  <a
+                    key={phone.href}
+                    href={phone.href}
+                    aria-label={`تماس با شماره ${phone.display}`}
+                    className="focus-ring inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-slate-200 px-3 font-medium hover:bg-slate-50 dark:border-text-dark/20 dark:hover:bg-charcoal-deep"
+                  >
+                    <Phone size={15} aria-hidden="true" className="shrink-0" />
+                    <bdi dir="ltr">{phone.display}</bdi>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </details>
           {query.isPending ? (
             <p role="status" className={`${notice} ${noticeText}`}>
               در حال بارگذاری محصولات…
@@ -192,7 +223,10 @@ export function CatalogPage() {
             </div>
           ) : (
             <>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))] gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+              <ul
+                aria-label="محصولات کاتالوگ"
+                className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))] gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5"
+              >
                 {products.map((product) => (
                   <li
                     key={product.id}

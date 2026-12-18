@@ -154,7 +154,7 @@ export function CatalogPage() {
       </header>
 
       <main className="pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        <div className="sticky top-0 z-10 border-b border-pink-200/70 bg-[#FBD5E8]/95 backdrop-blur-sm dark:border-pink-300/15 dark:bg-[#1F1722]/95">
+        <div className="sticky top-0 z-10 border-b border-pink-200/70 bg-[#FBD5E8]/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm dark:border-pink-300/15 dark:bg-[#1F1722]/95">
           <div className="mx-auto max-w-5xl px-4 pb-3.5 pt-2 sm:px-6">
             <div role="search" className="relative">
               <label htmlFor="catalog-search" className="sr-only">

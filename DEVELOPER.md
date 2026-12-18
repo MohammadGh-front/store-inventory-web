@@ -1,12 +1,15 @@
 # Developer management
 
-This feature is delivered as backend and frontend PRs. Neither PR authorizes a
-production migration, helper installation, role promotion, or deployment. Deploy
-both changes together after review; Admin loses backup/S3 access in the backend.
+Backend PR #23 and frontend PR #24 are merged and deployed together at `7af1bfe`
+under the owner's explicit approval (README D221–D222). Migration and restricted
+helper installation are complete. No account was automatically promoted. Admin
+retains product/Catalog/Bale management and loses backup/S3 access.
 
 ## Roles and routes
 
-`developer` is a distinct highest-privilege account role. Existing Admin/Staff
+`developer` is a distinct highest-privilege account role with access to all Admin
+pages plus `/developer`; separate Admin and Developer accounts are optional.
+Existing Admin/Staff
 accounts are never promoted automatically. All developer and backup API requests
 are checked against the current account and session before request parsing or
 CSRF handling. Other roles, anonymous clients and revoked sessions receive 404;
@@ -17,10 +20,10 @@ API documentation endpoints are disabled to avoid publishing the concealed API.
 After the separately approved migration:
 
 ```sh
-docker compose -f docker-compose.yml -f compose.https.yml run --rm --no-deps backend alembic upgrade head
-docker compose -f docker-compose.yml -f compose.https.yml exec backend python manage.py create-developer owner
+docker compose -f docker-compose.yml -f compose.https.yml -f compose.developer.yml run --rm --no-deps backend alembic upgrade head
+docker compose -f docker-compose.yml -f compose.https.yml -f compose.developer.yml exec backend python manage.py create-developer owner
 # Or, deliberately promote an existing account; this revokes its sessions:
-docker compose -f docker-compose.yml -f compose.https.yml exec backend python manage.py set-role USERNAME developer
+docker compose -f docker-compose.yml -f compose.https.yml -f compose.developer.yml exec backend python manage.py set-role USERNAME developer
 ```
 
 The normal access/refresh cookie paths are unchanged. Only Developer login adds
@@ -52,6 +55,7 @@ API. It never restarts that API after a failed restore.
 Installation requires explicit owner approval and root access:
 
 ```sh
+getent group 10001 || groupadd --system --gid 10001 store-inventory-ops
 install -d -m 0755 /usr/local/lib/store-inventory-ops
 install -o root -g root -m 0644 backend/host_helper.py /usr/local/lib/store-inventory-ops/host_helper.py
 install -o root -g root -m 0644 deploy/store-inventory-ops.service /etc/systemd/system/store-inventory-ops.service

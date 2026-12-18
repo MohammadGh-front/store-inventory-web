@@ -202,12 +202,19 @@ def test_dashboard_recent_changes_limited_to_5_and_role_filtered(
         assert updated.status_code == 200
         product = updated.json()
 
-    hidden_updated = client.patch(
+    code_updated = client.patch(
         f"/api/products/{product['id']}",
-        json={"code": 202, "supplier": "ب", "version": product["version"]},
+        json={"code": 202, "version": product["version"]},
     )
-    assert hidden_updated.status_code == 200
-    product = hidden_updated.json()
+    assert code_updated.status_code == 200
+    product = code_updated.json()
+
+    supplier_updated = client.patch(
+        f"/api/products/{product['id']}",
+        json={"supplier": "ب", "version": product["version"]},
+    )
+    assert supplier_updated.status_code == 200
+    product = supplier_updated.json()
 
     renamed = client.patch(
         f"/api/products/{product['id']}",
@@ -228,7 +235,7 @@ def test_dashboard_recent_changes_limited_to_5_and_role_filtered(
             "retail_price",
             "retail_price",
         ]
-        assert data["changes_today"] == 8
+        assert data["changes_today"] == 9
 
     login(client, "clerk")
     staff_data = client.get("/api/dashboard").json()

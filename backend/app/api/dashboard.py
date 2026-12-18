@@ -70,7 +70,7 @@ async def dashboard(user: Reader, session: SessionDep) -> dict[str, Any]:
             .outerjoin(User, User.id == ProductHistory.actor_id)
             .where(visible)
             .order_by(ProductHistory.created_at.desc(), ProductHistory.id.desc())
-            .limit(20)
+            .limit(5)
             .execution_options(include_deleted=True)
         )
     ).all()

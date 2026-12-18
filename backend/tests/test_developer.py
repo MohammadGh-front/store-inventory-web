@@ -165,6 +165,83 @@ def test_dashboard_is_real_role_filtered_and_contains_no_backups(
         assert ("bale_outbox" in data) == (role == "admin")
 
 
+def test_dashboard_recent_changes_limited_to_5_and_role_filtered(
+    client: TestClient, db: Database
+) -> None:
+    db.make_user("boss", "admin")
+    db.make_user("clerk", "staff")
+    db.make_user("owner", "developer")
+
+    login(client, "boss")
+    created = client.post(
+        "/api/products",
+        json={"name": "کالای داشبورد", "retail_price": 1000, "code": 101, "supplier": "الف"},
+    )
+    assert created.status_code == 201
+    product = created.json()
+    first_patch = client.patch(
+        f"/api/products/{product['id']}",
+        json={"retail_price": 1100, "version": product["version"]},
+    )
+    assert first_patch.status_code == 200
+    product = first_patch.json()
+
+    # Fewer than 5 entries: all available changes appear newest first.
+    for username in ("boss", "clerk"):
+        login(client, username)
+        under_limit = client.get("/api/dashboard").json()
+        assert [row["action"] for row in under_limit["recent_changes"]] == ["updated", "created"]
+        assert under_limit["changes_today"] == 2
+
+    login(client, "boss")
+    for price in (1200, 1300, 1400, 1500):
+        updated = client.patch(
+            f"/api/products/{product['id']}",
+            json={"retail_price": price, "version": product["version"]},
+        )
+        assert updated.status_code == 200
+        product = updated.json()
+
+    hidden_updated = client.patch(
+        f"/api/products/{product['id']}",
+        json={"code": 202, "supplier": "ب", "version": product["version"]},
+    )
+    assert hidden_updated.status_code == 200
+    product = hidden_updated.json()
+
+    renamed = client.patch(
+        f"/api/products/{product['id']}",
+        json={"name": "کالای نهایی", "version": product["version"]},
+    )
+    assert renamed.status_code == 200
+
+    for username in ("boss", "owner"):
+        login(client, username)
+        data = client.get("/api/dashboard").json()
+        recent = data["recent_changes"]
+        assert len(recent) == 5
+        assert [row["id"] for row in recent] == sorted((row["id"] for row in recent), reverse=True)
+        assert [row["field"] for row in recent] == [
+            "name",
+            "supplier",
+            "code",
+            "retail_price",
+            "retail_price",
+        ]
+        assert data["changes_today"] == 8
+
+    login(client, "clerk")
+    staff_data = client.get("/api/dashboard").json()
+    staff_recent = staff_data["recent_changes"]
+    assert len(staff_recent) == 5
+    assert [row["id"] for row in staff_recent] == sorted(
+        (row["id"] for row in staff_recent), reverse=True
+    )
+    assert all(row["field"] not in {"code", "supplier"} for row in staff_recent)
+    assert [row["field"] for row in staff_recent] == ["name", *(4 * ["retail_price"])]
+    assert staff_data["changes_today"] == 7
+
+
 @pytest.mark.parametrize(
     "payload",
     [

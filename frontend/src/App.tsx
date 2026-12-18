@@ -58,7 +58,7 @@ export default function App() {
   else if (page) title = can(page.permission) ? page.title : NO_ACCESS_TITLE
 
   useEffect(() => {
-    document.title = `${title} | ${title === 'ورود' ? 'آذین شاپ' : 'موجودی فروشگاه'}`
+    document.title = `${title} | آذین شاپ`
   }, [title])
   useEffect(() => {
     const robots = document.createElement('meta')

@@ -467,7 +467,7 @@ describe('جزئیات محصول', () => {
     renderApp('/products/1')
 
     expect(await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })).toBeVisible()
-    expect(document.title).toBe('جزئیات محصول | موجودی فروشگاه')
+    expect(document.title).toBe('جزئیات محصول | آذین شاپ')
     expect(screen.getByText(faPrice(52000))).toBeInTheDocument()
     expect(screen.getByText('۱۴۰۵/۰۸/۱۵')).toBeInTheDocument()
     expect(screen.getByText('بدون تصویر')).toBeInTheDocument()

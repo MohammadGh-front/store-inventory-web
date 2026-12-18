@@ -51,12 +51,12 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
           <Link
             to="/"
             className="focus-ring-on-dark mx-4 mb-6 mt-6 flex min-h-14 items-center gap-3 rounded-xl px-3"
-            aria-label="موجودی فروشگاه، داشبورد"
+            aria-label="آذین شاپ، داشبورد"
           >
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent">
               <Boxes size={24} aria-hidden="true" />
             </span>
-            <span className="text-base font-bold">موجودی فروشگاه</span>
+            <span className="text-base font-bold">آذین شاپ</span>
           </Link>
           <nav aria-label="ناوبری اصلی" className="space-y-2 px-4">
             <NavigationLinks items={primary} />

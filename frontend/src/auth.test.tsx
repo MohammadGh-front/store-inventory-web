@@ -127,7 +127,7 @@ describe('دسترسی بر اساس نقش', () => {
       expect(await screen.findByText('شما به این بخش دسترسی ندارید')).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'عدم دسترسی', level: 1 })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'بازگشت به داشبورد' })).toHaveAttribute('href', '/')
-      await waitFor(() => expect(document.title).toBe('عدم دسترسی | موجودی فروشگاه'))
+      await waitFor(() => expect(document.title).toBe('عدم دسترسی | آذین شاپ'))
       expect(screen.queryByText('صفحه در حال ساخت است')).not.toBeInTheDocument()
     },
   )

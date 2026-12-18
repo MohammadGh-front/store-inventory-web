@@ -60,6 +60,9 @@ for (const width of [320, 390, 768, 1024, 1280]) {
           'href',
           'https://www.instagram.com/kharazi.azzin',
         )
+        await expect(page.getByRole('link', { name: /صفحه اینستاگرام/ })).toHaveText(
+          'صفحه اینستاگرام',
+        )
         await expect(page.getByRole('link', { name: /کانال بله/ })).toHaveAttribute(
           'href',
           'https://ble.ir/kharazi_azin',

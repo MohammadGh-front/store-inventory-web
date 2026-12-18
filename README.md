@@ -6,7 +6,7 @@ A responsive, server-hosted store inventory management system with role-based ac
 > **Live deployment (2026-12-14, D216–D217):** https://aziin-shop.ir and https://www.aziin-shop.ir serve the production frontend and health API over trusted HTTPS. Migrations through `0006_backups` completed. Both health endpoints returned 200 with the database connected; the Persian login screen rendered in a browser. HTTP redirects, HSTS on HTML/assets, Certbot webroot renewal and the reload hook were verified. The owner still needs to choose the first Admin password using the command in [DEPLOYMENT.md](DEPLOYMENT.md). Remaining operations/manual checks stay open; P10 is not fully complete.
 > **Developer implementation (D218–D220):** the owner authorized a separate Developer role/panel, developer-only backups/S3 and restricted host operations, real dashboard data, concealment and UI corrections. See [DEVELOPER.md](DEVELOPER.md). Implementation is complete in backend [draft PR #23](https://github.com/MohammadGh-front/store-inventory-web/pull/23) and frontend [draft PR #24](https://github.com/MohammadGh-front/store-inventory-web/pull/24). Production activation remains separately approved work; production is unchanged.
 > This README is the **single source of truth** for the plan, decisions, and progress.
-> **Catalog Design Stage 2 (D223–D227):** [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27), stacked on Stage 1 PR #26, uses the owner's unchanged SVG logo/banner. Store information is always visible inside the hero with a separate store heading, description, one address, phone links and matching social pills. The accordion and inline toggle label are removed. The Toman notice appears exactly once directly below search. Verify 320/390/768/1024/1280px in both themes, including a short 320×568 viewport, and require the latest full CI before review. No merge or deployment. Production records remain in separate PR #25.
+> **Catalog Design Stage 2 (D223–D228):** [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27), stacked on Stage 1 PR #26, uses the owner's unchanged SVG logo/banner. Instagram now reads «صفحه اینستاگرام» with its original URL and matching Bale pill styling. Store information is always visible inside the hero with a separate store heading, description, one address, phone links and matching social pills. The accordion and inline toggle label are removed. The Toman notice appears exactly once directly below search. Verify 320/390/768/1024/1280px in both themes, including a short 320×568 viewport, and require the latest full CI before review. No merge or deployment. Production records remain in separate PR #25.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
 ---
@@ -509,6 +509,7 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 - [x] **Catalog contact clarification (D225):** matching white social pills, corrected address, expandable store bio and three Persian-labelled telephone links; both disclosure states verified across all five widths/themes.
 - [x] **Merged hero/contact revision (D226):** move the unboxed contact disclosure inside the hero; remove the below-hero card and duplicate standalone address, retaining visible social pills and bottom search.
 - [x] **Always-visible hero revision (D227):** remove disclosure/toggle behavior entirely, give the store title a separate heading, show every contact by default, and put the single Toman notice directly below search.
+- [x] **Instagram pill label (D228):** show «صفحه اینستاگرام» with the existing icon, exact original URL and matching Bale pill styling/accessibility.
 - [ ] **Catalog Design Stage 2 review:** [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27) against Stage 1 PR #26 requires green CI, owner review of saved business contact details, and merge/deployment approval.
 
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
@@ -542,6 +543,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D228 Instagram label: replaced the visible handle with «صفحه اینستاگرام» and aligned its labelled-new-tab accessible name with Bale. The destination remains `https://www.instagram.com/kharazi.azzin`; both pills retain identical classes, icon sizing, padding, rounding and touch height. Updated the existing unit and five-width/two-theme browser assertions for the new label; no new behavior or production change.
 
 - D227 local validation: all 112 frontend unit tests and lint/format/types/build pass. All 13 targeted HTTPS Nginx browser cases pass: five widths × both themes with always-visible contacts, exact notice placement, no disclosure markup, source-asset rendering/CSP, link destinations, keyboard focus, grid columns, no overflow and Axe; plus existing search/price/180px zoom regressions. The 320px case uses a 568px-high viewport and verifies both the notice and the product grid are initially reachable. Screenshots were updated for the always-visible layout. Latest PR CI remains required independently of local checks.
 
@@ -691,7 +694,9 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
-- **Catalog Stage 2:** draft PR #27 is stacked on open Stage 1 PR #26; require latest D227 always-visible-hero CI and design review before merge. Artwork/contact text is supplied by D224–D225; D227 supersedes all earlier collapsible behavior and subtitle placement. No merge or production deployment is authorized. Preserve separate production-report work in PR #25 when integrating branches.
+- **D228 delivery:** require latest PR #27 CI and review for the Instagram-label update; keep the PR draft, Stage 1-based, unmerged and undeployed.
+
+- **Catalog Stage 2:** draft PR #27 is stacked on open Stage 1 PR #26; require latest D228 Instagram-label CI and design review before merge. Artwork/contact text is supplied by D224–D225; D227 supersedes all earlier collapsible behavior and subtitle placement. No merge or production deployment is authorized. Preserve separate production-report work in PR #25 when integrating branches.
 
 - Developer rollout: finish backend/frontend PR validation/review, then obtain approval before production role migration, control/helper installation or deployment. Preserve all unchecked manual tests. Existing accounts must never be silently promoted.
 
@@ -730,6 +735,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+D228 specifies the Instagram pill's visible text exactly: «صفحه اینستاگرام». Its URL and common pill styling remain unchanged. No content question remains for this revision.
 
 Catalog Stage 2 resume is approved (D223); D224 supplies actual designer assets, and D225 supersedes the earlier address with «بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم» and supplies the exact bio/phone numbers. Use these files and contact destinations directly. Latest CI and design review remain before any separately approved merge/deployment.
 
@@ -1006,6 +1013,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D227 | Owner explicitly corrected the hero behavior: remove accordion/collapsible/toggle behavior and the inline «درباره و تماس» label completely. Store title, exact description, single address, phone links, social pills and search are always visible without a click. Render «فروشگاه آنلاین خرازی آذین» as a distinct heading. Move «قیمت محصولات به تومان می‌باشد» from the former subtitle position to exactly one compact readable notice immediately below the search input. Keep all content inside the hero, no separate white card or duplicated standalone address, preserve compact responsive layout at all five widths/themes and short mobile heights. Update screenshots/tests and Stage 2 PR #27; wait for its newest green CI, do not deploy or merge. This supersedes prior collapsible decisions/interpretations in D225–D226. |
 
+| D228 | Owner requested a small `/catalog` social-pill revision: replace visible `@kharazi.azzin` with «صفحه اینستاگرام» and the existing Instagram icon. Keep `https://www.instagram.com/kharazi.azzin`, match Bale styling/height/padding/shape and labelled new-tab behavior, and preserve responsive wrapping. Update the existing Stage 2 PR #27, require latest green CI, do not deploy or merge. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1028,7 +1037,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** review D227's always-visible hero in Stage 2 draft #27 against Stage 1 PR #26 and wait for its newest CI. Verify all contact content without interaction, no accordion/toggle label, one notice directly below search, all five widths/themes, short mobile height and existing zoom/search behavior. D224–D225 supply exact artwork/contact text; D227 supersedes hidden disclosure behavior. Retain PR #25 production-report decisions when integrating. Do not merge or deploy. Preserve unchecked real-phone/manual/provider/production tests and existing secrets.
+**Current next step:** review D228's Instagram label and D227's always-visible hero in Stage 2 draft #27 against Stage 1 PR #26 and wait for its newest CI. Verify all contact content without interaction, no accordion/toggle label, one notice directly below search, all five widths/themes, short mobile height and existing zoom/search behavior. D224–D225 supply exact artwork/contact text; D227 supersedes hidden disclosure behavior. Retain PR #25 production-report decisions when integrating. Do not merge or deploy. Preserve unchecked real-phone/manual/provider/production tests and existing secrets.
 
 ## License
 

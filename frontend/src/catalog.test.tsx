@@ -71,6 +71,10 @@ describe('کاتالوگ مشتریان', () => {
       expect(link).toHaveAttribute('rel', 'noopener noreferrer')
       expect(link).toHaveAccessibleName(/باز شدن در برگه جدید/)
     }
+    expect(screen.getByRole('link', { name: /صفحه اینستاگرام/ })).toHaveTextContent(
+      'صفحه اینستاگرام',
+    )
+    expect(screen.queryByText('@kharazi.azzin', { exact: true })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'جستجوی صوتی' })).not.toBeInTheDocument()
   })
 

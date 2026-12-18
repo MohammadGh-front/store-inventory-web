@@ -141,15 +141,13 @@ export function CatalogPage() {
                 href={INSTAGRAM_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="اینستاگرام خیاطی و خرازی آذین: kharazi.azzin (باز شدن در برگه جدید)"
+                aria-label="صفحه اینستاگرام آذین شاپ (باز شدن در برگه جدید)"
                 className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white px-3 py-1.5 font-medium transition-colors hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
               >
                 <span className="text-pink-800">
                   <InstagramIcon />
                 </span>
-                <bdi dir="ltr" className="min-w-0 break-all">
-                  @kharazi.azzin
-                </bdi>
+                <span>صفحه اینستاگرام</span>
               </a>
 
               <a

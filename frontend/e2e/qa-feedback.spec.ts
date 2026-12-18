@@ -58,5 +58,5 @@ test('catalog reflows to one column at narrow zoom widths without horizontal scr
     .locator('main ul')
     .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)
   expect(columns).toBe(1)
-  await expect(page.getByText('قیمت‌ها به تومان', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('قیمت محصولات به تومان می‌باشد', { exact: true })).toHaveCount(1)
 })

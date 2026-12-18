@@ -102,19 +102,44 @@ export function CatalogPage() {
             />
           </div>
 
-          <div className="mt-3 flex flex-col items-start gap-2 text-xs text-slate-700 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:text-sm">
-            <a
-              href={MAP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`نشانی فروشگاه: ${ADDRESS} (باز شدن در برگه جدید)`}
-              className="focus-ring flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-lg leading-6 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
-            >
-              <MapPin size={17} className="shrink-0 text-pink-800" aria-hidden="true" />
-              <span className="min-w-0 break-words font-medium">{ADDRESS}</span>
-            </a>
+          <div className="mt-3 flex flex-col gap-2 text-sm text-slate-700 sm:flex-row sm:items-start sm:justify-between">
+            <details className="min-w-0 max-w-full sm:flex-1">
+              <summary className="focus-ring min-h-11 cursor-pointer rounded-lg py-3 font-bold dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100">
+                <span>فروشگاه آنلاین خرازی آذین</span>
+                <span className="ms-2 text-xs font-normal text-slate-600">درباره و تماس</span>
+              </summary>
+              <div className="pb-3">
+                <p className="leading-7 text-slate-700">
+                  خرازی آذین | فروش انواع دکمه، زیپ، قیچی و سایر ابزارآلات خیاطی — خرید آنلاین و
+                  حضوری
+                </p>
+                <a
+                  href={MAP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`نشانی فروشگاه: ${ADDRESS} (باز شدن در برگه جدید)`}
+                  className="focus-ring flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-lg leading-6 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+                >
+                  <MapPin size={17} className="shrink-0 text-pink-800" aria-hidden="true" />
+                  <span className="min-w-0 break-words font-medium">{ADDRESS}</span>
+                </a>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {PHONES.map((phone) => (
+                    <a
+                      key={phone.href}
+                      href={phone.href}
+                      aria-label={`تماس با شماره ${phone.display}`}
+                      className="focus-ring inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-pink-200 bg-white px-3 font-medium hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+                    >
+                      <Phone size={15} aria-hidden="true" className="shrink-0" />
+                      <bdi dir="ltr">{phone.display}</bdi>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </details>
 
-            <div className="flex max-w-full flex-wrap items-center gap-2">
+            <div className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0">
               <a
                 href={INSTAGRAM_URL}
                 target="_blank"
@@ -169,32 +194,6 @@ export function CatalogPage() {
       </header>
       <main className="pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6">
-          <details className="mb-4 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-text-dark/15 dark:bg-charcoal">
-            <summary className="focus-ring min-h-11 cursor-pointer rounded-lg py-3 font-bold">
-              <span>فروشگاه آنلاین خرازی آذین</span>
-              <span className="ms-2 text-xs font-normal text-slate-600 dark:text-text-dark">
-                درباره و تماس
-              </span>
-            </summary>
-            <div className="pb-3">
-              <p className="leading-7 text-slate-700 dark:text-text-dark">
-                خرازی آذین | فروش انواع دکمه، زیپ، قیچی و سایر ابزارآلات خیاطی — خرید آنلاین و حضوری
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {PHONES.map((phone) => (
-                  <a
-                    key={phone.href}
-                    href={phone.href}
-                    aria-label={`تماس با شماره ${phone.display}`}
-                    className="focus-ring inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-slate-200 px-3 font-medium hover:bg-slate-50 dark:border-text-dark/20 dark:hover:bg-charcoal-deep"
-                  >
-                    <Phone size={15} aria-hidden="true" className="shrink-0" />
-                    <bdi dir="ltr">{phone.display}</bdi>
-                  </a>
-                ))}
-              </div>
-            </div>
-          </details>
           {query.isPending ? (
             <p role="status" className={`${notice} ${noticeText}`}>
               در حال بارگذاری محصولات…

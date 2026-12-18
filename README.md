@@ -6,7 +6,7 @@ A responsive, server-hosted store inventory management system with role-based ac
 > **Live deployment (2026-12-14, D216–D217):** https://aziin-shop.ir and https://www.aziin-shop.ir serve the production frontend and health API over trusted HTTPS. Migrations through `0006_backups` completed. Both health endpoints returned 200 with the database connected; the Persian login screen rendered in a browser. HTTP redirects, HSTS on HTML/assets, Certbot webroot renewal and the reload hook were verified. The owner still needs to choose the first Admin password using the command in [DEPLOYMENT.md](DEPLOYMENT.md). Remaining operations/manual checks stay open; P10 is not fully complete.
 > **Developer implementation (D218–D220):** the owner authorized a separate Developer role/panel, developer-only backups/S3 and restricted host operations, real dashboard data, concealment and UI corrections. See [DEVELOPER.md](DEVELOPER.md). Implementation is complete in backend [draft PR #23](https://github.com/MohammadGh-front/store-inventory-web/pull/23) and frontend [draft PR #24](https://github.com/MohammadGh-front/store-inventory-web/pull/24). Production activation remains separately approved work; production is unchanged.
 > This README is the **single source of truth** for the plan, decisions, and progress.
-> **Catalog Design Stage 2 (D223–D225):** [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27), stacked on Stage 1 PR #26, uses the owner's unchanged SVG logo/banner. Matching white social pills, updated «بازار ۱۵ خرداد…» address, and a compact expandable store bio/contact card implement the latest clarification. Search stays at the bottom of the asset-backed hero. All five widths (320/390/768/1024/1280px) pass local HTTPS Nginx asset/layout/accessibility checks in both themes, with contact details closed and expanded; existing search and 180px zoom browser regressions pass. Require the latest full PR CI before review. No merge or deployment. Production records remain in separate PR #25.
+> **Catalog Design Stage 2 (D223–D226):** [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27), stacked on Stage 1 PR #26, uses the owner's unchanged SVG logo/banner. A single unboxed expandable contact section inside the hero holds the store title, bio, updated address and three phone links; the separate below-hero white card and standalone address row are removed. Matching white Instagram/Bale pills remain visible, and search stays at the hero bottom. Verify all five widths/themes, both contact states and the existing search/180px zoom regressions on the latest D226 revision. Require its full CI before review. No merge or deployment. Production records remain in separate PR #25.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
 ---
@@ -507,6 +507,7 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 - [x] **Catalog Design Stage 2 implementation (D223):** resume the saved design; retain public API/search behavior and verify mobile/desktop accessibility.
 - [x] **Catalog designer assets (D224):** use the supplied SVGs directly, keep search inside the banner, and add five-width/two-theme asset and layout browser coverage.
 - [x] **Catalog contact clarification (D225):** matching white social pills, corrected address, expandable store bio and three Persian-labelled telephone links; both disclosure states verified across all five widths/themes.
+- [x] **Merged hero/contact revision (D226):** move the unboxed contact disclosure inside the hero; remove the below-hero card and duplicate standalone address, retaining visible social pills and bottom search.
 - [ ] **Catalog Design Stage 2 review:** [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27) against Stage 1 PR #26 requires green CI, owner review of saved business contact details, and merge/deployment approval.
 
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
@@ -540,6 +541,10 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D226 local validation: frontend lint/format/types/build and all 112 unit tests pass; all 13 real-HTTPS browser cases pass (five widths × both themes with contact closed/expanded, plus existing search/price/180px zoom regressions). Latest full PR CI is still required on the D226 commit.
+
+- D226 merged hero/contact revision: the brand/bio, single address and three phone links now live together in a transparent native disclosure inside the hero. The standalone address row and separate white card below the banner are removed. Social pills stay visible while the disclosure is closed; search remains the hero's final field and the product grid follows immediately. Tests explicitly verify the hero contains the contact section, main has none, map/phone links are hidden before expansion, keyboard expansion reveals their correct destinations, and the address occurs exactly once. Pink-banner text/focus/phone hover colors remain readable in both themes. D225 commit `b19a92a` passed all CI; D226 requires its own latest CI result.
 
 - D225 contact clarification: exact updated «بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم» address, matching white Instagram/Bale pills in the requested RTL order, and a native expandable card directly below the hero. Its visible brand and «درباره و تماس» summary keep the initial view compact; opening reveals the exact supplied bio and three Persian-labelled `tel:` links. Unit coverage verifies expansion and all allowed contact destinations. All 10 real-Nginx design cases pass with the disclosure closed/expanded, plus 3 existing search/price/180px-zoom browser regressions (13 total). Telephone links were inspected without initiating calls. Asset-update commit `63b8616` passed all CI; the newer contact revision requires its own CI result.
 
@@ -681,7 +686,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
-- **Catalog Stage 2:** draft PR #27 is stacked on open Stage 1 PR #26; require latest D225 contact-update CI and design review before merge. The owner supplied exact artwork/contact details in D224–D225. No merge or production deployment is authorized. Preserve separate production-report work in PR #25 when integrating branches.
+- **Catalog Stage 2:** draft PR #27 is stacked on open Stage 1 PR #26; require latest D226 merged-hero CI and design review before merge. Artwork/contact text is supplied by D224–D225; D226 supersedes the earlier below-hero contact-card placement. No merge or production deployment is authorized. Preserve separate production-report work in PR #25 when integrating branches.
 
 - Developer rollout: finish backend/frontend PR validation/review, then obtain approval before production role migration, control/helper installation or deployment. Preserve all unchecked manual tests. Existing accounts must never be silently promoted.
 
@@ -722,6 +727,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 ## 14. Open questions
 
 Catalog Stage 2 resume is approved (D223); D224 supplies actual designer assets, and D225 supersedes the earlier address with «بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم» and supplies the exact bio/phone numbers. Use these files and contact destinations directly. Latest CI and design review remain before any separately approved merge/deployment.
+
+D226 resolves contact placement: all contact content belongs inside the hero; remove the separate white card and standalone address row. Preserve compact native expansion, show the address only once inside that merged contact section, and retain visible social pills and bottom search.
 
 The Developer backup-delete scope, local/S3 restore and approved-main rollback questions are answered in D219. Remaining helper installation/GitHub credentials and production deployment are operational prerequisites, not authorization inferred from implementation.
 
@@ -990,6 +997,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D225 | Owner clarified `/catalog`: matching white rounded social pills, Instagram first/right in RTL and Bale left, equal height/padding/icons, accessible new-tab links and narrow-width wrapping. Replace the old address with «بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم». Include «فروشگاه آنلاین خرازی آذین», the exact supplied bio, and Persian display numbers ۰۲۱-۵۵۵۹۴۷۲۱ / ۰۹۳۵۸۰۹۲۶۰۹ / ۰۹۱۲۳۰۴۲۶۱۷ with `tel:+982155594721`, `tel:+989358092609`, `tel:+989123042617`. A compact native expandable contact card immediately below the hero keeps the mobile initial view short; retain a visible contact-purpose summary and keyboard operation. Test both disclosure states, telephone destinations without initiating calls, RTL pill order and responsive accessibility. Continue the same Stage 1-based draft PR and wait for its newest CI; no production deployment or merge. |
 
+| D226 | Owner revised `/catalog` header/hero: remove the separate white brand/about-contact card below the hero and move its store title, exact bio, address and three phone links inside the banner alongside the logo, catalog title/subtitle, social pills and search. Remove the old standalone address row to avoid duplication. Keep a clean compact layout at 320/390/768/1024/1280px+ in both themes; natural wrapping and the previously allowed native disclosure keep mobile search/products reachable. Contact details now form one unboxed hero disclosure; social pills remain visible, address occurs once inside, and search stays at the hero bottom. Update tests/screenshots and the same Stage 2 PR; require latest CI, no deployment or merge. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1012,7 +1021,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** review the D225 contact clarification and actual assets in Catalog Stage 2 draft #27 against Stage 1 PR #26; wait for its newest CI, including real-Nginx five-width/two-theme checks in both contact disclosure states. D224–D225 supply the artwork and exact contact details. Retain PR #25 production-report decisions when integrating. The design is local/PR work only: do not merge or deploy. Preserve all unchecked real-phone/manual/provider/production tests and existing secrets.
+**Current next step:** review the D226 merged hero/contact layout and actual assets in Catalog Stage 2 draft #27 against Stage 1 PR #26; wait for its newest CI, including real-Nginx five-width/two-theme checks in both disclosure states and the existing zoom/search regressions. D224–D225 supply exact artwork/contact text; D226 supersedes the separate card placement. Retain PR #25 production-report decisions when integrating. The design is local/PR work only: do not merge or deploy. Preserve all unchecked real-phone/manual/provider/production tests and existing secrets.
 
 ## License
 

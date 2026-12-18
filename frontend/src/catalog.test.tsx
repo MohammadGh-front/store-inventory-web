@@ -60,11 +60,11 @@ describe('کاتالوگ مشتریان', () => {
     const links = screen.getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
-      'https://www.instagram.com/kharazi.azzin',
-      'https://ble.ir/kharazi_azin',
       'tel:+982155594721',
       'tel:+989358092609',
       'tel:+989123042617',
+      'https://www.instagram.com/kharazi.azzin',
+      'https://ble.ir/kharazi_azin',
     ])
     for (const link of links.filter((link) => link.getAttribute('href')?.startsWith('https://'))) {
       expect(link).toHaveAttribute('target', '_blank')
@@ -80,10 +80,15 @@ describe('کاتالوگ مشتریان', () => {
     await screen.findByRole('heading', { name: 'شیر', level: 2 })
     const summary = screen.getByText('فروشگاه آنلاین خرازی آذین').closest('summary')!
     const details = summary.closest('details')!
+    expect(details.closest('header')).not.toBeNull()
+    expect(screen.getByRole('main').querySelector('details')).toBeNull()
     expect(details).not.toHaveAttribute('open')
     fireEvent.click(summary)
     expect(details).toHaveAttribute('open')
     expect(screen.getByText(/خرازی آذین \| فروش انواع دکمه/)).toBeVisible()
+    expect(
+      screen.getAllByText('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم', { exact: true }),
+    ).toHaveLength(1)
     const numbers = [
       ['۰۲۱-۵۵۵۹۴۷۲۱', 'tel:+982155594721'],
       ['۰۹۳۵۸۰۹۲۶۰۹', 'tel:+989358092609'],

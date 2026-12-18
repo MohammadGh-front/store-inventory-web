@@ -68,12 +68,15 @@ for (const width of [320, 390, 768, 1024, 1280]) {
         const bale = await page.getByRole('link', { name: /کانال بله/ }).boundingBox()
         expect(instagram!.x).toBeGreaterThan(bale!.x)
         expect(instagram!.height).toBe(bale!.height)
-        await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toHaveAttribute(
-          'href',
-          `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
-        )
+        const summary = page
+          .getByRole('banner')
+          .locator('summary')
+          .filter({ hasText: 'فروشگاه آنلاین خرازی آذین' })
+        const details = page.getByRole('banner').locator('details')
+        await expect(page.getByRole('main').locator('details')).toHaveCount(0)
+        await expect(page.getByRole('link', { name: /نشانی فروشگاه|تماس با شماره/ })).toHaveCount(0)
         await page.keyboard.press('Tab')
-        await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toBeFocused()
+        await expect(summary).toBeFocused()
         const grid = page.getByRole('list', { name: 'محصولات کاتالوگ' })
         await expect(grid.getByRole('listitem').first()).toBeVisible()
         const columns = await page
@@ -87,12 +90,17 @@ for (const width of [320, 390, 768, 1024, 1280]) {
         expect(scan.violations).toEqual([])
         expect(errors).toEqual([])
         await page.screenshot({ path: testInfo.outputPath('catalog.png'), fullPage: true })
-        const summary = page.locator('summary').filter({ hasText: 'فروشگاه آنلاین خرازی آذین' })
-        const details = page.locator('details').filter({ has: summary })
         await expect(details).not.toHaveAttribute('open')
         await summary.focus()
         await summary.press('Enter')
         await expect(details).toHaveAttribute('open')
+        await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toHaveAttribute(
+          'href',
+          `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
+        )
+        await expect(
+          page.getByText('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم', { exact: true }),
+        ).toHaveCount(1)
         await expect(
           page.getByText(
             'خرازی آذین | فروش انواع دکمه، زیپ، قیچی و سایر ابزارآلات خیاطی — خرید آنلاین و حضوری',

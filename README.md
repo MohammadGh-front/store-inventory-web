@@ -6,6 +6,7 @@ A responsive, server-hosted store inventory management system with role-based ac
 > **Live deployment (2026-12-14, D216–D217):** https://aziin-shop.ir and https://www.aziin-shop.ir serve the production frontend and health API over trusted HTTPS. Migrations through `0006_backups` completed. Both health endpoints returned 200 with the database connected; the Persian login screen rendered in a browser. HTTP redirects, HSTS on HTML/assets, Certbot webroot renewal and the reload hook were verified. The owner still needs to choose the first Admin password using the command in [DEPLOYMENT.md](DEPLOYMENT.md). Remaining operations/manual checks stay open; P10 is not fully complete.
 > **Developer implementation (D218–D220):** the owner authorized a separate Developer role/panel, developer-only backups/S3 and restricted host operations, real dashboard data, concealment and UI corrections. See [DEVELOPER.md](DEVELOPER.md). Implementation is complete in backend [draft PR #23](https://github.com/MohammadGh-front/store-inventory-web/pull/23) and frontend [draft PR #24](https://github.com/MohammadGh-front/store-inventory-web/pull/24). Production activation remains separately approved work; production is unchanged.
 > This README is the **single source of truth** for the plan, decisions, and progress.
+> **Catalog Design Stage 2 (D223, 2026-12-18):** resumed the owner's saved catalog redesign on `feat/ui-stage-2-catalog-redesign`, stacked on Stage 1 PR #26. Pink hero, inline Azin rose/wordmark, shop contacts, sticky search and revised price cards preserve public-only API/search behavior. Local frontend checks/build and 111 tests pass; Chromium checks at 320/390/1280px in both themes pass overflow, keyboard-focus and Axe checks with synthetic products. Draft delivery/CI is the next step; this design has not been merged or deployed. Production deployment records remain in separate PR #25.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
 ---
@@ -503,6 +504,9 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] **Catalog Design Stage 2 implementation (D223):** resume the saved design; retain public API/search behavior and verify mobile/desktop accessibility.
+- [ ] **Catalog Design Stage 2 delivery:** review its draft PR against Stage 1 PR #26, require green CI, confirm the saved business contact details before publishing, and obtain merge/deployment approval.
+
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
 - [x] **P1: Scaffold** (merged as `7faa875` through PR #1, D115). Includes:
   - containerized FastAPI/Vite/PostgreSQL development with hot reload;
@@ -534,6 +538,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- Catalog Stage 2 (D223): recovered the saved pink header, custom inline SVG wordmark/rose, address and external Instagram/Bale links, sticky search and revised cards. Updated the existing public-catalog regression to allow only the two safe contact destinations while retaining no session lookup/internal navigation. Frontend lint/format/types/build and 111 tests pass (one worker locally). Chromium review uses synthetic products at 320/390/1280px in light/dark: no horizontal overflow, zero Axe WCAG A/AA violations, visible first-link keyboard focus and no runtime errors. No production or real-provider action was performed.
 
 - Developer backend preparation: added role/CLI/migration, early concealed access/auditing, independent control API, real role-filtered dashboard, restricted helper protocol and protected backup workflows. Backend validation: Ruff and mypy (including both maintenance scripts) pass; 146 backend tests (including 27 Developer regressions) pass in backend PR CI; existing frontend checks and 46 Chromium/Firefox/WebKit E2E/accessibility checks pass. Reviews: [backend draft PR #23](https://github.com/MohammadGh-front/store-inventory-web/pull/23) and [frontend draft PR #24](https://github.com/MohammadGh-front/store-inventory-web/pull/24), stacked on the backend branch for separate review. Frontend delivery includes 109 passing unit tests, strict types/lint/format and a production build; browser verification covers real TLS 404 concealment, recovery confirmations and responsive accessibility. Latest CI status belongs to each PR. No production migration/helper installation was performed.
 
@@ -667,6 +673,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- **Catalog Stage 2:** draft PR is stacked on open Stage 1 PR #26; require latest CI and review before merge. Keep shop address/social destinations from the saved draft; owner review must confirm business accuracy before publication. No merge or deployment is included in the resume request. Preserve the separate production-report work in PR #25 when integrating branches.
+
 - Developer rollout: finish backend/frontend PR validation/review, then obtain approval before production role migration, control/helper installation or deployment. Preserve all unchecked manual tests. Existing accounts must never be silently promoted.
 
 - **First Admin:** run the interactive `create-admin admin` command in [DEPLOYMENT.md](DEPLOYMENT.md) on the server to choose a display name/password. It has not been run by the agent; first login forces a password change.
@@ -704,6 +712,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+Catalog Stage 2 resume is explicitly approved (D223). The saved address and Instagram/Bale destinations are retained; ownership/reachability and business accuracy have not been independently verified. These remain review items before publication, not grounds for inventing replacements.
 
 The Developer backup-delete scope, local/S3 restore and approved-main rollback questions are answered in D219. Remaining helper installation/GitHub credentials and production deployment are operational prerequisites, not authorization inferred from implementation.
 
@@ -966,6 +976,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D220 | D218–D219 implementation delivered through separate backend/frontend draft PRs: current-role concealment before parsing, independent control service, root-owned fixed-action helper and durable journals, protected local/S3 recovery and deletion retry, CI-approved main deploy/rollback, confirmed password re-authentication, read-only account overview, real dashboard and role-safe UI. No production migration, helper installation, role promotion or deployment occurred. Local/provider/production manual checks remain open; the latest PR CI must pass before any merge. |
 
+| D223 | Catalog Design Stage 2 (2026-12-18): after an interrupted provider-capacity/quota run, the owner explicitly chose “Resume the saved catalog redesign” (pink header, custom Azin logo, address/social links and revised cards). Preserve the saved direction, search/public API and security behavior; complete tests/visual review and deliver a stacked draft PR against Stage 1 #26. Keep saved business details for owner review rather than inventing replacements. No production merge/deployment is inferred. D221–D222 are reserved by the separate production-report PR #25 and must be preserved when integrating it. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -988,7 +1000,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** review the paired Developer/backend and frontend draft PRs (D218–D220), using [DEVELOPER.md](DEVELOPER.md). Confirm latest CI for both, retain separate reviews, and do not deploy, migrate production or install the helper without owner approval. Preserve existing keys and all unchecked manual tests.
+**Current next step:** review the Catalog Stage 2 draft against Stage 1 PR #26, wait for latest CI and owner design/contact review, and retain separate PR #25 production-report decisions. The new design is local/PR work only; do not merge or deploy without approval. Preserve all unchecked manual/provider/production tests and existing secrets.
 
 ## License
 

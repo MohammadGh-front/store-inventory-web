@@ -51,7 +51,18 @@ describe('کاتالوگ مشتریان', () => {
 
     // A visitor has no account: no session is looked up, and nothing leads into the app (D88).
     expect(calls.every((call) => call === 'GET /public/products')).toBe(true)
-    expect(container.querySelector('a, nav')).toBeNull()
+    expect(container.querySelector('nav')).toBeNull()
+    // Public shop contacts are allowed; account/internal navigation stays absent.
+    const links = screen.getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://www.instagram.com/kharazi.azzin',
+      'https://ble.ir/kharazi_azin',
+    ])
+    for (const link of links) {
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(link).toHaveAccessibleName(/باز شدن در برگه جدید/)
+    }
     expect(screen.queryByRole('button', { name: 'جستجوی صوتی' })).not.toBeInTheDocument()
   })
 

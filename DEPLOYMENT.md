@@ -9,6 +9,20 @@ the encryption keys; do not copy development credentials or regenerate keys.
 
 ## Certificate and renewal
 
+For the approved combined UI release (README D229), Stage 1 #26 is merged as
+`6137fcf` and the production handoff #25 as `ff71ffd`. Stage 2 #27 is reconciled
+onto that main and must pass fresh CI before merge/deployment. It adds no
+migrations beyond `0007_developer_role`; compare Alembic current/head before
+running any migration. The existing restricted helper code is unchanged.
+
+Take a fresh verified stopped-writer encrypted snapshot of database, media and
+the entire existing backup directory before deployment; preserve its metadata,
+journals and protection marker. Stop/drain both backend and control writers,
+retain prior running image IDs under rollback tags, and never replace `.env`.
+Build/load both production images from the final merged source and restart with
+all three explicit Compose files. Verify HTML's no-store policy and new hashed
+JS/CSS, plus exact HTTPS SVG asset hashes, so the new catalog appears immediately.
+
 On a fresh server with port 80 free:
 
 ```sh

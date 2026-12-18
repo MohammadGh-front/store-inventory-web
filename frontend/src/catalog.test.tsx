@@ -33,6 +33,10 @@ describe('کاتالوگ مشتریان', () => {
     expect(within(card).getByText(faPrice(52000))).toBeInTheDocument()
     expect(within(card).getByText(faPrice(48000))).toBeInTheDocument()
     expect(document.title).toBe('کاتالوگ محصولات')
+    expect(screen.getByRole('img', { name: 'آذین شاپ' })).toHaveAttribute(
+      'src',
+      '/images/catalog/catalog-logo.svg',
+    )
 
     fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
     const other = (await screen.findByRole('heading', { name: 'ماست', level: 2 })).closest('li')!
@@ -51,8 +55,58 @@ describe('کاتالوگ مشتریان', () => {
 
     // A visitor has no account: no session is looked up, and nothing leads into the app (D88).
     expect(calls.every((call) => call === 'GET /public/products')).toBe(true)
-    expect(container.querySelector('a, nav')).toBeNull()
+    expect(container.querySelector('nav')).toBeNull()
+    // Public shop contacts are allowed; account/internal navigation stays absent.
+    const links = screen.getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
+      'tel:+982155594721',
+      'tel:+989358092609',
+      'tel:+989123042617',
+      'https://www.instagram.com/kharazi.azzin',
+      'https://ble.ir/kharazi_azin',
+    ])
+    for (const link of links.filter((link) => link.getAttribute('href')?.startsWith('https://'))) {
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(link).toHaveAccessibleName(/باز شدن در برگه جدید/)
+    }
+    expect(screen.getByRole('link', { name: /صفحه اینستاگرام/ })).toHaveTextContent(
+      'صفحه اینستاگرام',
+    )
+    expect(screen.queryByText('@kharazi.azzin', { exact: true })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'جستجوی صوتی' })).not.toBeInTheDocument()
+  })
+
+  it('اطلاعات تماس را بدون کلیک در هدر نشان می‌دهد و راهنمای تومان زیر جستجو است', async () => {
+    serve({ 'GET /public/products': ok({ items: [milk], next_cursor: null }) })
+    renderApp('/catalog')
+    await screen.findByRole('heading', { name: 'شیر', level: 2 })
+    const title = screen.getByRole('heading', { name: 'فروشگاه آنلاین خرازی آذین', level: 2 })
+    expect(title.closest('header')).not.toBeNull()
+    expect(document.querySelector('details, summary')).toBeNull()
+    expect(screen.queryByText('درباره و تماس')).not.toBeInTheDocument()
+    expect(screen.getByText(/خرازی آذین \| فروش انواع دکمه/)).toBeVisible()
+    expect(
+      screen.getAllByText('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم', { exact: true }),
+    ).toHaveLength(1)
+    const numbers = [
+      ['۰۲۱-۵۵۵۹۴۷۲۱', 'tel:+982155594721'],
+      ['۰۹۳۵۸۰۹۲۶۰۹', 'tel:+989358092609'],
+      ['۰۹۱۲۳۰۴۲۶۱۷', 'tel:+989123042617'],
+    ] as const
+    for (const [display, href] of numbers) {
+      const link = screen.getByRole('link', { name: `تماس با شماره ${display}` })
+      expect(link).toHaveAttribute('href', href)
+      expect(link).toHaveTextContent(display)
+      expect(link).toBeVisible()
+    }
+    const priceNote = screen.getByText('قیمت محصولات به تومان می‌باشد', { exact: true })
+    const search = screen.getByRole('searchbox')
+    expect(search).toHaveAttribute('aria-describedby', priceNote.id)
+    expect(
+      search.compareDocumentPosition(priceNote) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('وقتی کاتالوگ خاموش است فقط یک پیام کوتاه نشان می‌دهد', async () => {

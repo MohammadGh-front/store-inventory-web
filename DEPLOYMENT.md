@@ -7,13 +7,14 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Certificate and renewal
+## Current combined UI release
 
-For the approved combined UI release (README D229), Stage 1 #26 is merged as
-`6137fcf` and the production handoff #25 as `ff71ffd`. Stage 2 #27 is reconciled
-onto that main and must pass fresh CI before merge/deployment. It adds no
-migrations beyond `0007_developer_role`; compare Alembic current/head before
-running any migration. The existing restricted helper code is unchanged.
+The approved Stage 1 #26 (`6137fcf`), handoff #25 (`ff71ffd`) and reconciled
+Stage 2 #27 (`8ad6ead`) were squash-merged in that order after latest green CI.
+Production runs exact application commit
+`8ad6ead31fdd62bfda49b55667d6161c6bae3084` (2026-12-18, README D229–D230).
+Alembic current/head is `0007_developer_role`; no new migration or helper
+installation was needed. See the dated verification record below.
 
 Take a fresh verified stopped-writer encrypted snapshot of database, media and
 the entire existing backup directory before deployment; preserve its metadata,
@@ -22,6 +23,8 @@ retain prior running image IDs under rollback tags, and never replace `.env`.
 Build/load both production images from the final merged source and restart with
 all three explicit Compose files. Verify HTML's no-store policy and new hashed
 JS/CSS, plus exact HTTPS SVG asset hashes, so the new catalog appears immediately.
+
+## Certificate and renewal
 
 On a fresh server with port 80 free:
 
@@ -81,10 +84,12 @@ is needed.
 ## Owner account setup and verification
 
 Production already has username **`admin`**, display name **`amir`**, role `admin`.
-There is no username `amir`, and no Developer or Staff account existed at this
-verification. No account/password was changed by the deployment. Developer has
-all Admin pages and privileges plus `/developer`; separate accounts are optional.
-To promote this existing account (revokes its sessions; sign in again):
+As of 2026-12-18, a separate active username **`developer`**, role `developer`,
+also exists. There is no username `amir` and no Staff account. Neither account
+requires recreation; this deployment changed no account/password/session.
+Developer has all Admin pages and privileges plus `/developer`; separate
+accounts are supported. The following commands are reference options, not
+pending setup steps. Promotion revokes existing sessions; sign in again:
 
 ```sh
 cd /opt/store-inventory
@@ -111,7 +116,89 @@ checks (phone speech, S3, Bale, backup integration, accessibility). Keep those
 open until verified. Complete SSH-key/sudo-user hardening and retain recoverable
 copies of the encryption keys outside the backup storage before operational use.
 
-## Production release verification: 2026-12-17
+## Combined UI release verification: 2026-12-18
+
+PRs #26, #25 and #27 are merged and local main was updated. The reconciled #27
+head and combined main each passed Backend, Frontend, and E2E and Accessibility
+CI. Combined-main run [50373209035](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/50373209035)
+passed 147 backend, 112 frontend and 61 browser tests. Local lint, format, types,
+unit tests and build also passed before delivery. This report changes docs only;
+its later main commit does not change the running application revision above.
+
+The final source bundle and locally built `linux/amd64` production images were
+transferred over the existing SSH connection because the private origin has no
+server credential and upstream builds are restricted. No credential, SSH key or
+authorization was added. Verified image archive SHA-256:
+`39fa94aab4699ae64f1722a8f8b634cc1f469aa37c50efe55c89bdd417a41a2e`.
+Both image revision labels are the exact application commit. Docker stores
+reported configuration versus manifest IDs; startup paused until archive
+manifest IDs and the complete ordered layer/runtime-config/OS/architecture
+fingerprint matched the local build. The running image manifest IDs are:
+
+- backend/control: `sha256:cc4fd19838d01bab3a452a015cdca0412bc73f28646e5de1f52f1bbc6ff7790d`
+- nginx/frontend: `sha256:711de1c8f68f189436d706f6893d6ac1c72a6654be2f2446b046e93a0fb1c7cc`
+
+The production `.env` stayed byte-identical and mode 0600. A fresh private copy
+including existing encryption keys is retained outside the checkout at
+`/root/store-inventory-secrets/20261218T192435Z/production.env` (root-private
+parent). No setting, key or database credential was regenerated.
+
+The final stopped-writer snapshot is
+`/root/store-inventory-rollbacks/20261218T195543Z-ui-release`.
+Control was stopped first, maintenance guards were checked again, then backend
+drained cleanly with the documented long graceful timeout. The snapshot contains
+encrypted database/media and encrypted copies of **all 11 existing backup
+files**, including their metadata/journals. Decrypt/unpack/manifests passed.
+Prior images retain rollback tags recorded in `previous-images`; before/after
+JSON fingerprints and protection marker are retained. Keep this snapshot, both
+earlier snapshots and environment/key copies until explicit owner stability
+confirmation; no automatic cleanup/unlock was performed.
+
+Products (7 rows, **zero active / seven soft-deleted**), product history (20),
+encrypted app settings (5), users (2), and media (5 files) have identical
+before/after fingerprints. All 11 original backup files still match their
+checksums. All five existing media files are served over trusted HTTPS with
+matching content hashes. No product was seeded, restored or deleted by this
+release. The public empty state reflects the pre-existing inventory state.
+
+All three production Compose files were used. Backend/control/db are healthy,
+nginx serves HTTPS and its config test passes. Alembic reports
+`current == head == 0007_developer_role`; no migration was run. The unchanged
+restricted host helper remains active; actual control UID 10001 can read
+status, backend logs and jobs. No maintenance block or active job was cleared.
+
+Observed live checks:
+
+- Apex and www `/api/health`: 200, database connected, trusted TLS 1.3; certificate
+  expiry 2027-03-14. HTTP 301 redirects to HTTPS, HSTS and CSP remain present;
+  Certbot timer remains enabled.
+- Catalog HTML uses `no-cache, no-store, must-revalidate`; new hashed assets
+  `index-Dzkyv2Zq.js` / `index-DTpWCKh2.css` are served with immutable caching.
+  Both designer SVGs return 200 over HTTPS with exact repository checksums.
+- Real Chromium screenshots at 320/390/768/1024/1280px in light/dark: logo/wavy
+  hero, always-visible description/address/three phone links, matching Bale and
+  «صفحه اینستاگرام» pills and correct destinations, no accordion, single Toman
+  notice below search, no overflow/runtime errors and zero Axe violations.
+- Login renders «آذین شاپ»; guest `/products` still shows the login gate.
+  Guest `/developer`, nested panel URL, developer system and backup settings
+  APIs return 404; denial security events are present.
+- Read-only functions against the live database return exactly five dashboard
+  recent changes, real counts, no backup/database status, and Catalog/Bale-only
+  Admin settings. These are not signed-in HTTP/UI tests.
+
+Remaining checks: genuine authenticated Products/Dashboard branding and
+Admin/Staff/Developer panel/endpoint access must be checked with owner sessions;
+no password was requested/reset and no session/token was fabricated. The active
+Developer account already exists. Production filled-product grid/search and
+catalog on/off checks remain owner actions; filled-grid/RBAC cases passed CI.
+S3 is unconfigured; real offsite upload/download/restore remain pending. Bale
+is enabled and its encrypted configuration decrypts (16 previously sent outbox
+entries), but no new real delivery was triggered. Panel deploy is disabled
+pending restricted GitHub access/build prerequisites. Real recovery exercises,
+phone/QR/voice/accessibility QA, SSH-key/sudo-user hardening and monitoring remain
+open in README §13. No destructive operation was performed just to test a panel.
+
+## Historical production release verification: 2026-12-17
 
 Backend PR #23 (`a6c0710`) and frontend PR #24 (`7af1bfe`) were marked ready and
 squash-merged in that order after their latest CI passed. Combined main CI also

@@ -96,7 +96,7 @@ export function DashboardPage() {
               </h2>
               {data.recent_changes.length ? (
                 <ul className="mt-4 divide-y divide-slate-200 dark:divide-text-dark/15">
-                  {data.recent_changes.map((row) => (
+                  {data.recent_changes.slice(0, 5).map((row) => (
                     <li key={row.id} className="space-y-1 py-3">
                       <p className="font-medium">{row.product_name}</p>
                       <p className="text-sm leading-7">

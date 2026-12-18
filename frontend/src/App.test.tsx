@@ -19,7 +19,9 @@ describe('پوسته برنامه', () => {
   it('داشبورد را در مسیر اصلی نمایش می‌دهد', async () => {
     await renderApp()
     expect(screen.getByRole('heading', { name: 'داشبورد', level: 1 })).toBeInTheDocument()
-    expect(document.title).toBe('داشبورد | موجودی فروشگاه')
+    expect(document.title).toBe('داشبورد | آذین شاپ')
+    expect(screen.getByRole('link', { name: 'آذین شاپ، داشبورد' })).toHaveTextContent('آذین شاپ')
+    expect(screen.queryByText(/موجودی فروشگاه/)).not.toBeInTheDocument()
     expect(await screen.findByText('هنوز تغییری ثبت نشده است.')).toBeInTheDocument()
     expect(screen.getByText('۴۲')).toBeInTheDocument()
   })
@@ -131,5 +133,80 @@ describe('پوسته برنامه', () => {
     await renderApp('/missing')
     expect(screen.getByRole('heading', { name: 'صفحه پیدا نشد', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'بازگشت به داشبورد' })).toHaveAttribute('href', '/')
+  })
+
+  it('در بخش آخرین تغییرات فقط ۵ تغییر پایانی را نمایش می‌دهد و تغییرات امروز را حفظ می‌کند', async () => {
+    const changes = Array.from({ length: 7 }, (_, index) => ({
+      id: 7 - index,
+      product_name: `محصول ${index + 1}`,
+      actor: 'امیر',
+      action: index === 6 ? 'created' : 'updated',
+      created_at: `2026-12-18T10:0${6 - index}:00+00:00`,
+    }))
+    serve({
+      'GET /auth/me': { status: 200, data: admin },
+      'GET /dashboard': {
+        status: 200,
+        data: {
+          total_products: 42,
+          incomplete_products: 3,
+          changes_today: 12,
+          bale_outbox: { pending: 2, failed: 1 },
+          recent_changes: changes,
+        },
+      },
+    })
+    renderRoute('/', { strict: true })
+    const section = await screen.findByRole('region', { name: 'آخرین تغییرات' })
+    const items = within(section).getAllByRole('listitem')
+    expect(items).toHaveLength(5)
+    expect(items.map((item) => item.querySelector('p')?.textContent)).toEqual([
+      'محصول 1',
+      'محصول 2',
+      'محصول 3',
+      'محصول 4',
+      'محصول 5',
+    ])
+    expect(screen.queryByText('محصول 6')).not.toBeInTheDocument()
+    const summary = within(screen.getByRole('region', { name: 'خلاصه موجودی' }))
+    expect(summary.getAllByRole('definition').map((value) => value.textContent)).toEqual([
+      '۴۲',
+      '۳',
+      '۱۲',
+      '۲',
+    ])
+  })
+
+  it('وقتی کمتر از ۵ تغییر وجود دارد همه موارد موجود را نمایش می‌دهد', async () => {
+    serve({
+      'GET /auth/me': { status: 200, data: admin },
+      'GET /dashboard': {
+        status: 200,
+        data: {
+          total_products: 10,
+          incomplete_products: 1,
+          changes_today: 2,
+          recent_changes: [
+            {
+              id: 2,
+              product_name: 'شیر',
+              actor: 'امیر',
+              action: 'updated',
+              created_at: '2026-12-18T10:05:00+00:00',
+            },
+            {
+              id: 1,
+              product_name: 'عسل',
+              actor: 'امیر',
+              action: 'created',
+              created_at: '2026-12-18T10:00:00+00:00',
+            },
+          ],
+        },
+      },
+    })
+    renderRoute('/', { strict: true })
+    const section = await screen.findByRole('region', { name: 'آخرین تغییرات' })
+    expect(within(section).getAllByRole('listitem')).toHaveLength(2)
   })
 })

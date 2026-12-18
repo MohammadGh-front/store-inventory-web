@@ -59,6 +59,8 @@ test('Desktop sidebar stays on the right on authenticated pages and forms', asyn
     }
   }
   await page.goto('/products')
+  await expect(page).toHaveTitle('محصولات | آذین شاپ')
+  await expect(page.getByTestId('desktop-sidebar')).toContainText('آذین شاپ')
   await expect(page.getByLabel('جستجوی محصول', { exact: true })).toHaveAttribute(
     'placeholder',
     'نام یا قیمت محصول',

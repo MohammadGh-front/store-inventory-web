@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { ImageOff, MapPin, Package, PackageOpen, Phone, Search, SearchX, Tag } from 'lucide-react'
+import { ImageOff, MapPin, Package, PackageOpen, Search, SearchX, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorDetail } from '../api'
 import { BaleIcon, InstagramIcon } from '../components/CatalogSocialIcons'
@@ -23,7 +23,7 @@ interface CatalogProducts {
 }
 
 const TITLE = 'کاتالوگ محصولات'
-const SUBTITLE = 'قیمت محصولات به تومان می‌باشد'
+const PRICE_NOTICE = 'قیمت محصولات به تومان می‌باشد'
 const ADDRESS = 'بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم'
 const MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`
 const INSTAGRAM_URL = 'https://www.instagram.com/kharazi.azzin'
@@ -89,27 +89,25 @@ export function CatalogPage() {
         <div className="mx-auto max-w-5xl px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
           <div className="text-start">
             <h1 className="text-lg font-bold leading-snug sm:text-2xl">{TITLE}</h1>
-            <p className="mt-1 text-xs leading-6 text-slate-700 sm:text-sm">{SUBTITLE}</p>
           </div>
 
-          <div className="my-3 flex justify-center sm:my-4">
+          <div className="my-2 flex justify-center sm:my-3">
             <img
               src="/images/catalog/catalog-logo.svg"
               alt="آذین شاپ"
               width="254"
               height="123"
-              className="h-auto w-44 max-w-full sm:w-52"
+              className="h-auto w-32 max-w-full sm:w-40"
             />
           </div>
 
           <div className="mt-3 flex flex-col gap-2 text-sm text-slate-700 sm:flex-row sm:items-start sm:justify-between">
-            <details className="min-w-0 max-w-full sm:flex-1">
-              <summary className="focus-ring min-h-11 cursor-pointer rounded-lg py-3 font-bold dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100">
-                <span>فروشگاه آنلاین خرازی آذین</span>
-                <span className="ms-2 text-xs font-normal text-slate-600">درباره و تماس</span>
-              </summary>
-              <div className="pb-3">
-                <p className="leading-7 text-slate-700">
+            <section aria-labelledby="catalog-store-title" className="min-w-0 max-w-full sm:flex-1">
+              <h2 id="catalog-store-title" className="text-base font-bold leading-6">
+                فروشگاه آنلاین خرازی آذین
+              </h2>
+              <div className="mt-1">
+                <p className="text-xs leading-5 text-slate-700 sm:text-sm sm:leading-6">
                   خرازی آذین | فروش انواع دکمه، زیپ، قیچی و سایر ابزارآلات خیاطی — خرید آنلاین و
                   حضوری
                 </p>
@@ -118,26 +116,25 @@ export function CatalogPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`نشانی فروشگاه: ${ADDRESS} (باز شدن در برگه جدید)`}
-                  className="focus-ring flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-lg leading-6 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+                  className="focus-ring flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-lg text-xs leading-5 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100 sm:text-sm"
                 >
                   <MapPin size={17} className="shrink-0 text-pink-800" aria-hidden="true" />
                   <span className="min-w-0 break-words font-medium">{ADDRESS}</span>
                 </a>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {PHONES.map((phone) => (
                     <a
                       key={phone.href}
                       href={phone.href}
                       aria-label={`تماس با شماره ${phone.display}`}
-                      className="focus-ring inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-pink-200 bg-white px-3 font-medium hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+                      className="focus-ring inline-flex min-h-11 max-w-full items-center justify-center rounded-lg border border-pink-200 bg-white px-2 text-xs font-medium hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100 sm:px-3 sm:text-sm"
                     >
-                      <Phone size={15} aria-hidden="true" className="shrink-0" />
                       <bdi dir="ltr">{phone.display}</bdi>
                     </a>
                   ))}
                 </div>
               </div>
-            </details>
+            </section>
 
             <div className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0">
               <a
@@ -184,12 +181,19 @@ export function CatalogPage() {
               enterKeyHint="search"
               autoComplete="off"
               maxLength={SEARCH_MAX}
+              aria-describedby="catalog-price-notice"
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder="نام یا قیمت محصول..."
               className="focus-ring block min-h-12 w-full rounded-2xl border border-pink-200 bg-white py-2.5 pe-4 ps-11 text-base text-charcoal shadow-sm placeholder:text-slate-600 placeholder:opacity-100 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
             />
           </div>
+          <p
+            id="catalog-price-notice"
+            className="mt-2 text-center text-xs leading-5 text-slate-700"
+          >
+            {PRICE_NOTICE}
+          </p>
         </div>
       </header>
       <main className="pb-[calc(1.5rem+env(safe-area-inset-bottom))]">

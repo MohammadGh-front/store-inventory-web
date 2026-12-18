@@ -11,7 +11,7 @@ for (const width of [320, 390, 768, 1024, 1280]) {
       const context = await browser.newContext({
         baseURL: 'https://edge',
         ignoreHTTPSErrors: true,
-        viewport: { width, height: 900 },
+        viewport: { width, height: width === 320 ? 568 : 900 },
         locale: 'fa-IR',
       })
       try {
@@ -68,32 +68,11 @@ for (const width of [320, 390, 768, 1024, 1280]) {
         const bale = await page.getByRole('link', { name: /کانال بله/ }).boundingBox()
         expect(instagram!.x).toBeGreaterThan(bale!.x)
         expect(instagram!.height).toBe(bale!.height)
-        const summary = page
-          .getByRole('banner')
-          .locator('summary')
-          .filter({ hasText: 'فروشگاه آنلاین خرازی آذین' })
-        const details = page.getByRole('banner').locator('details')
-        await expect(page.getByRole('main').locator('details')).toHaveCount(0)
-        await expect(page.getByRole('link', { name: /نشانی فروشگاه|تماس با شماره/ })).toHaveCount(0)
-        await page.keyboard.press('Tab')
-        await expect(summary).toBeFocused()
-        const grid = page.getByRole('list', { name: 'محصولات کاتالوگ' })
-        await expect(grid.getByRole('listitem').first()).toBeVisible()
-        const columns = await page
-          .getByRole('list', { name: 'محصولات کاتالوگ' })
-          .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)
-        expect(columns).toBe(width < 640 ? 2 : width < 1024 ? 3 : 4)
-        await noOverflow(page)
-        const scan = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze()
-        expect(scan.violations).toEqual([])
-        expect(errors).toEqual([])
-        await page.screenshot({ path: testInfo.outputPath('catalog.png'), fullPage: true })
-        await expect(details).not.toHaveAttribute('open')
-        await summary.focus()
-        await summary.press('Enter')
-        await expect(details).toHaveAttribute('open')
+        await expect(page.locator('details, summary')).toHaveCount(0)
+        await expect(page.getByText('درباره و تماس', { exact: true })).toHaveCount(0)
+        const heading = page.getByRole('heading', { name: 'فروشگاه آنلاین خرازی آذین', level: 2 })
+        await expect(heading).toBeVisible()
+        expect(await heading.evaluate((element) => !!element.closest('header'))).toBe(true)
         await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toHaveAttribute(
           'href',
           `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
@@ -112,18 +91,34 @@ for (const width of [320, 390, 768, 1024, 1280]) {
           ['۰۹۱۲۳۰۴۲۶۱۷', 'tel:+989123042617'],
         ] as const) {
           const phone = page.getByRole('link', { name: `تماس با شماره ${display}` })
+          await expect(phone).toBeVisible()
           await expect(phone).toHaveText(display)
           await expect(phone).toHaveAttribute('href', href)
         }
+        const search = page.getByRole('searchbox', { name: 'جستجوی محصول' })
+        const priceNote = page.getByText('قیمت محصولات به تومان می‌باشد', { exact: true })
+        await expect(priceNote).toHaveCount(1)
+        await expect(priceNote).toBeInViewport()
+        const searchBox = (await search.boundingBox())!
+        const noteBox = (await priceNote.boundingBox())!
+        expect(noteBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height)
+        const grid = page.getByRole('list', { name: 'محصولات کاتالوگ' })
+        await expect(grid.getByRole('listitem').first()).toBeVisible()
+        const gridBox = (await grid.boundingBox())!
+        expect(gridBox.y).toBeLessThan(page.viewportSize()!.height)
+        const columns = await grid.evaluate(
+          (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+        )
+        expect(columns).toBe(width < 640 ? 2 : width < 1024 ? 3 : 4)
         await noOverflow(page)
-        const expandedScan = await new AxeBuilder({ page })
+        const scan = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze()
-        expect(expandedScan.violations).toEqual([])
-        await page.screenshot({
-          path: testInfo.outputPath('catalog-contact-expanded.png'),
-          fullPage: true,
-        })
+        expect(scan.violations).toEqual([])
+        expect(errors).toEqual([])
+        await page.screenshot({ path: testInfo.outputPath('catalog.png'), fullPage: true })
+        await page.keyboard.press('Tab')
+        await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toBeFocused()
       } finally {
         await context.close()
       }

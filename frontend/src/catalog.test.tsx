@@ -74,17 +74,14 @@ describe('کاتالوگ مشتریان', () => {
     expect(screen.queryByRole('button', { name: 'جستجوی صوتی' })).not.toBeInTheDocument()
   })
 
-  it('اطلاعات تماس را جمع‌وجور نگه می‌دارد و شماره‌ها را برای تماس باز می‌کند', async () => {
+  it('اطلاعات تماس را بدون کلیک در هدر نشان می‌دهد و راهنمای تومان زیر جستجو است', async () => {
     serve({ 'GET /public/products': ok({ items: [milk], next_cursor: null }) })
     renderApp('/catalog')
     await screen.findByRole('heading', { name: 'شیر', level: 2 })
-    const summary = screen.getByText('فروشگاه آنلاین خرازی آذین').closest('summary')!
-    const details = summary.closest('details')!
-    expect(details.closest('header')).not.toBeNull()
-    expect(screen.getByRole('main').querySelector('details')).toBeNull()
-    expect(details).not.toHaveAttribute('open')
-    fireEvent.click(summary)
-    expect(details).toHaveAttribute('open')
+    const title = screen.getByRole('heading', { name: 'فروشگاه آنلاین خرازی آذین', level: 2 })
+    expect(title.closest('header')).not.toBeNull()
+    expect(document.querySelector('details, summary')).toBeNull()
+    expect(screen.queryByText('درباره و تماس')).not.toBeInTheDocument()
     expect(screen.getByText(/خرازی آذین \| فروش انواع دکمه/)).toBeVisible()
     expect(
       screen.getAllByText('بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم', { exact: true }),
@@ -98,7 +95,14 @@ describe('کاتالوگ مشتریان', () => {
       const link = screen.getByRole('link', { name: `تماس با شماره ${display}` })
       expect(link).toHaveAttribute('href', href)
       expect(link).toHaveTextContent(display)
+      expect(link).toBeVisible()
     }
+    const priceNote = screen.getByText('قیمت محصولات به تومان می‌باشد', { exact: true })
+    const search = screen.getByRole('searchbox')
+    expect(search).toHaveAttribute('aria-describedby', priceNote.id)
+    expect(
+      search.compareDocumentPosition(priceNote) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('وقتی کاتالوگ خاموش است فقط یک پیام کوتاه نشان می‌دهد', async () => {

@@ -33,6 +33,10 @@ describe('کاتالوگ مشتریان', () => {
     expect(within(card).getByText(faPrice(52000))).toBeInTheDocument()
     expect(within(card).getByText(faPrice(48000))).toBeInTheDocument()
     expect(document.title).toBe('کاتالوگ محصولات')
+    expect(screen.getByRole('img', { name: 'آذین شاپ' })).toHaveAttribute(
+      'src',
+      '/images/catalog/catalog-logo.svg',
+    )
 
     fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
     const other = (await screen.findByRole('heading', { name: 'ماست', level: 2 })).closest('li')!
@@ -55,6 +59,7 @@ describe('کاتالوگ مشتریان', () => {
     // Public shop contacts are allowed; account/internal navigation stays absent.
     const links = screen.getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('بلوار ۱۵ خرداد، سرای حاج حسن، راهرو دوم')}`,
       'https://www.instagram.com/kharazi.azzin',
       'https://ble.ir/kharazi_azin',
     ])

@@ -1,0 +1,86 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { noOverflow } from './helpers'
+
+for (const width of [320, 390, 768, 1024, 1280]) {
+  for (const dark of [false, true]) {
+    test(`designer catalog assets: ${width}px ${dark ? 'dark' : 'light'}`, async ({
+      browser,
+    }, testInfo) => {
+      // Exercise the real production nginx CSP and same-origin static assets.
+      const context = await browser.newContext({
+        baseURL: 'https://edge',
+        ignoreHTTPSErrors: true,
+        viewport: { width, height: 900 },
+        locale: 'fa-IR',
+      })
+      try {
+        await context.addInitScript((dark) => {
+          localStorage.setItem('store-inventory-theme', dark ? 'dark' : 'light')
+        }, dark)
+        const page = await context.newPage()
+        const errors: string[] = []
+        page.on('pageerror', (error) => errors.push(error.message))
+        const response = await page.goto('/catalog')
+        expect(response?.headers()['content-security-policy']).toContain("default-src 'self'")
+        const logo = page.getByRole('img', { name: 'آذین شاپ', exact: true })
+        await expect(logo).toHaveAttribute('src', '/images/catalog/catalog-logo.svg')
+        // Loading is insufficient: internal SVG styles must actually stay pink,
+        // and the transparent corner must not introduce a white box.
+        const pixels = await logo.evaluate(async (element) => {
+          const image = element as HTMLImageElement
+          await image.decode()
+          const canvas = document.createElement('canvas')
+          canvas.width = image.naturalWidth
+          canvas.height = image.naturalHeight
+          const ctx = canvas.getContext('2d')!
+          ctx.drawImage(image, 0, 0)
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+          let pink = 0
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i] === 224 && data[i + 1] === 14 && data[i + 2] === 135) pink++
+          }
+          return { pink, cornerAlpha: data[3] }
+        })
+        expect(pixels.pink).toBeGreaterThan(100)
+        expect(pixels.cornerAlpha).toBe(0)
+        const banner = await page.getByRole('banner').evaluate((element) => {
+          const style = getComputedStyle(element)
+          return {
+            image: style.backgroundImage,
+            size: style.backgroundSize,
+            position: style.backgroundPosition,
+          }
+        })
+        expect(banner.image).toContain('/images/catalog/catalog-banner-bg.svg')
+        expect(banner.size).toBe('cover')
+        expect(banner.position).toBe('50% 50%')
+        expect((await page.request.get('/images/catalog/catalog-banner-bg.svg')).status()).toBe(200)
+        await expect(page.getByRole('link', { name: /اینستاگرام/ })).toHaveAttribute(
+          'href',
+          'https://www.instagram.com/kharazi.azzin',
+        )
+        await expect(page.getByRole('link', { name: /کانال بله/ })).toHaveAttribute(
+          'href',
+          'https://ble.ir/kharazi_azin',
+        )
+        await page.keyboard.press('Tab')
+        await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toBeFocused()
+        await expect(page.locator('main li').first()).toBeVisible()
+        const columns = await page
+          .locator('main ul')
+          .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)
+        expect(columns).toBe(width < 640 ? 2 : width < 1024 ? 3 : 4)
+        await noOverflow(page)
+        const scan = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze()
+        expect(scan.violations).toEqual([])
+        expect(errors).toEqual([])
+        await page.screenshot({ path: testInfo.outputPath('catalog.png'), fullPage: true })
+      } finally {
+        await context.close()
+      }
+    })
+  }
+}

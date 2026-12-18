@@ -50,6 +50,14 @@
 }
 
 @layer components {
+  .catalog-hero {
+    background-color: #fce9f3;
+    background-image: url('/images/catalog/catalog-banner-bg.svg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
   .focus-ring {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-2 focus-visible:ring-offset-surface-light dark:focus-visible:ring-accent dark:focus-visible:ring-offset-charcoal-deep;
   }

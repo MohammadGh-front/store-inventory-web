@@ -6,7 +6,7 @@ A responsive, server-hosted store inventory management system with role-based ac
 > **Live deployment (2026-12-14, D216–D217):** https://aziin-shop.ir and https://www.aziin-shop.ir serve the production frontend and health API over trusted HTTPS. Migrations through `0006_backups` completed. Both health endpoints returned 200 with the database connected; the Persian login screen rendered in a browser. HTTP redirects, HSTS on HTML/assets, Certbot webroot renewal and the reload hook were verified. The owner still needs to choose the first Admin password using the command in [DEPLOYMENT.md](DEPLOYMENT.md). Remaining operations/manual checks stay open; P10 is not fully complete.
 > **Developer implementation (D218–D220):** the owner authorized a separate Developer role/panel, developer-only backups/S3 and restricted host operations, real dashboard data, concealment and UI corrections. See [DEVELOPER.md](DEVELOPER.md). Implementation is complete in backend [draft PR #23](https://github.com/MohammadGh-front/store-inventory-web/pull/23) and frontend [draft PR #24](https://github.com/MohammadGh-front/store-inventory-web/pull/24). Production activation remains separately approved work; production is unchanged.
 > This README is the **single source of truth** for the plan, decisions, and progress.
-> **Catalog Design Stage 2 (D223, 2026-12-18):** resumed the owner's saved catalog redesign in [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27), stacked on Stage 1 PR #26. Pink hero, inline Azin rose/wordmark, shop contacts, sticky search and revised price cards preserve public-only API/search behavior. Local frontend checks/build and 111 tests pass; Chromium checks at 320/390/1280px in both themes pass overflow, keyboard-focus and Axe checks with synthetic products. CI and owner review remain required; this design has not been merged or deployed. Production deployment records remain in separate PR #25.
+> **Catalog Design Stage 2 (D223–D224):** [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27), stacked on Stage 1 PR #26, now uses the owner's actual transparent `Azin.svg` logo and `Brand and search.svg` banner, copied unchanged into `frontend/public/images/catalog/`. Search sits at the bottom of the asset-backed hero; the original pink artwork and white search field remain legible in both themes. All five requested widths (320/390/768/1024/1280px), plus 180px zoom, pass local fixture-based overflow/Axe review. Local frontend checks/build and 111 tests pass; the new real-Nginx/CSP browser matrix and latest PR CI must pass before review. No merge or deployment. Production records remain in separate PR #25.
 > Every agent or contributor must read it fully before working and update it after every major step.
 
 ---
@@ -505,6 +505,7 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 ## 11. Implementation phases and checklist
 
 - [x] **Catalog Design Stage 2 implementation (D223):** resume the saved design; retain public API/search behavior and verify mobile/desktop accessibility.
+- [x] **Catalog designer assets (D224):** use the supplied SVGs directly, keep search inside the banner, and add five-width/two-theme asset and layout browser coverage.
 - [ ] **Catalog Design Stage 2 review:** [draft PR #27](https://github.com/MohammadGh-front/store-inventory-web/pull/27) against Stage 1 PR #26 requires green CI, owner review of saved business contact details, and merge/deployment approval.
 
 - [x] **P0: Planning and repository:** private repo, README plan, decisions log
@@ -538,6 +539,9 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- Catalog designer assets (D224): copied `Azin.svg` and `Brand and search.svg` byte-for-byte from the owner's Desktop as `catalog-logo.svg` and `catalog-banner-bg.svg`; hashes match the originals. Removed the hand-drawn logo/waves. The decorative banner uses centered cover sizing; the transparent logo has meaningful alt text and intrinsic dimensions. Hero text/search remain readable over the original artwork in both themes, with scoped keyboard focus contrast. Added a safe literal-address map search link; Instagram/Bale retain the exact owner-provided destinations. Search, pagination, sorting and public API/field restrictions are unchanged. Existing unit regressions now verify the real logo and all three safe external links; 10 new real-Nginx browser cases cover asset color/transparency, all requested widths/themes, responsive columns, focus, overflow and Axe. Local fixture screenshots were reviewed; real-phone checks remain separate.
+- D224 validation: all 10 asset/design browser cases passed locally through the production HTTPS Nginx configuration without changing CSP. Backend lint/format/mypy and 147 tests, plus frontend lint/format/types/build and 111 unit tests, pass. Latest full PR CI is required independently of these local results.
 
 - Catalog Stage 2 (D223): recovered the saved pink header, custom inline SVG wordmark/rose, address and external Instagram/Bale links, sticky search and revised cards. Updated the existing public-catalog regression to allow only the two safe contact destinations while retaining no session lookup/internal navigation. Frontend lint/format/types/build and 111 tests pass (one worker locally). Chromium review uses synthetic products at 320/390/1280px in light/dark: no horizontal overflow, zero Axe WCAG A/AA violations, visible first-link keyboard focus and no runtime errors. No production or real-provider action was performed.
 - Backend checks for the stacked Stage 2 checkout: Ruff/format/mypy and 147 tests pass. Advisor review added top safe-area padding to the sticky search bar; actual notched-phone testing remains a manual review item.
@@ -674,7 +678,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
-- **Catalog Stage 2:** draft PR is stacked on open Stage 1 PR #26; require latest CI and review before merge. Keep shop address/social destinations from the saved draft; owner review must confirm business accuracy before publication. No merge or deployment is included in the resume request. Preserve the separate production-report work in PR #25 when integrating branches.
+- **Catalog Stage 2:** draft PR #27 is stacked on open Stage 1 PR #26; require latest asset-update CI and design review before merge. The owner supplied the exact shop address/social destinations and real artwork in D224. No merge or production deployment is authorized. Preserve separate production-report work in PR #25 when integrating branches.
 
 - Developer rollout: finish backend/frontend PR validation/review, then obtain approval before production role migration, control/helper installation or deployment. Preserve all unchecked manual tests. Existing accounts must never be silently promoted.
 
@@ -714,7 +718,7 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 
 ## 14. Open questions
 
-Catalog Stage 2 resume is explicitly approved (D223). The saved address and Instagram/Bale destinations are retained; ownership/reachability and business accuracy have not been independently verified. These remain review items before publication, not grounds for inventing replacements.
+Catalog Stage 2 resume is approved (D223); D224 supplies the actual designer assets and exact address/social destinations, resolving the saved-draft content questions. Use those source files and URLs directly. Latest CI and design review remain before any separately approved merge/deployment.
 
 The Developer backup-delete scope, local/S3 restore and approved-main rollback questions are answered in D219. Remaining helper installation/GitHub credentials and production deployment are operational prerequisites, not authorization inferred from implementation.
 
@@ -979,6 +983,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D223 | Catalog Design Stage 2 (2026-12-18): after an interrupted provider-capacity/quota run, the owner explicitly chose “Resume the saved catalog redesign” (pink header, custom Azin logo, address/social links and revised cards). Preserve the saved direction, search/public API and security behavior; complete tests/visual review and deliver a stacked draft PR against Stage 1 #26. Keep saved business details for owner review rather than inventing replacements. No production merge/deployment is inferred. D221–D222 are reserved by the separate production-report PR #25 and must be preserved when integrating it. |
 
+| D224 | Owner supplied actual Stage 2 assets and authorized only `/catalog` updates, tests and PR delivery, with no production deployment. Copy Desktop `Azin.svg` and `Brand and search.svg` unchanged to public catalog assets; use the logo directly with preserved transparency, and the banner as a centered cover background. Keep the original pink art readable in both themes. Put the white search field at the bottom of the hero (supersedes the previous separate sticky strip), with existing multi-word/minimum-character search. Use the specified address, exact Instagram `kharazi.azzin` and Bale `kharazi_azin` URLs without tracking parameters; address opens a map search using its literal text. Preserve guest fields, sorting, pagination, catalog switch and RBAC. Add real asset/color/transparency/CSP, link, layout and accessibility coverage at 320/390/768/1024/1280px in light/dark, retaining the narrow-zoom regression. Build on Stage 1 and update draft PR #27; wait for green CI, do not merge or deploy. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1001,7 +1007,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
     Run them inside the containers ([§4.3](#43-developer-local-machine-setup-windows)), or natively with uv and pnpm if Docker is unavailable to the agent. pnpm is pinned via `packageManager` in `frontend/package.json`; natively, use `corepack pnpm@<pinned version>`.
 
-**Current next step:** review the Catalog Stage 2 draft against Stage 1 PR #26, wait for latest CI and owner design/contact review, and retain separate PR #25 production-report decisions. The new design is local/PR work only; do not merge or deploy without approval. Preserve all unchecked manual/provider/production tests and existing secrets.
+**Current next step:** review the actual-asset update in Catalog Stage 2 draft #27 against Stage 1 PR #26 and wait for its latest CI (including the real-Nginx five-width/two-theme matrix). D224 supplies the contact details and artwork. Retain PR #25 production-report decisions when integrating. The design is local/PR work only: do not merge or deploy. Preserve all unchecked real-phone/manual/provider/production tests and existing secrets.
 
 ## License
 

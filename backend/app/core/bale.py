@@ -26,6 +26,7 @@ from app.core.app_settings import get_flag, get_text, set_flag, set_text
 from app.core.backup_policy import S3_ALERT_ACTIVE, S3_ALERT_DELIVERED, S3_ALERT_START
 from app.core.config import Settings
 from app.core.crypto import decrypt, encrypt
+from app.core.prices import display_price
 from app.core.security import now_utc
 from app.models import BaleOutbox, Product, User
 
@@ -44,7 +45,12 @@ _FAILED_RETENTION = timedelta(days=30)  # D76, D81
 _PRIORITY_NORMAL = 2  # product events; priority 1 (critical alerts) is P8's backup worker
 _ADVISORY_LOCK_KEY = 0x42414C45  # "BALE" in hex, arbitrary but stable across workers (D79)
 
-_ROLE_LABELS = {"admin": "مدیر", "staff": "کارمند"}
+_ROLE_LABELS = {
+    "developer": "توسعه‌دهنده",
+    "super_admin": "مدیر ارشد",
+    "admin": "مدیر",
+    "staff": "کارمند",
+}
 
 # Field -> Persian label, for the edit message's «تغییرات» line. Code and Supplier are
 # deliberately absent: Bale messages never include them, even for an Admin's own edit
@@ -117,7 +123,7 @@ def _product_message(
             "➕ محصول جدید ثبت شد",
             f"👤 کاربر: {_actor_label(actor)}",
             f"📦 نام محصول: {product.name}",
-            f"💰 قیمت تک: {product.retail_price:,} تومان",
+            f"💰 قیمت تک: {display_price(product.retail_price)} تومان",
         ]
     elif event_type == "product_deleted":
         lines = [

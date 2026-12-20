@@ -15,6 +15,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from app.core import jalali
 from app.core.policy import Role, hidden_fields
+from app.core.prices import numeric_price
 from app.models import Product
 
 _PRICE_FORMAT = "#,##0"  # thousands separator; the cell stays a number, not text
@@ -28,6 +29,7 @@ _COLUMNS: tuple[tuple[str, str, bool], ...] = (
     ("supplier", "تأمین‌کننده", False),
     ("purchase_price", "قیمت خرید", True),
     ("purchase_price_date", "تاریخ خرید", False),
+    ("dollar_price", "قیمت دلاری", True),
     ("retail_price", "قیمت تک", True),
     ("wholesale_price", "قیمت عمده", True),
 )
@@ -45,6 +47,7 @@ def _row(product: Product) -> dict[str, Any]:
         "supplier": product.supplier,
         "purchase_price": product.purchase_price,
         "purchase_price_date": _jalali(product.purchase_price_date),
+        "dollar_price": product.dollar_price,
         "retail_price": product.retail_price,
         "wholesale_price": product.wholesale_price,
     }
@@ -66,6 +69,12 @@ def build_workbook(products: list[Product], role: Role) -> bytes:
 
     for product in products:
         values = _row(product)
+        for field, _, is_price in columns:
+            if is_price and values[field] is not None:
+                normalized = numeric_price(values[field])
+                # Excel only preserves fifteen significant numeric digits.
+                if normalized is not None and len(normalized) <= 15:
+                    values[field] = int(normalized)
         sheet.append([values[field] for field, _, _ in columns])
         # Free-text codes/names may start with '='; exported inventory is never a formula.
         for cell in sheet[sheet.max_row]:
@@ -75,7 +84,7 @@ def build_workbook(products: list[Product], role: Role) -> bytes:
     for index, (_, _, is_price) in enumerate(columns, start=1):
         if is_price:
             for (cell,) in sheet.iter_rows(min_col=index, max_col=index, min_row=2):
-                cell.number_format = _PRICE_FORMAT
+                cell.number_format = _PRICE_FORMAT if cell.data_type == "n" else "@"
 
     buffer = BytesIO()
     workbook.save(buffer)

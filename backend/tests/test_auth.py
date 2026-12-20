@@ -40,7 +40,7 @@ def test_login_sets_protected_cookies_and_returns_the_account(
                 "product:write",
             ]
         ),
-        "hidden_fields": ["code", "supplier"],
+        "hidden_fields": ["code", "dollar_price", "supplier"],
     }
     cookies = response.headers.get_list("set-cookie")
     assert len(cookies) == 2
@@ -292,7 +292,9 @@ def test_cli_account_lifecycle_and_security_log(client: TestClient, db: Database
     listing = db.run(manage.list_users)
     assert "typo\tعلی رضایی\tstaff\tactive devices=1" in listing
 
-    assert db.run(lambda session: manage.delete_user(session, "typo")) == "Deleted 'typo'."
+    with pytest.raises(manage.CommandError, match="audit records"):
+        db.run(lambda session: manage.delete_user(session, "typo"))
+    db.run(lambda session: manage.set_active(session, "typo", False))
     assert login(client, "typo").status_code == 401
 
     async def event_types(session: AsyncSession) -> list[str]:
@@ -307,12 +309,12 @@ def test_cli_account_lifecycle_and_security_log(client: TestClient, db: Database
         "login_success",
         "login_failed",
         "display_name_changed",
-        "user_deleted",
+        "user_deactivated",
         "login_failed",
     ]
     log = db.run(lambda session: manage.security_events(session, 3))
     assert [line.split("\t")[1:] for line in log.splitlines()] == [
         ["display_name_changed", "typo", "cli"],
-        ["user_deleted", "typo", "cli"],
+        ["user_deactivated", "typo", "cli"],
         ["login_failed", "typo", "testclient"],
     ]

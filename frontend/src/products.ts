@@ -10,10 +10,11 @@ export interface Product {
   /** Absent, not null, for accounts that may not see it. */
   code?: string | null
   supplier?: string | null
-  purchase_price: number | null
+  purchase_price: string | number | null
   purchase_price_date: string | null
-  retail_price: number
-  wholesale_price: number | null
+  dollar_price?: string | null
+  retail_price: string | number
+  wholesale_price: string | number | null
   image: string | null
   version: number
   created_at: string
@@ -45,6 +46,7 @@ export type ProductChanges = Partial<
     | 'supplier'
     | 'purchase_price'
     | 'purchase_price_date'
+    | 'dollar_price'
     | 'retail_price'
     | 'wholesale_price'
   >
@@ -118,6 +120,26 @@ export async function saveProduct(
 
 export async function deleteProduct(id: number): Promise<void> {
   await api.delete(`/products/${id}`)
+}
+
+/** One server transaction/event for a form that changes fields and its image together. */
+export async function saveProductWithImage(
+  product: Product | null,
+  changes: ProductChanges,
+  file: File | null,
+  remove: boolean,
+): Promise<Product> {
+  const form = new FormData()
+  form.append(
+    'payload',
+    JSON.stringify({
+      product_id: product?.id ?? null,
+      fields: product ? { ...changes, version: product.version } : changes,
+      remove_image: !file && remove,
+    }),
+  )
+  if (file) form.append('image', file)
+  return (await api.post<Product>('/products/save', form)).data
 }
 
 /** The image file is the request body itself. */

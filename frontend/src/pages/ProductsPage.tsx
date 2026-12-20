@@ -37,6 +37,7 @@ const fromSearchBox = { replace: true, state: { fromSearchBox: true } }
 
 const voiceProblems: Record<VoiceProblem, string> = {
   denied: '⚠️ دسترسی به میکروفون داده نشد. لطفاً از جستجوی متنی استفاده کنید.',
+  network: '⚠️ ارتباط جستجوی صوتی برقرار نشد. لطفاً از جستجوی متنی استفاده کنید.',
   failed: '⚠️ جستجوی صوتی انجام نشد. لطفاً از جستجوی متنی استفاده کنید.',
 }
 
@@ -223,7 +224,7 @@ export function ProductsPage() {
                         <dt className="text-xs leading-5 text-slate-600 dark:text-text-dark">
                           {priceShortLabels[price]}
                         </dt>
-                        <dd className="break-words text-sm font-medium tabular-nums">
+                        <dd className="text-sm font-medium tabular-nums [overflow-wrap:anywhere]">
                           {faPrice(product[`${price}_price`])}
                         </dd>
                       </div>

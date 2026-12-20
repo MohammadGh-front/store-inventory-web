@@ -16,6 +16,7 @@ import { ProductFormPage } from './pages/ProductFormPage'
 import { ProductsPage } from './pages/ProductsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SettingsPage } from './pages/SettingsPage'
+import { UsersPage } from './pages/UsersPage'
 
 const NO_ACCESS_TITLE = 'عدم دسترسی'
 
@@ -30,6 +31,7 @@ const implemented: Record<string, ReactNode> = {
   '/products/:id/edit': <ProductFormPage />,
   '/incomplete-products': <IncompleteProductsPage />,
   '/settings': <SettingsPage />,
+  '/users': <UsersPage />,
   '/bale-outbox': <BaleOutboxPage />,
 }
 

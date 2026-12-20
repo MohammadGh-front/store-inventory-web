@@ -9,8 +9,12 @@ retains product/Catalog/Bale management and loses backup/S3 access.
 
 `developer` is a distinct highest-privilege account role with access to all Admin
 pages plus `/developer`; separate Admin and Developer accounts are optional.
-Existing Admin/Staff
-accounts are never promoted automatically. All developer and backup API requests
+The pending D241 feature release adds `super_admin`: it has all ordinary Admin
+permissions plus Admin/Staff account management, while Developer is its superset.
+The future approved `0010_super_admin` migration promotes only normalized username
+`admin` currently holding role `admin`, preserving its password and signing out
+its sessions; an existing Developer is never demoted. This feature branch is not
+deployed. All developer and backup API requests
 are checked against the current account and session before request parsing or
 CSRF handling. Other roles, anonymous clients and revoked sessions receive 404;
 denied attempts are recorded in the security log without bodies or credentials.
@@ -99,7 +103,9 @@ Images are built under release-specific SHA tags. The previous running version
 is not overwritten by a failed build. Every actual deploy/rollback stops the API,
 creates a protected database/media safety archive, then migrates/starts the
 selected release and checks HTTPS health. The control image stays independent.
-The first protocol supports control schema `0007_developer_role`; a release with
+The pending feature release supports control schema `0010_super_admin`; upgrade
+the restricted helper and control image together during its future approved
+deployment. The previously deployed helper supports `0007_developer_role`. A release with
 a different schema requires an explicit control-service upgrade by the operator.
 Rollback to an incompatible DB schema is refused; use the confirmed restore flow
 and its safety backup instead of automatically downgrading the database.

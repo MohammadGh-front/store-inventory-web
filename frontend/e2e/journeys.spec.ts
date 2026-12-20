@@ -104,10 +104,12 @@ test('Staff cannot receive, search, write, or export protected fields', async ({
   const product = (await response.json()) as Record<string, unknown>
   expect(product).not.toHaveProperty('code')
   expect(product).not.toHaveProperty('supplier')
-  expect(product).toHaveProperty('purchase_price', 10000)
+  expect(product).not.toHaveProperty('dollar_price')
+  expect(product).toHaveProperty('purchase_price', '10000')
   await page.goto('/products/1/edit')
   await expect(page.getByLabel('کد', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('تأمین‌کننده', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('قیمت دلاری – اختیاری', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('قیمت خرید – اختیاری')).toBeVisible()
   const denied = await page.request.patch('/api/products/1', {
     headers: { ...headers, Origin: new URL(page.url()).origin },
@@ -157,7 +159,14 @@ test('Guest sees only public prices and no session lookup', async ({ page }) => 
     'wholesale_price',
   ])
   await expect(page.getByText('خرید', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'جستجوی صوتی' })).toHaveCount(0)
+  const speechAvailable = await page.evaluate(() => {
+    const scope = window as unknown as Record<string, unknown>
+    return (
+      window.isSecureContext && Boolean(scope.SpeechRecognition ?? scope.webkitSpeechRecognition)
+    )
+  })
+  if (speechAvailable) await expect(page.getByRole('button', { name: 'جستجوی صوتی' })).toBeVisible()
+  else await expect(page.getByRole('button', { name: 'جستجوی صوتی' })).toHaveCount(0)
   expect(sessionCalls).toEqual([])
   expect((await page.request.get('/api/products/export')).status()).toBe(401)
 })

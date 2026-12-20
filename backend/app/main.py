@@ -19,6 +19,7 @@ from app.api.developer import router as developer_router
 from app.api.health import router as health_router
 from app.api.products import router as products_router
 from app.api.settings import router as settings_router
+from app.api.users import router as users_router
 from app.core import backup_restore
 from app.core.config import get_settings
 from app.core.developer_access import guard as developer_guard
@@ -112,6 +113,7 @@ def create_app() -> FastAPI:
     application.include_router(auth_router)
     application.include_router(products_router)
     application.include_router(settings_router)
+    application.include_router(users_router)
     application.include_router(bale_outbox_router)
     application.include_router(backups_router)
     return application

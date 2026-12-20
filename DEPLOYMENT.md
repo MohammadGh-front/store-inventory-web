@@ -7,7 +7,63 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Current combined UI release
+## Pending feature release — review only (D235–D243)
+
+The Staff limit, text prices/dollar price, catalog voice/view modes, Settings
+cleanup and Super Admin management are implemented on a feature branch for PR
+review. **No production migration, role promotion, merge or deployment is
+authorized by this feature request.** The current production record below remains
+historical evidence, not a claim that the pending feature batch is live.
+
+After the owner separately approves deployment, retain a fresh verified encrypted
+database/media/existing-backup safety archive and a private copy of the unchanged
+production environment/keys. Upgrade through `0008_product_code_text`,
+`0009_text_prices_staff_events` and `0010_super_admin`. Price casts preserve all
+rows, including soft-deleted products; old audit values and legacy sale-date
+columns stay intact. Textual values, dollar prices and Staff events must never be
+discarded to force a downgrade. Use the protected-backup recovery procedure for
+an incompatible rollback with explicit approval.
+
+The future `0010` migration promotes only normalized username `admin` currently
+holding `admin` to `super_admin`, without modifying its password/display name or
+inventory. It audits the change and revokes that account's sessions. Existing
+Developer/Super Admin accounts are untouched. The production account `admin`
+(display `amir`) is therefore **pending** promotion, not already promoted by this
+PR. A deliberate CLI alternative after approval is:
+
+```sh
+docker compose -f docker-compose.yml -f compose.https.yml -f compose.developer.yml exec backend python manage.py set-role admin super_admin
+```
+
+`create-super-admin USERNAME` is also available interactively. Developer includes
+all Super Admin and Admin permissions; Super Admin manages Admin/Staff accounts
+at `/users` but cannot use `/developer`, backups, S3 or maintenance. Ordinary Admin
+retains inventory/Catalog/Bale access and cannot manage accounts. Web creation
+forces a password change at first login. Web deletion deactivates accounts with
+owned product/security/quota history and revokes sessions; unused accounts may
+be hard-deleted with confirmation. CLI deletion refuses audited accounts and
+offers `deactivate`; existing audit attribution is preserved.
+
+`STAFF_DAILY_PRODUCT_CHANGE_LIMIT=30` is a non-secret optional configuration,
+passed to the backend by production Compose. It applies per Staff account, using
+Tehran midnight windows and a transaction-scoped lock. A combined field/image
+form save uses `/api/products/save` multipart and commits one event; standalone
+image replacements/removals each count once. Invalid/rejected/rolled-back saves
+do not consume quota. Numeric legacy JSON prices are accepted as strings for
+rolling-client compatibility; new forms send trimmed text. Numeric display and
+search are preserved, while free text remains literal in views and Excel.
+Staff/Guest never receive dollar price, Code or Supplier.
+
+Upgrade the root-owned helper and control image together per [DEVELOPER.md](DEVELOPER.md):
+the pending helper's supported schema is `0010_super_admin`, and its old-schema
+rollback guard remains fail-closed. Preserve the existing `.env`, JWT/database
+credentials, backup/settings encryption keys and encrypted Bale/S3 values.
+
+Before a future rollout, require green CI and separately verify owner account
+access, Staff quota at Tehran day boundaries, real phone speech support and
+permission handling, both catalog modes and existing provider/manual checks.
+
+## Deployed UI release record
 
 The approved Stage 1 #26 (`6137fcf`), handoff #25 (`ff71ffd`) and reconciled
 Stage 2 #27 (`8ad6ead`) were squash-merged in that order after latest green CI.

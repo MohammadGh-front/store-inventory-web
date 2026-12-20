@@ -11,6 +11,7 @@ export default tseslint.config(
       'dist/**',
       'coverage/**',
       'node_modules/**',
+      '.pnpm-store/**',
       'graphify-out/**',
       'nginx/**',
       'playwright-report/**',

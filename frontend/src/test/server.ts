@@ -54,7 +54,7 @@ export const developer: User = {
   ...admin,
   username: 'owner',
   role: 'developer',
-  permissions: [...admin.permissions, 'backup:manage', 'developer:manage'],
+  permissions: [...admin.permissions, 'backup:manage', 'developer:manage', 'account:manage'],
 }
 
 export const staff: User = {
@@ -70,7 +70,7 @@ export const staff: User = {
     'product:read',
     'product:write',
   ],
-  hidden_fields: ['code', 'supplier'],
+  hidden_fields: ['code', 'dollar_price', 'supplier'],
 }
 
 export const notAuthenticated: Reply = {

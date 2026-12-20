@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     SmallInteger,
     String,
     Text,
@@ -31,7 +32,9 @@ from app.db.base import Base
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('developer', 'admin', 'staff')", name="role_valid"),
+        CheckConstraint(
+            "role IN ('developer', 'super_admin', 'admin', 'staff')", name="role_valid"
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -96,11 +99,6 @@ class Product(Base):
     """A product. Deleting sets `deleted_at`; the row, image, and history are kept (D139)."""
 
     __tablename__ = "products"
-    __table_args__ = (
-        CheckConstraint("purchase_price >= 0", name="purchase_price_non_negative"),
-        CheckConstraint("retail_price >= 0", name="retail_price_non_negative"),
-        CheckConstraint("wholesale_price >= 0", name="wholesale_price_non_negative"),
-    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
@@ -109,13 +107,14 @@ class Product(Base):
     # Admin-only fields (README §3.1 item 4). NULL until an Admin fills them in.
     code: Mapped[str | None] = mapped_column(Text)
     supplier: Mapped[str | None] = mapped_column(String(200))
-    # Prices are whole Toman. Only retail is required; an empty price has no date (D140).
-    purchase_price: Mapped[int | None] = mapped_column(BigInteger)
+    # Prices preserve trimmed text (D237). Only retail is required.
+    purchase_price: Mapped[str | None] = mapped_column(Text)
     purchase_price_date: Mapped[date | None] = mapped_column(Date)
-    retail_price: Mapped[int] = mapped_column(BigInteger)
+    dollar_price: Mapped[str | None] = mapped_column(Text)
+    retail_price: Mapped[str] = mapped_column(Text)
     # Legacy sale dates are retained for old data, but no longer read or updated by the API.
     retail_price_date: Mapped[date | None] = mapped_column(Date)
-    wholesale_price: Mapped[int | None] = mapped_column(BigInteger)
+    wholesale_price: Mapped[str | None] = mapped_column(Text)
     wholesale_price_date: Mapped[date | None] = mapped_column(Date)
     image: Mapped[str | None] = mapped_column(String(64))
     # Incremented on every field edit; a save with a stale version is refused (D143).
@@ -126,6 +125,18 @@ class Product(Base):
         DateTime(timezone=True), default=now_utc, index=True
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class StaffProductChangeEvent(Base):
+    """One committed Staff save/delete, independent of per-field product history."""
+
+    __tablename__ = "staff_product_change_events"
+    __table_args__ = (Index("ix_staff_changes_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    action: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
 class BaleOutbox(Base):

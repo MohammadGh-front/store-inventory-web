@@ -235,7 +235,7 @@ def test_real_encrypted_database_and_images_round_trip(
             Product(
                 name="original",
                 name_normalized="original",
-                retail_price=42,
+                retail_price="42",
                 retail_price_date=jalali.today(),
                 image=image,
             )

@@ -86,6 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         state.status === 'authenticated' &&
         (!['developer:manage', 'backup:manage'].includes(permission ?? '') ||
           state.user.role === 'developer') &&
+        (permission !== 'account:manage' ||
+          ['super_admin', 'developer'].includes(state.user.role)) &&
         (permission === undefined || state.user.permissions.includes(permission)),
       sees: (field) =>
         state.status === 'authenticated' && !state.user.hidden_fields.includes(field),

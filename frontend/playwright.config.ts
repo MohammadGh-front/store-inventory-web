@@ -22,12 +22,12 @@ export default defineConfig({
     { name: 'chromium', use: { browserName: 'chromium' } },
     {
       name: 'firefox',
-      testMatch: ['**/smoke.spec.ts', '**/mobile-auth.spec.ts'],
+      testMatch: ['**/smoke.spec.ts', '**/mobile-auth.spec.ts', '**/product-revision.spec.ts'],
       use: { browserName: 'firefox' },
     },
     {
       name: 'webkit',
-      testMatch: ['**/smoke.spec.ts', '**/mobile-auth.spec.ts'],
+      testMatch: ['**/smoke.spec.ts', '**/mobile-auth.spec.ts', '**/product-revision.spec.ts'],
       use: { browserName: 'webkit' },
     },
   ],

@@ -166,18 +166,18 @@ describe('تنظیمات', () => {
   })
 
   it('نشانی و کد QR کاتالوگ را نشان می‌دهد و فایل SVG می‌دهد', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillRect: vi.fn(),
+    } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+      callback(new Blob(['png-test-double'], { type: 'image/png' }))
+    })
     const saved: Blob[] = []
     URL.createObjectURL = vi.fn((blob: Blob) => {
       saved.push(blob)
       return 'blob:qr'
     })
     URL.revokeObjectURL = vi.fn()
-    const clicked: string[] = []
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-      this: HTMLAnchorElement,
-    ) {
-      clicked.push(`${this.download} ${this.href}`)
-    })
     serve({
       ...me,
       'GET /settings': ok({ catalog_enabled: true, catalog_url: 'https://shop.example/catalog' }),
@@ -197,8 +197,14 @@ describe('تنظیمات', () => {
     const drawn = code.querySelector('path')!.getAttribute('d')!
     expect(drawn).toMatch(/^M4 4h1v1h-1z/) // the corner marker starts right after the margin
 
-    fireEvent.click(screen.getByRole('button', { name: 'دریافت SVG' }))
-    expect(clicked).toEqual(['catalog-qr.svg blob:qr'])
+    const svg = await screen.findByRole('link', { name: 'دریافت SVG' })
+    expect(svg).toHaveAttribute('download', 'catalog-qr.svg')
+    expect(svg).toHaveAttribute('href', 'blob:qr')
+    expect(screen.getByRole('link', { name: 'دریافت PNG' })).toHaveAttribute(
+      'download',
+      'catalog-qr.png',
+    )
+    expect(saved[1]!.type).toBe('image/png')
     expect(saved[0]!.type).toBe('image/svg+xml')
     expect(saved[0]!.size).toBeGreaterThan(drawn.length)
   })
@@ -214,5 +220,19 @@ describe('تنظیمات', () => {
     fireEvent.click(await catalogSwitch())
     expect(await screen.findByRole('alert')).toHaveTextContent('تغییر ذخیره نشد.')
     expect(await catalogSwitch()).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('اگر ساخت PNG ممکن نباشد خطای روشن دارد و SVG همچنان آماده است', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:svg')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    serve({
+      ...me,
+      'GET /settings': ok({ catalog_enabled: true, catalog_url: 'https://shop.example/catalog' }),
+    })
+    renderApp('/settings')
+    expect(await screen.findByText('ساخت PNG انجام نشد.', { exact: false })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'دریافت PNG' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'دریافت SVG' })).toHaveAttribute('href', 'blob:svg')
   })
 })

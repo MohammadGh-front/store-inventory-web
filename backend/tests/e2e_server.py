@@ -49,7 +49,7 @@ async def seed() -> None:
                 Product(
                     name="شیر کم چرب آزمایشی",
                     name_normalized=normalize_name("شیر کم چرب آزمایشی"),
-                    code=987654321,
+                    code="987654321",
                     supplier="تأمین‌کننده محرمانه",
                     purchase_price=10000,
                     purchase_price_date=date(2026, 1, 1),

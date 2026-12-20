@@ -29,9 +29,7 @@ _COLUMNS: tuple[tuple[str, str, bool], ...] = (
     ("purchase_price", "قیمت خرید", True),
     ("purchase_price_date", "تاریخ خرید", False),
     ("retail_price", "قیمت تک", True),
-    ("retail_price_date", "تاریخ تک", False),
     ("wholesale_price", "قیمت عمده", True),
-    ("wholesale_price_date", "تاریخ عمده", False),
 )
 
 
@@ -48,9 +46,7 @@ def _row(product: Product) -> dict[str, Any]:
         "purchase_price": product.purchase_price,
         "purchase_price_date": _jalali(product.purchase_price_date),
         "retail_price": product.retail_price,
-        "retail_price_date": _jalali(product.retail_price_date),
         "wholesale_price": product.wholesale_price,
-        "wholesale_price_date": _jalali(product.wholesale_price_date),
     }
 
 
@@ -71,6 +67,10 @@ def build_workbook(products: list[Product], role: Role) -> bytes:
     for product in products:
         values = _row(product)
         sheet.append([values[field] for field, _, _ in columns])
+        # Free-text codes/names may start with '='; exported inventory is never a formula.
+        for cell in sheet[sheet.max_row]:
+            if cell.data_type == "f":
+                cell.data_type = "s"
 
     for index, (_, _, is_price) in enumerate(columns, start=1):
         if is_price:

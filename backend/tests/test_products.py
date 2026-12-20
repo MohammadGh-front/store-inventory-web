@@ -19,7 +19,7 @@ from tests.conftest import Database, device, login
 
 PRODUCTS = "/api/products"
 NAME = "شیر کم چرب"
-SECRET_CODE = 987654321
+SECRET_CODE = "987654321"
 SECRET_SUPPLIER = "پخش البرز"
 
 
@@ -74,9 +74,7 @@ def test_create_and_read_follow_the_role(client: TestClient, db: Database) -> No
         "purchase_price": 40000,
         "purchase_price_date": today(),
         "retail_price": 52000,
-        "retail_price_date": today(),
         "wholesale_price": None,  # optional prices stay empty, with no date (D140)
-        "wholesale_price_date": None,
         "image": None,
         "version": 1,
         "created_at": created["created_at"],
@@ -121,7 +119,7 @@ def test_staff_writes_to_code_or_supplier_are_rejected_whole(
     assert row.supplier is None
 
 
-def test_price_dates_follow_their_own_price(client: TestClient, db: Database) -> None:
+def test_only_purchase_price_has_an_active_date(client: TestClient, db: Database) -> None:
     db.make_user("boss", "admin")
     login(client, "boss")
     product = create(
@@ -131,17 +129,17 @@ def test_price_dates_follow_their_own_price(client: TestClient, db: Database) ->
         retail_price_date="۱۴۰۲-۰۱-۲۰",
     )
     assert product["purchase_price_date"] == "1402/01/15"
-    assert product["retail_price_date"] == "1402/01/20"
+    assert "retail_price_date" not in product
 
     changed = patch(client, 1, version=1, retail_price=55000).json()
-    assert changed["retail_price_date"] == today()
+    assert "retail_price_date" not in changed
     assert changed["purchase_price_date"] == "1402/01/15"  # untouched price keeps its date
     assert changed["version"] == 2
 
     dated = patch(
         client, 1, version=2, wholesale_price=48000, wholesale_price_date="1403/12/30"
     ).json()
-    assert dated["wholesale_price_date"] == "1403/12/30"
+    assert "wholesale_price_date" not in dated
 
     cleared = patch(client, 1, version=3, purchase_price=None).json()
     assert cleared["purchase_price"] is None
@@ -149,9 +147,9 @@ def test_price_dates_follow_their_own_price(client: TestClient, db: Database) ->
 
     tomorrow = jalali.to_jalali(jalali.today() + timedelta(days=1))
     rejected: list[tuple[dict[str, Any], str]] = [
-        ({"retail_price_date": "1404/12/30"}, "invalid_date"),
-        ({"retail_price_date": "yesterday"}, "invalid_date"),
-        ({"retail_price_date": tomorrow}, "future_date"),
+        ({"purchase_price": 20, "purchase_price_date": "1404/12/30"}, "invalid_date"),
+        ({"purchase_price": 20, "purchase_price_date": "yesterday"}, "invalid_date"),
+        ({"purchase_price": 20, "purchase_price_date": tomorrow}, "future_date"),
         ({"purchase_price_date": "1402/01/15"}, "date_without_price"),
         ({"retail_price": None}, "retail_price_required"),
         ({"name": None}, "name_required"),
@@ -163,6 +161,10 @@ def test_price_dates_follow_their_own_price(client: TestClient, db: Database) ->
     assert client.get(f"{PRODUCTS}/1").json() == cleared
 
     assert patch(client, 1, version=4, retail_price_date=today()).status_code == 200
+    # Ignored legacy dates do not create an edit; a newly entered purchase does.
+    purchased = patch(client, 1, version=4, purchase_price=25).json()
+    assert purchased["purchase_price_date"] == today()
+    assert purchased["version"] == 5
     for invalid in ({"retail_price": -1}, {"retail_price": None}, {"name": " "}, {"stock": 3}):
         body = {"name": "x", "retail_price": 5, **invalid}
         assert client.post(PRODUCTS, json=body).status_code == 422, invalid
@@ -194,7 +196,7 @@ def test_history_hides_code_and_supplier_changes_from_staff(
     assert str(SECRET_CODE) not in response.text
     assert SECRET_SUPPLIER not in response.text
     entries = {entry["field"]: entry for entry in response.json()}
-    assert set(entries) == {None, "name", "retail_price", "wholesale_price", "wholesale_price_date"}
+    assert set(entries) == {None, "name", "retail_price", "wholesale_price"}
     assert entries[None]["action"] == "created"
     assert entries["name"] | {"id": 0, "created_at": ""} == {
         "id": 0,
@@ -206,8 +208,6 @@ def test_history_hides_code_and_supplier_changes_from_staff(
         "created_at": "",
     }
     assert entries["wholesale_price"]["actor"] == "نام ali"
-    assert entries["wholesale_price_date"]["old_value"] is None
-    assert entries["wholesale_price_date"]["new_value"] == today()  # shown as Jalali
     assert [entry["id"] for entry in response.json()] == sorted(
         (entry["id"] for entry in response.json()), reverse=True
     )
@@ -392,10 +392,11 @@ def test_search_never_reaches_fields_the_role_cannot_see(client: TestClient, db:
         "البرز شیر",
         "پخش‌البرز شیر",
         "شیر البرز",
+        "98765432 شیر",
     )
     for q in hidden_searches:
         assert found(q) == [1], q
-    assert found("98765432 شیر") == []  # a Code matches only when equal
+    assert found("98765432 شیر") == [1]  # free-text Code supports partial matching
 
     login(client, "ali")
     for q in hidden_searches:
@@ -582,9 +583,7 @@ def test_staff_export_omits_code_and_supplier_columns(client: TestClient, db: Da
         "قیمت خرید",
         "تاریخ خرید",
         "قیمت تک",
-        "تاریخ تک",
         "قیمت عمده",
-        "تاریخ عمده",
     )
     assert SECRET_CODE not in rows[1]
     assert SECRET_SUPPLIER not in rows[1]

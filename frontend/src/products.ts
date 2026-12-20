@@ -8,14 +8,12 @@ export interface Product {
   id: number
   name: string
   /** Absent, not null, for accounts that may not see it. */
-  code?: number | null
+  code?: string | null
   supplier?: string | null
   purchase_price: number | null
   purchase_price_date: string | null
   retail_price: number
-  retail_price_date: string
   wholesale_price: number | null
-  wholesale_price_date: string | null
   image: string | null
   version: number
   created_at: string
@@ -48,9 +46,7 @@ export type ProductChanges = Partial<
     | 'purchase_price'
     | 'purchase_price_date'
     | 'retail_price'
-    | 'retail_price_date'
     | 'wholesale_price'
-    | 'wholesale_price_date'
   >
 > & { confirm_duplicate_name?: boolean }
 

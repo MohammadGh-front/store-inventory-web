@@ -7,11 +7,80 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Current combined UI release
+## Current inventory release: PR #29 (2026-12-20)
+
+PR #29 was approved and squash-merged after all checks passed, then exact application
+commit `9f2bdbcb2c29d494e69a3c59d61dd37deb5ff9d3` was deployed with the existing three
+production Compose files. Both the PR and merged-main CI passed 150 backend,
+114 frontend and 67 browser tests. Local production images carry the exact commit
+in their revision labels; backend, control and nginx all run those verified images.
+
+Private-origin access on the server is still unavailable. The normal `git pull`
+was attempted, then the checksum-verified complete main bundle was imported and
+the server checkout fast-forwarded to the exact approved commit. No GitHub
+credential or SSH authorization was installed. Source-bundle SHA-256:
+`217c46b6f2e4dc30416544942398ff8b3384a86250e7d14403cbb876e1563488`.
+Image-archive SHA-256:
+`c89aa241f42a80776dfa54ba4de22e34e82fb693f475e483dc5d295f63f94e48`.
+The ordered layer/runtime-config/platform/revision fingerprints match the local
+build after loading on the server.
+
+### Protected safety snapshot and preserved state
+
+Before changing the checkout/images or migrating, control was stopped first,
+maintenance guards rechecked, and backend writers drained with the documented
+long graceful timeout. The fresh root-private snapshot is:
+
+`/root/store-inventory-rollbacks/20261220T050434Z-pr29`
+
+It contains `database-media.tar.gz.gpg` and `existing-backups.tar.gz.gpg`, encrypted
+with the existing backup key. Decryption, archive manifests, database dump and all
+file hashes were verified. All 6 media files and all 15 existing backup files,
+including metadata/journals, are included. `PROTECTED` keeps the snapshot outside
+automatic pruning; retain it and earlier snapshots until explicit stability
+confirmation. Previous backend/control and nginx images retain rollback tags
+ending `rollback-pr29-20261220`. No automatic rollback or archive release occurred.
+
+The existing production environment file stayed byte-identical, root-owned mode
+0600. Aggregate fingerprints of the runtime database/JWT/settings/backup secrets
+match before and after; no key, credential or setting was regenerated or replaced.
+Existing private environment/key copies remain retained.
+
+### Migration and feature verification
+
+`alembic upgrade head` applied only `0007_developer_role -> 0008_product_code_text`.
+Current/head is `0008_product_code_text`; Code is nullable TEXT and the retained
+retail/wholesale date columns are nullable. Existing date values are unchanged.
+Before/after product fingerprints normalize the intentional integer-to-text Code
+conversion; all 17 products (9 active), 43 history rows, 2 users, 5 settings,
+7 backup records, upload records, media and existing backup files match.
+
+Trusted apex/www health endpoints return 200 with the database connected. All
+services are healthy, nginx configuration passes, and the restricted host helper
+remains active. Public catalog responses retain exactly the five public fields;
+guest Developer/backup endpoints still return 404. All 6 existing media files and
+the deployed HTML/JS/CSS have the expected HTTPS content hashes.
+
+Live shared API logic was exercised in a rolled-back database transaction: text
+Code with leading zeros/Persian/symbols, authorized substring search and Staff
+hiding, purchase-date defaults, ignored/unchanged legacy sale dates, and purchase-only
+Excel date columns. Formula-like Code stays literal text. No history/outbox rows
+were inserted and final fingerprints confirm no saved verification changes or
+new Bale notifications. These are server-side functional checks, not signed-in
+HTTP/UI checks.
+
+The available production browser opens the login gate. Genuine authenticated
+Add/Edit camera/gallery and actual production PNG/SVG download checks await an
+owner Admin/Developer sign-in. The identical deployed source passed the camera,
+QR PNG signature/CRC/MIME/quiet-zone/URL-decoding and SVG-download tests in all
+three browser engines under production CSP. Physical phone capture/scanning and
+every remaining P10 manual/provider/hardening check stay open in README §13.
+
+## Historical combined UI release
 
 The approved Stage 1 #26 (`6137fcf`), handoff #25 (`ff71ffd`) and reconciled
 Stage 2 #27 (`8ad6ead`) were squash-merged in that order after latest green CI.
-Production runs exact application commit
+Production ran exact application commit
 `8ad6ead31fdd62bfda49b55667d6161c6bae3084` (2026-12-18, README D229–D230).
 Alembic current/head is `0007_developer_role`; no new migration or helper
 installation was needed. See the dated verification record below.

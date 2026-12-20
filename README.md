@@ -1,5 +1,7 @@
 # store-inventory-web
 
+> **Feature review:** [Draft PR #31](https://github.com/MohammadGh-front/store-inventory-web/pull/31) contains D235–D243. Wait for its latest green CI and owner review; leave it unmerged and undeployed.
+
 > **Next feature batch (D235–D243):** implemented on `feat/staff-limits-text-prices-user-management` from latest main: Staff daily limits, text prices and hidden dollar price, public catalog voice/view modes, compact Settings and Super Admin account management. Local checks pass: 169 backend tests, 125 frontend tests and all 79 browser cases across local runs. Latest PR CI and owner review remain required. **Do not merge or deploy before owner approval.** Production account promotion is a future approved-deployment migration/CLI step, not an action performed now. D242 confirms one count per form save including its image, and one per standalone image change.
 
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
@@ -1109,7 +1111,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** D235–D243 features are implemented on `feat/staff-limits-text-prices-user-management`, based on latest main including merged PR #29. Complete latest PR CI and wait for owner review. Do not merge, access/change production, run production migrations, promote accounts or deploy until explicitly approved. The previous deployed UI record is D230; retain its protected snapshots and keys. Actual phone/voice, provider/recovery and authenticated production/manual checks remain open.
+**Current next step:** Review [draft PR #31](https://github.com/MohammadGh-front/store-inventory-web/pull/31) for D235–D243 on `feat/staff-limits-text-prices-user-management`, based on latest main including merged PR #29. Complete latest PR CI and wait for owner review. Do not merge, access/change production, run production migrations, promote accounts or deploy until explicitly approved. The previous deployed UI record is D230; retain its protected snapshots and keys. Actual phone/voice, provider/recovery and authenticated production/manual checks remain open.
 
 ## License
 

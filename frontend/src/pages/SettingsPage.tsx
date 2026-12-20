@@ -114,9 +114,6 @@ function CatalogQr({ url }: { url: string }) {
         >
           {url}
         </a>
-        <p className={`${muted} mt-2`}>
-          کد QR به همین نشانی می‌رود. پیش از چاپ، آن را با تلفن همراه امتحان کنید.
-        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {ready?.png ? (
             <a href={ready.png} download="catalog-qr.png" className="secondary-button w-auto">
@@ -202,10 +199,6 @@ function BaleSection({
           </button>
         </div>
       </div>
-      <p className={`${muted} mt-3`}>
-        وقتی روشن است، افزودن، ویرایش، و حذف محصول برای این گروه بله پیامک می‌شود. کد و تأمین‌کننده
-        هرگز در پیام‌ها نمی‌آیند.
-      </p>
 
       <form
         className="mt-4 space-y-3"
@@ -333,11 +326,6 @@ export function SettingsPage() {
               </button>
             </div>
           </div>
-          <p className={`${muted} mt-3`}>
-            وقتی کاتالوگ روشن است، هر کسی که نشانی یا کد QR آن را داشته باشد، بدون ورود به برنامه،
-            نام، تصویر، قیمت تک و قیمت عمده محصولات را می‌بیند. کد، تأمین‌کننده و قیمت خرید هرگز در
-            کاتالوگ نمایش داده نمی‌شود.
-          </p>
           {save.isError ? (
             <p role="alert" className="form-error mt-3">
               تغییر ذخیره نشد. دوباره تلاش کنید.

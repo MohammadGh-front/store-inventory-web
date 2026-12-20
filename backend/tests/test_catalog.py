@@ -137,8 +137,8 @@ def test_the_catalog_returns_only_public_fields_in_persian_alphabetical_order(
         "id": milk["id"],
         "name": "شیر",
         "image": None,
-        "retail_price": 52000,
-        "wholesale_price": 48000,
+        "retail_price": "52000",
+        "wholesale_price": "48000",
     }
     assert items[0]["wholesale_price"] is None
     for secret in (str(SECRET_CODE), SECRET_SUPPLIER, "41234", "purchase", "date", "version"):

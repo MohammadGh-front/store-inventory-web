@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.accounts import find_user, record_event, revoke_sessions
+from app.core.accounts import account_has_history, find_user, record_event, revoke_sessions
 from app.core.config import get_settings
 from app.core.policy import ACCOUNT_ROLES, Role
 from app.core.security import hash_password, now_utc, password_problems, validate_username
@@ -130,6 +130,11 @@ async def unlock(session: AsyncSession, username: str) -> str:
 async def delete_user(session: AsyncSession, username: str) -> str:
     user = await _require_user(session, username)
     name = user.username
+    if await account_has_history(session, user):
+        raise CommandError(
+            f"{name!r} has change history/audit records and cannot be deleted. "
+            "Use `deactivate` instead."
+        )
     try:
         # ponytail: the "no change history" guard is the database itself. Tables that
         # reference an account as an actor (ProductHistory in P3) must use a restricting
@@ -243,6 +248,7 @@ def _build_parser() -> argparse.ArgumentParser:
         return command
 
     add("create-developer", "Create a Developer account")
+    add("create-super-admin", "Create a Super Admin account")
     add("create-admin", "Create an Admin account")
     add("create-user", "Create an account").add_argument(
         "--role", choices=ACCOUNT_ROLES, default=Role.STAFF
@@ -268,10 +274,12 @@ def _build_parser() -> argparse.ArgumentParser:
 def _plan(args: argparse.Namespace) -> Callable[[AsyncSession], Awaitable[str]]:
     """Collect interactive input first, then return the database work to run."""
     command: str = args.command
-    if command in ("create-developer", "create-admin", "create-user"):
+    if command in ("create-developer", "create-super-admin", "create-admin", "create-user"):
         role = (
             Role.DEVELOPER
             if command == "create-developer"
+            else Role.SUPER_ADMIN
+            if command == "create-super-admin"
             else Role.ADMIN
             if command == "create-admin"
             else args.role

@@ -54,7 +54,7 @@ class UncertainCompletion(Rejected):
 
 
 SOCKET_DIRECTORY = Path("/run/store-inventory-ops")
-CONTROL_SCHEMA = "0007_developer_role"
+CONTROL_SCHEMA = "0010_super_admin"
 
 
 def write_json(path: Path, data: dict[str, Any]) -> None:

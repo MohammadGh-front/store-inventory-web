@@ -11,16 +11,18 @@ from typing import Any
 
 class Role(StrEnum):
     DEVELOPER = "developer"
+    SUPER_ADMIN = "super_admin"
     ADMIN = "admin"
     STAFF = "staff"
     GUEST = "guest"  # unauthenticated; never stored on an account
 
 
-ACCOUNT_ROLES = (Role.DEVELOPER, Role.ADMIN, Role.STAFF)
+ACCOUNT_ROLES = (Role.DEVELOPER, Role.SUPER_ADMIN, Role.ADMIN, Role.STAFF)
 
 
 class Action(StrEnum):
     DEVELOPER_MANAGE = "developer:manage"
+    ACCOUNT_MANAGE = "account:manage"
     CATALOG_READ = "catalog:read"
     PRODUCT_READ = "product:read"
     PRODUCT_WRITE = "product:write"
@@ -43,17 +45,21 @@ _STAFF_ACTIONS = frozenset(
     }
 )
 
+_ADMIN_ACTIONS = _STAFF_ACTIONS | {Action.INCOMPLETE_PRODUCTS, Action.SETTINGS_MANAGE}
+
 PERMISSIONS: Mapping[Role, frozenset[Action]] = {
     Role.DEVELOPER: frozenset(Action),
-    Role.ADMIN: frozenset(Action) - {Action.BACKUP_MANAGE, Action.DEVELOPER_MANAGE},
+    Role.SUPER_ADMIN: _ADMIN_ACTIONS | {Action.ACCOUNT_MANAGE},
+    Role.ADMIN: _ADMIN_ACTIONS,
     Role.STAFF: _STAFF_ACTIONS,
     Role.GUEST: frozenset({Action.CATALOG_READ}),
 }
 
 # Fields a role must never read, write, search, export, or see in history.
-_SENSITIVE = frozenset({"code", "supplier"})
+_SENSITIVE = frozenset({"code", "supplier", "dollar_price"})
 HIDDEN_FIELDS: Mapping[Role, frozenset[str]] = {
     Role.DEVELOPER: frozenset(),
+    Role.SUPER_ADMIN: frozenset(),
     Role.ADMIN: frozenset(),
     Role.STAFF: _SENSITIVE,
     # The public catalog additionally uses an exact allow-list schema (D88).

@@ -4,14 +4,15 @@ Role rules come from `app.core.policy`: responses pass through `strip_hidden`, a
 write that names a hidden field is refused as a whole (D126).
 """
 
+import logging
 from collections.abc import AsyncIterator
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -37,16 +38,18 @@ from app.core.policy import (
     reject_hidden_writes,
     strip_hidden,
 )
+from app.core.prices import numeric_price
 from app.core.security import now_utc
+from app.core.staff_limits import claim_change
 from app.core.text import normalize_name
 from app.models import Product, ProductHistory, User
 
 router = APIRouter(prefix="/api", tags=["products"])
+logger = logging.getLogger(__name__)
 
 PRICES = ("purchase", "retail", "wholesale")
 PAGE_SIZE = 50  # D144
 _HISTORY_LIMIT = 200
-_MAX_AMOUNT = 10**15  # far above any real price, and well inside BIGINT
 _LEGACY_DATES = {"retail_price_date", "wholesale_price_date"}
 
 Reader = Annotated[User, Depends(require(Action.PRODUCT_READ))]
@@ -90,9 +93,10 @@ class ProductFields(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     code: str | None = None
     supplier: str | None = Field(default=None, max_length=200)
-    purchase_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
-    retail_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
-    wholesale_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
+    purchase_price: str | None = None
+    retail_price: str | None = None
+    wholesale_price: str | None = None
+    dollar_price: str | None = None
     # Jalali dates such as `1403/08/30`. Omitted or null means "today" for a changed price.
     purchase_price_date: str | None = Field(default=None, max_length=10)
     # Accept legacy clients' sale dates without using or validating them.
@@ -100,6 +104,16 @@ class ProductFields(BaseModel):
     wholesale_price_date: Any = Field(default=None, exclude=True)
     # Set after the user has seen the duplicate-name warning and chosen to save anyway (D141).
     confirm_duplicate_name: bool = False
+
+    @field_validator(
+        "purchase_price", "retail_price", "wholesale_price", "dollar_price", mode="before"
+    )
+    @classmethod
+    def text_price(cls, value: Any) -> Any:
+        # Rolling upgrades may still have clients sending the former integer contract.
+        if type(value) is int:
+            return str(value)
+        return value.strip() or None if isinstance(value, str) else value
 
     @field_validator("code", mode="before")
     @classmethod
@@ -110,7 +124,7 @@ class ProductFields(BaseModel):
 
 class ProductCreate(ProductFields):
     name: str = Field(min_length=1, max_length=200)
-    retail_price: int = Field(ge=0, le=_MAX_AMOUNT)
+    retail_price: str = Field(min_length=1)
 
 
 class ProductUpdate(ProductFields):
@@ -129,7 +143,7 @@ def _jalali(value: date | None) -> str | None:
     return None if value is None else jalali.to_jalali(value)
 
 
-def product_out(product: Product, role: Role) -> dict[str, Any]:
+def product_out(product: Product, role: Role, *, detail: bool = True) -> dict[str, Any]:
     """Serialize a product for `role`; hidden fields are omitted, not nulled."""
     return strip_hidden(
         role,
@@ -140,6 +154,7 @@ def product_out(product: Product, role: Role) -> dict[str, Any]:
             "supplier": product.supplier,
             "purchase_price": product.purchase_price,
             "purchase_price_date": _jalali(product.purchase_price_date),
+            **({"dollar_price": product.dollar_price} if detail else {}),
             "retail_price": product.retail_price,
             "wholesale_price": product.wholesale_price,
             "image": f"/api/media/{product.image}" if product.image else None,
@@ -205,6 +220,8 @@ async def _apply(
         values["code"] = body.code or None
     if "supplier" in sent:
         values["supplier"] = body.supplier or None  # blank counts as not set
+    if "dollar_price" in sent:
+        values["dollar_price"] = body.dollar_price
 
     today = jalali.today()
     for price in PRICES:
@@ -288,6 +305,21 @@ _FOLD_FROM = "يىك" + "۰۱۲۳۴۵۶۷۸۹" + "٠١٢٣٤٥٦٧٨٩" + " ‌"
 _FOLD_TO = "ییک" + "0123456789" * 2
 
 
+def _price_column(field: str) -> ColumnElement[str]:
+    return func.regexp_replace(
+        func.translate(func.lower(getattr(Product, field)), _FOLD_FROM, _FOLD_TO),
+        "[[:space:]]",
+        "",
+        "g",
+    )
+
+
+def _numeric_match(column: ColumnElement[str], number: str) -> ColumnElement[bool]:
+    numeric = func.replace(func.replace(column, ",", ""), "٬", "")
+    canonical = func.coalesce(func.nullif(func.ltrim(numeric, "0"), ""), "0")
+    return and_(numeric.op("~")("^[0-9]+$"), canonical == (number.lstrip("0") or "0"))
+
+
 def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
     """One condition per word of `query`; a product must satisfy all of them (D21).
 
@@ -300,6 +332,7 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
     if "\x00" in query:
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_text")
     words = normalize_name(query).split()
+    normalized_number = numeric_price(query)
     name = func.replace(Product.name_normalized, " ", "")
     conditions = []
     for word in words[:_SEARCH_MAX_WORDS]:
@@ -310,13 +343,25 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
         if "code" not in hidden:
             code = func.translate(func.lower(Product.code), _FOLD_FROM, _FOLD_TO)
             matches.append(code.contains(word, autoescape=True))
-        number = word.replace(",", "").replace("٬", "")  # typed thousands separators
-        if number.isascii() and number.isdigit() and len(number) <= 15:
-            exact = tuple(f"{price}_price" for price in PRICES)
-            matches += [
-                getattr(Product, field) == int(number) for field in exact if field not in hidden
-            ]
+        number = word.replace(",", "").replace("٬", "")
+        for field in (*[f"{price}_price" for price in PRICES], "dollar_price"):
+            if field in hidden:
+                continue
+            column = _price_column(field)
+            if number.isascii() and number.isdigit():
+                matches.append(_numeric_match(column, number))
+            else:
+                matches.append(column.contains(word, autoescape=True))
         conditions.append(or_(*matches))
+    if normalized_number is not None and len(words) > 1:
+        # Keep the existing AND-per-word/name semantics, while also recognizing a
+        # whole grouped numeric price such as "۶۸ ۰۰۰".
+        numeric_matches = [
+            _numeric_match(_price_column(field), normalized_number)
+            for field in (*[f"{price}_price" for price in PRICES], "dollar_price")
+            if field not in hidden
+        ]
+        return [or_(and_(*conditions), or_(*numeric_matches))]
     return conditions
 
 
@@ -340,7 +385,7 @@ async def _page(
     products = (await session.scalars(statement.limit(limit + 1))).all()
     page = products[:limit]
     return {
-        "items": [product_out(product, role) for product in page],
+        "items": [product_out(product, role, detail=False) for product in page],
         "next_cursor": (
             f"{page[-1].updated_at.isoformat()}|{page[-1].id}" if len(products) > limit else None
         ),
@@ -467,20 +512,28 @@ async def public_products(
     }
 
 
-@router.post("/products", status_code=status.HTTP_201_CREATED)
-async def create_product(
+async def _create_record(
     body: ProductCreate, user: Writer, session: SessionDep, settings: SettingsDep
-) -> dict[str, Any]:
+) -> Product:
     await _allow_write(session)
     role = Role(user.role)
     product = Product(version=1)
+    await claim_change(session, user, settings, "created")
     # A new product has no prices yet, so every price that is sent gets a date.
     await _apply(session, product, body, role)
     session.add(product)
     await session.flush()
     _record(session, product, user, "created")
     await bale.enqueue_product_event(session, settings, "product_created", user, product)
-    result = product_out(product, role)
+    return product
+
+
+@router.post("/products", status_code=status.HTTP_201_CREATED)
+async def create_product(
+    body: ProductCreate, user: Writer, session: SessionDep, settings: SettingsDep
+) -> dict[str, Any]:
+    product = await _create_record(body, user, session, settings)
+    result = product_out(product, Role(user.role))
     await session.commit()
     return result
 
@@ -490,16 +543,16 @@ async def get_product(product_id: int, user: Reader, session: SessionDep) -> dic
     return product_out(await _get_product(session, product_id), Role(user.role))
 
 
-@router.patch("/products/{product_id}")
-async def update_product(
+async def _update_record(
     product_id: int,
     body: ProductUpdate,
     user: Writer,
     session: SessionDep,
     settings: SettingsDep,
-) -> dict[str, Any]:
+) -> Product:
     await _allow_write(session)
     role = Role(user.role)
+    await claim_change(session, user, settings, "updated")
     product = await _get_product(session, product_id, lock=True)
     if product.version != body.version:
         raise api_error(status.HTTP_409_CONFLICT, "version_conflict")
@@ -512,7 +565,15 @@ async def update_product(
         await bale.enqueue_product_event(
             session, settings, "product_updated", user, product, changes
         )
-    result = product_out(product, role)
+    return product
+
+
+@router.patch("/products/{product_id}")
+async def update_product(
+    product_id: int, body: ProductUpdate, user: Writer, session: SessionDep, settings: SettingsDep
+) -> dict[str, Any]:
+    product = await _update_record(product_id, body, user, session, settings)
+    result = product_out(product, Role(user.role))
     await session.commit()
     return result
 
@@ -523,11 +584,75 @@ async def delete_product(
 ) -> None:
     """Soft delete (D139): the row, image file, and history stay; only the CLI restores."""
     await _allow_write(session)
+    await claim_change(session, user, settings, "deleted")
     product = await _get_product(session, product_id, lock=True)
     product.deleted_at = product.updated_at = now_utc()
     _record(session, product, user, "deleted")
     await bale.enqueue_product_event(session, settings, "product_deleted", user, product)
     await session.commit()
+
+
+class ProductSave(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    product_id: int | None = None
+    fields: dict[str, Any]
+    remove_image: bool = False
+
+
+@router.post("/products/save")
+async def save_with_image(
+    payload: Annotated[str, Form()],
+    user: Writer,
+    session: SessionDep,
+    settings: SettingsDep,
+    _guard: ImageGuard,
+    image: Annotated[UploadFile | None, File()] = None,
+) -> dict[str, Any]:
+    """One form save, one transaction and one Staff event, including its image."""
+    try:
+        command = ProductSave.model_validate_json(payload)
+        body = (
+            ProductCreate.model_validate(command.fields)
+            if command.product_id is None
+            else ProductUpdate.model_validate(command.fields)
+        )
+    except ValidationError:
+        raise api_error(422, "invalid_request") from None
+    if image is not None and command.remove_image:
+        raise api_error(422, "invalid_request")
+    if isinstance(body, ProductCreate):
+        product = await _create_record(body, user, session, settings)
+    else:
+        assert command.product_id is not None
+        product = await _update_record(command.product_id, body, user, session, settings)
+    previous = product.image
+    created_file: str | None = None
+    commit_started = False
+    media_dir = Path(settings.media_dir)
+    try:
+        if image is not None:
+            data = await image.read(MAX_IMAGE_BYTES + 1)
+            if len(data) > MAX_IMAGE_BYTES:
+                raise api_error(413, "image_too_large")
+            try:
+                created_file = await run_in_threadpool(save_image, data, media_dir)
+            except InvalidImageError:
+                raise api_error(422, "invalid_image") from None
+            await _set_image(
+                session, settings, product, user, created_file, media_dir, commit=False
+            )
+        elif command.remove_image and previous:
+            await _set_image(session, settings, product, user, None, media_dir, commit=False)
+        result = product_out(product, Role(user.role))
+        commit_started = True
+        await session.commit()
+    except BaseException:
+        if created_file and not commit_started:
+            await run_in_threadpool(remove_image, created_file, media_dir)
+        raise
+    if previous and product.image != previous:
+        await _cleanup_previous_image(previous, media_dir)
+    return result
 
 
 async def _read_image(request: Request) -> bytes:
@@ -544,6 +669,14 @@ async def _read_image(request: Request) -> bytes:
     return bytes(data)
 
 
+async def _cleanup_previous_image(previous: str, media_dir: Path) -> None:
+    try:
+        await run_in_threadpool(remove_image, previous, media_dir)
+    except OSError:
+        # A committed save stays successful; preserve files for later reconciliation.
+        logger.warning("Previous image cleanup deferred")
+
+
 async def _set_image(
     session: AsyncSession,
     settings: Settings,
@@ -551,6 +684,8 @@ async def _set_image(
     user: User,
     filename: str | None,
     media_dir: Path,
+    *,
+    commit: bool = True,
 ) -> None:
     previous = product.image
     product.image = filename
@@ -559,10 +694,11 @@ async def _set_image(
     await bale.enqueue_product_event(
         session, settings, "product_updated", user, product, [("image", previous, filename)]
     )
-    await session.commit()
-    if previous:
+    if commit:
+        await session.commit()
+    if previous and commit:
         # The replaced file is no longer referenced by any product; history keeps its name.
-        await run_in_threadpool(remove_image, previous, media_dir)
+        await _cleanup_previous_image(previous, media_dir)
 
 
 @router.put("/products/{product_id}/image")
@@ -576,6 +712,7 @@ async def upload_image(
 ) -> dict[str, Any]:
     """The request body is the image file itself (JPEG, PNG, or WebP, at most 5 MB)."""
     await _allow_write(session)
+    await claim_change(session, user, settings, "image")
     data = await _read_image(request)
     product = await _get_product(session, product_id, lock=True)
     media_dir = Path(settings.media_dir)
@@ -583,7 +720,17 @@ async def upload_image(
         filename = await run_in_threadpool(save_image, data, media_dir)
     except InvalidImageError:
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_image") from None
-    await _set_image(session, settings, product, user, filename, media_dir)
+    previous = product.image
+    try:
+        await _set_image(session, settings, product, user, filename, media_dir, commit=False)
+    except BaseException:
+        # A failed transaction must leave neither a quota event nor an orphan upload.
+        await run_in_threadpool(remove_image, filename, media_dir)
+        raise
+    # Do not delete the new file after an uncertain connection failure during COMMIT.
+    await session.commit()
+    if previous:
+        await _cleanup_previous_image(previous, media_dir)
     return product_out(product, Role(user.role))
 
 
@@ -596,9 +743,12 @@ async def delete_image(
     _guard: ImageGuard,
 ) -> dict[str, Any]:
     await _allow_write(session)
+    await claim_change(session, user, settings, "image")
     product = await _get_product(session, product_id, lock=True)
     if product.image:
         await _set_image(session, settings, product, user, None, Path(settings.media_dir))
+    else:
+        await session.commit()
     return product_out(product, Role(user.role))
 
 

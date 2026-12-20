@@ -6,7 +6,6 @@ import { BACKUP_IN_PROGRESS_MESSAGE, errorDetail } from '../api'
 import { useAuth } from '../auth-context'
 import { DateField } from '../components/DateField'
 import { OfflineBanner } from '../components/OfflineBanner'
-import { faPrice, onlyDigits } from '../format'
 import { todayJalali } from '../jalali'
 import { incompleteProductsPath } from '../navigation'
 import {
@@ -15,6 +14,7 @@ import {
   PRODUCTS_KEY,
   removeImage,
   saveProduct,
+  saveProductWithImage,
   uploadImage,
   useProduct,
   type Price,
@@ -23,28 +23,26 @@ import {
 } from '../products'
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
-const MAX_DIGITS = 15
 
 const saveErrors: Record<string, string> = {
   backup_in_progress: BACKUP_IN_PROGRESS_MESSAGE,
   invalid_date: 'تاریخ واردشده معتبر نیست.',
+  invalid_image: 'تصویر باید JPEG، PNG یا WebP معتبر باشد.',
+  image_too_large: 'حجم تصویر بیش از ۵ مگابایت است.',
   future_date: 'تاریخ قیمت نمی‌تواند در آینده باشد.',
   product_not_found: 'این محصول حذف شده است و دیگر قابل ویرایش نیست.',
   network_error: 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.',
+  staff_daily_limit:
+    'سقف تغییرات روزانه محصولات برای کاربران عادی تکمیل شده است. فردا دوباره تلاش کنید.',
 }
 
 interface PriceState {
-  /** Latin digits, or empty when the price is not entered. */
+  /** Raw price text, or empty when the price is not entered. */
   amount: string
 }
 
-function toAmount(digits: string): number | null {
-  return digits === '' ? null : Number(digits)
-}
-
-function cleanDigits(typed: string): string {
-  const digits = onlyDigits(typed).slice(0, MAX_DIGITS)
-  return digits === '' ? '' : String(Number(digits)) // no leading zeros
+function toAmount(text: string): string | null {
+  return text.trim() || null
 }
 
 /** True when the form was opened from the Incomplete Products list, which it then returns to (D160). */
@@ -102,6 +100,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
   const [name, setName] = useState(product?.name ?? '')
   const [code, setCode] = useState(product?.code ?? '')
   const [supplier, setSupplier] = useState(product?.supplier ?? '')
+  const [dollarPrice, setDollarPrice] = useState(product?.dollar_price ?? '')
   const [prices, setPrices] = useState(
     () =>
       Object.fromEntries(
@@ -134,7 +133,8 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
 
   function dateOfPurchase(): string {
     if (dateTouched) return purchaseDate
-    return toAmount(prices.purchase.amount) === (product?.purchase_price ?? null)
+    return toAmount(prices.purchase.amount) ===
+      (product?.purchase_price == null ? null : String(product.purchase_price))
       ? purchaseDate
       : today
   }
@@ -162,7 +162,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
     const trimmedName = name.trim()
     const found: Record<string, string> = {}
     if (!trimmedName) found.name = 'نام محصول را وارد کنید.'
-    if (prices.retail.amount === '') found.retail_price = 'قیمت تک را وارد کنید.'
+    if (!prices.retail.amount.trim()) found.retail_price = 'قیمت تک را وارد کنید.'
     setErrors(found)
     setProblem(null)
     if (Object.keys(found).length > 0) return
@@ -175,9 +175,13 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
     if (sees('supplier') && (supplier.trim() || null) !== (product?.supplier ?? null)) {
       changes.supplier = supplier.trim() || null
     }
+    if (sees('dollar_price') && (dollarPrice.trim() || null) !== (product?.dollar_price ?? null)) {
+      changes.dollar_price = dollarPrice.trim() || null
+    }
     for (const price of PRICES) {
       const amount = toAmount(prices[price].amount)
-      if (amount !== (product?.[`${price}_price`] ?? null)) changes[`${price}_price`] = amount
+      const current = product?.[`${price}_price`]
+      if (amount !== (current == null ? null : String(current))) changes[`${price}_price`] = amount
       // Without a picked date the server dates a changed price today.
       if (price === 'purchase' && dateTouched && amount !== null) {
         changes.purchase_price_date = purchaseDate
@@ -187,15 +191,24 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
 
     setBusy(true)
     let saved = product
+    const atomic = (!product || Object.keys(changes).length > 0) && (file !== null || imageRemoved)
     try {
       if (!product || Object.keys(changes).length > 0) {
-        saved = await saveProduct(product, changes as ProductChanges)
+        saved = atomic
+          ? await saveProductWithImage(product, changes as ProductChanges, file, imageRemoved)
+          : await saveProduct(product, changes as ProductChanges)
       }
     } catch (error) {
-      const { code: errorCode } = errorDetail(error)
+      const { code: errorCode, message } = errorDetail(error)
       if (errorCode === 'duplicate_name') setProblem('duplicate')
       else if (errorCode === 'version_conflict') setProblem('conflict')
-      else setErrors({ form: saveErrors[errorCode] ?? 'ذخیره انجام نشد. دوباره تلاش کنید.' })
+      else
+        setErrors({
+          form:
+            errorCode === 'staff_daily_limit' && message
+              ? message
+              : (saveErrors[errorCode] ?? 'ذخیره انجام نشد. دوباره تلاش کنید.'),
+        })
       setBusy(false)
       return
     }
@@ -205,9 +218,15 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
     let imageFailed = false
     let imageBusy = false
     try {
-      if (file) await uploadImage(saved.id, file)
-      else if (imageRemoved && product?.image) await removeImage(saved.id)
+      if (!atomic && file) await uploadImage(saved.id, file)
+      else if (!atomic && imageRemoved && product?.image) await removeImage(saved.id)
     } catch (error) {
+      const detail = errorDetail(error)
+      if (detail.code === 'staff_daily_limit') {
+        setErrors({ form: detail.message ?? saveErrors.staff_daily_limit! })
+        setBusy(false)
+        return
+      }
       imageFailed = true
       imageBusy = errorDetail(error).code === 'backup_in_progress'
     }
@@ -291,10 +310,10 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
               </label>
               <input
                 id={`${price}_price`}
-                inputMode="numeric"
+                type="text"
                 required={price === 'retail'}
-                value={prices[price].amount === '' ? '' : faPrice(Number(prices[price].amount))}
-                onChange={(event) => setPrice(price, { amount: cleanDigits(event.target.value) })}
+                value={prices[price].amount}
+                onChange={(event) => setPrice(price, { amount: event.target.value })}
                 className="field-input"
                 {...invalid(`${price}_price`)}
               />
@@ -316,6 +335,20 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
                 />
               </div>
             )}
+            {price === 'purchase' && sees('dollar_price') ? (
+              <div>
+                <label htmlFor="dollar_price" className="field-label">
+                  قیمت دلاری – اختیاری
+                </label>
+                <input
+                  id="dollar_price"
+                  type="text"
+                  value={dollarPrice}
+                  onChange={(event) => setDollarPrice(event.target.value)}
+                  className="field-input"
+                />
+              </div>
+            ) : null}
           </fieldset>
         ))}
 

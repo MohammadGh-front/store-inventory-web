@@ -9,6 +9,7 @@ export const api = axios.create({
 
 export interface ApiErrorDetail {
   code: string
+  message?: string
   retry_after_minutes?: number
   problems?: string[]
 }

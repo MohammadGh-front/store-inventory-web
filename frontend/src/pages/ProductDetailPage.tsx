@@ -23,6 +23,7 @@ const fieldLabels: Record<string, string> = {
   name: 'نام',
   code: 'کد',
   supplier: 'تأمین‌کننده',
+  dollar_price: 'قیمت دلاری',
   image: 'تصویر',
   ...Object.fromEntries(PRICES.map((price) => [`${price}_price`, priceLabels[price]])),
   purchase_price_date: 'تاریخ قیمت خرید',
@@ -30,7 +31,7 @@ const fieldLabels: Record<string, string> = {
 
 function historyValue(field: string, value: string | null): string {
   if (value === null) return EMPTY
-  if (field.endsWith('_price')) return faPrice(Number(value))
+  if (field.endsWith('_price')) return faPrice(value)
   if (field.endsWith('_date')) return faDate(value)
   return value
 }
@@ -90,9 +91,12 @@ export function ProductDetailPage() {
       // Someone else already deleted it: the outcome the user wanted.
       if (errorDetail(error).code !== 'product_not_found') {
         setDeleteFailed(
-          errorDetail(error).code === 'backup_in_progress'
-            ? BACKUP_IN_PROGRESS_MESSAGE
-            : 'حذف انجام نشد. دوباره تلاش کنید.',
+          errorDetail(error).code === 'staff_daily_limit'
+            ? (errorDetail(error).message ??
+                'سقف تغییرات روزانه محصولات تکمیل شده است. فردا دوباره تلاش کنید.')
+            : errorDetail(error).code === 'backup_in_progress'
+              ? BACKUP_IN_PROGRESS_MESSAGE
+              : 'حذف انجام نشد. دوباره تلاش کنید.',
         )
         setDeleting(false)
         return
@@ -145,6 +149,14 @@ export function ProductDetailPage() {
 
         <div className="min-w-0">
           <dl className={`${card} divide-y divide-slate-200 dark:divide-text-dark/15`}>
+            {sees('dollar_price') ? (
+              <div className="flex items-center justify-between gap-4 px-5 py-4">
+                <dt className="text-sm text-slate-600 dark:text-text-dark">قیمت دلاری</dt>
+                <dd className="min-w-0 flex-1 text-end text-sm font-bold [overflow-wrap:anywhere]">
+                  {faPrice(product.dollar_price)}
+                </dd>
+              </div>
+            ) : null}
             {/* Code and Supplier exist only for accounts that may see them. */}
             {sees('code') ? (
               <div className="flex items-center justify-between gap-4 px-5 py-4">
@@ -168,8 +180,10 @@ export function ProductDetailPage() {
             ) : null}
             {PRICES.map((price) => (
               <div key={price} className="flex items-center justify-between gap-4 px-5 py-4">
-                <dt className="text-sm text-slate-600 dark:text-text-dark">{priceLabels[price]}</dt>
-                <dd className="text-end">
+                <dt className="shrink-0 text-sm text-slate-600 dark:text-text-dark">
+                  {priceLabels[price]}
+                </dt>
+                <dd className="min-w-0 flex-1 text-end [overflow-wrap:anywhere]">
                   <span className="block text-sm font-bold">
                     {faPrice(product[`${price}_price`])}
                   </span>
@@ -254,7 +268,7 @@ export function ProductDetailPage() {
                 )
                 .map((entry) => (
                   <li key={entry.id} className="px-5 py-3">
-                    <p className="text-sm leading-7">{describe(entry)}</p>
+                    <p className="text-sm leading-7 [overflow-wrap:anywhere]">{describe(entry)}</p>
                     <p className="text-xs leading-6 text-slate-600 dark:text-text-dark">
                       {entry.actor ?? 'توسعه‌دهنده'} · {faDateTime(entry.created_at)}
                     </p>

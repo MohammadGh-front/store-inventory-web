@@ -34,7 +34,7 @@ async def seed() -> None:
         async with async_sessionmaker(engine)() as session:
             if await session.scalar(select(User.id).limit(1)) is not None:
                 return
-            for role in ("developer", "admin", "staff"):
+            for role in ("developer", "super_admin", "admin", "staff"):
                 session.add(
                     User(
                         username=f"e2e-{role}",
@@ -51,11 +51,12 @@ async def seed() -> None:
                     name_normalized=normalize_name("شیر کم چرب آزمایشی"),
                     code="987654321",
                     supplier="تأمین‌کننده محرمانه",
-                    purchase_price=10000,
+                    purchase_price="10000",
+                    dollar_price="PRIVATE-USD",
                     purchase_price_date=date(2026, 1, 1),
-                    retail_price=20000,
+                    retail_price="20000",
                     retail_price_date=date(2026, 1, 1),
-                    wholesale_price=18000,
+                    wholesale_price="18000",
                     wholesale_price_date=date(2026, 1, 1),
                 )
             )
@@ -67,7 +68,7 @@ async def seed() -> None:
 
 async def fake_bale(token: str, chat_id: str, message: str) -> None:
     # Fail closed if a protected value ever reaches the external boundary.
-    if "987654321" in message or "تأمین‌کننده محرمانه" in message:
+    if "987654321" in message or "تأمین‌کننده محرمانه" in message or "PRIVATE-USD" in message:
         raise AssertionError("Sensitive data in Bale payload")
 
 

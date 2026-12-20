@@ -4,12 +4,12 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.security import hash_token, new_refresh_token, normalize_username, now_utc
-from app.models import RefreshSession, SecurityEvent, User
+from app.models import ProductHistory, RefreshSession, SecurityEvent, StaffProductChangeEvent, User
 
 
 def record_event(
@@ -46,6 +46,26 @@ async def revoke_sessions(
     if keep is not None:
         statement = statement.where(RefreshSession.id != keep)
     await session.execute(statement)
+
+
+async def account_has_history(session: AsyncSession, user: User) -> bool:
+    """Audit records survive account removal; users with owned history are retained."""
+    return bool(
+        await session.scalar(
+            select(
+                or_(
+                    exists().where(ProductHistory.actor_id == user.id),
+                    exists().where(
+                        or_(
+                            SecurityEvent.user_id == user.id,
+                            SecurityEvent.username == user.username,
+                        )
+                    ),
+                    exists().where(StaffProductChangeEvent.user_id == user.id),
+                )
+            )
+        )
+    )
 
 
 async def start_session(

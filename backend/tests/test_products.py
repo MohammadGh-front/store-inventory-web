@@ -71,9 +71,10 @@ def test_create_and_read_follow_the_role(client: TestClient, db: Database) -> No
         "name": NAME,
         "code": SECRET_CODE,
         "supplier": SECRET_SUPPLIER,
-        "purchase_price": 40000,
+        "purchase_price": "40000",
+        "dollar_price": None,
         "purchase_price_date": today(),
-        "retail_price": 52000,
+        "retail_price": "52000",
         "wholesale_price": None,  # optional prices stay empty, with no date (D140)
         "image": None,
         "version": 1,
@@ -90,7 +91,7 @@ def test_create_and_read_follow_the_role(client: TestClient, db: Database) -> No
     seen = client.get(f"{PRODUCTS}/1").json()
     assert "code" not in seen
     assert "supplier" not in seen
-    assert seen["purchase_price"] == 40000  # D93
+    assert seen["purchase_price"] == "40000"  # D93
     assert client.get(f"{PRODUCTS}/999").status_code == 404
 
 
@@ -165,8 +166,9 @@ def test_only_purchase_price_has_an_active_date(client: TestClient, db: Database
     purchased = patch(client, 1, version=4, purchase_price=25).json()
     assert purchased["purchase_price_date"] == today()
     assert purchased["version"] == 5
-    for invalid in ({"retail_price": -1}, {"retail_price": None}, {"name": " "}, {"stock": 3}):
-        body = {"name": "x", "retail_price": 5, **invalid}
+    invalid: dict[str, Any]
+    for invalid in ({"retail_price": {}}, {"retail_price": None}, {"name": " "}, {"stock": 3}):
+        body: dict[str, Any] = {"name": "x", "retail_price": 5, **invalid}
         assert client.post(PRODUCTS, json=body).status_code == 422, invalid
 
 
@@ -228,7 +230,7 @@ def test_a_stale_save_is_refused(client: TestClient, db: Database) -> None:
     stale = patch(client, 1, version=1, retail_price=70000)
     assert stale.status_code == 409
     assert stale.json() == {"detail": {"code": "version_conflict"}}
-    assert client.get(f"{PRODUCTS}/1").json()["retail_price"] == 60000
+    assert client.get(f"{PRODUCTS}/1").json()["retail_price"] == "60000"
 
     # Saving without changing anything is not an edit.
     assert patch(client, 1, version=2, retail_price=60000).json()["version"] == 2

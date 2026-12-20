@@ -1,5 +1,7 @@
 # store-inventory-web
 
+> **Next feature batch (D235–D243):** implemented on `feat/staff-limits-text-prices-user-management` from latest main: Staff daily limits, text prices and hidden dollar price, public catalog voice/view modes, compact Settings and Super Admin account management. Local checks pass: 169 backend tests, 125 frontend tests and all 79 browser cases across local runs. Latest PR CI and owner review remain required. **Do not merge or deploy before owner approval.** Production account promotion is a future approved-deployment migration/CLI step, not an action performed now. D242 confirms one count per form save including its image, and one per standalone image change.
+
 A responsive, server-hosted store inventory management system with role-based access control, built with React and FastAPI.
 
 > **Inventory follow-up (D231–D234):** camera/gallery selection, prepared QR downloads, free-text Code and purchase-only price dates are implemented on `fix/product-camera-qr-fields` from latest `main`. Local checks pass: 150 backend tests, 114 frontend tests, lint, formatting, types and build. The 67-case browser suite is enforced by PR CI; consult the latest PR checks for its delivery result. PR review and green CI are required. No merge, production migration or deployment is authorized by this request; the recorded production release below is unchanged.
@@ -41,7 +43,7 @@ It runs **on a server** and is used through a browser on desktop, tablet, and mo
 
 - **Users:** Persian-speaking retail staff and managers of a **single central store/warehouse** (no branches or multiple warehouses).
 - **Language/locale:** Persian only (`fa`), right-to-left, Jalali calendar, Vazirmatn font.
-- **Currency:** all prices are integers in **Toman (تومان)**.
+- **Prices:** trimmed free text; numeric Toman values keep Persian grouping on display (D237). A separate private dollar-price text field is available to privileged roles.
 - **Core value:** fast, accurate product and price management with strict field-level confidentiality for sensitive data (Code, Supplier), dependable server-side backups, and a compact mobile experience.
 
 ## 2. Reference project notes
@@ -71,17 +73,18 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 
 ## 3. Requirements
 
-**Current role policy (D218–D219):** Developer is a distinct highest-privilege account. Backups, S3, system status/actions and the new panel are Developer-only; Admin retains product/catalog/Bale management. This supersedes older Admin-backup wording below and in historical decisions.
+**Current feature policy (D235–D242, pending review/deployment):** Developer is highest privilege; Super Admin adds Admin/Staff account management to ordinary Admin permissions. Backups/S3/system operations and `/developer` remain Developer-only. Staff has a per-account 30/day change budget; privileged roles are unlimited. Prices are trimmed text, and private dollar prices follow Code/Supplier privacy. This supersedes historical numeric-price, CLI-only account management and text-only guest-search wording below.
 
 ### 3.1 Functional
 
 1. **Authentication:** username/password login with JWT in secure httpOnly cookies; logout clears tokens. Developer-managed password reset; logged-in users can change their own password.
 2. **Roles:**
-   - **Developer:** highest distinct account role; full product access plus the concealed `/developer` panel, backups/S3, system operations, recovery, security events and account overview. Account mutations remain owner CLI operations.
+   - **Super Admin:** Admin permissions plus confirmed/audited creation/deletion of Admin and Staff accounts. No Developer panel, backups/S3 or maintenance access.
+   - **Developer:** highest distinct account role; includes Super Admin account management and full product access plus the concealed `/developer` panel, backups/S3, system operations, recovery and security events. Broader role/password lifecycle operations remain owner CLI operations.
    - **Admin (Manager):** full product access including Code and Supplier, Catalog/Bale settings, the real inventory dashboard and Incomplete Products. No backup/S3, system-maintenance or Developer-panel access.
-   - **Staff:** view, add, edit, and delete products. **Never** sees or edits Code or Supplier.
-   - **Guest:** unauthenticated, read-only public catalog. No session or token. Code and Supplier are never public.
-3. **Products:** create, read, update, and delete; optional single image; three non-negative integer prices in Toman. Only Purchase Price has a Jalali date (D234). Admin/Developer and Staff can view/edit/search/export all prices and the purchase date; Guest sees only retail and wholesale prices. Entering/changing Purchase Price defaults its date to today, with an editable historical date and rejection of future dates. Removing Purchase Price clears its date. The backend normalizes Jalali input to Gregorian `YYYY-MM-DD`. Legacy retail/wholesale date columns and history remain stored, but are ignored on input and omitted from responses, visible history, exports and new notifications.
+   - **Staff:** view, add, edit, and delete products within the daily budget. **Never** sees or edits Code, Supplier or dollar price.
+   - **Guest:** unauthenticated, read-only public catalog. No session or token. Code, Supplier and dollar price are never public.
+3. **Products:** create/read/edit/soft-delete with an optional image and trimmed text purchase/retail/wholesale prices. Retail is required; optional blanks become NULL. Privileged roles also see/edit private dollar price in forms/detail, never product lists. Staff never receives that field. Numeric-looking text retains grouped display/exact normalized search; other text remains literal, including safe text Excel cells. Only Purchase Price has an active Jalali date: default today when changed, allow historical override, reject future dates and clear with empty Purchase Price. Legacy sale-date columns/history remain stored and inactive (D234, D236–D237).
 4. **Field-level confidentiality (Code, Supplier):** hidden from Staff **everywhere** and never exposed to Guest:
    - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and a Staff request that sends them is rejected as a whole (D126).
    - UI: no columns, inputs, filters, or placeholders.
@@ -91,19 +94,19 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
    - Change history: changes to Code or Supplier are filtered out of Staff's view.
 5. **Incomplete Products (Admin page):** lists every product whose Code **or** Supplier is NULL/empty. Admin opens a product, fills in the missing fields, and saves. It then disappears from the list automatically (computed by query, no manual flag).
 6. **Search:** one word or several. Each word is a partial (substring) match, so «عس» finds «عسلی»; with several words, every word must match, so «شیر کم» finds «شیر کم چرب». An empty query browses the list. The frontend ignores input shorter than two trimmed characters: no request, no message, and the full list stays (D209). Applies to product lists, catalog, and filtered Excel export (D208, superseding D200). Multi-word queries (e.g. «شیر کم چرب»). Every keyword must match. Persian/Arabic character and digit normalization.
-7. **Voice search:** a microphone button uses the Web Speech API (`fa-IR`) for authenticated Admin/Staff product search. Guest catalog supports multi-word text search only; no voice search.
+7. **Voice search:** authenticated products and public catalog use browser Web Speech recognition (`fa-IR`) on supported secure origins; Persian permission/network errors, immediate recognized-text search and the minimum-two-character rule apply. Audio never goes to this application server (D238).
 8. **Excel export:** role-aware columns (see item 4).
 9. **Change history:** an audit trail of product changes (who, when, what), role-filtered. Admin and Staff can view price-change history, including Purchase Price; Code and Supplier history is Admin-only.
 10. **Bale notifications:** on product add/edit/delete and critical alerts (scheduled backup failure, critically low backup disk, or exhausted S3 upload retries). Admin-only configuration. If not configured, skip delivery gracefully; never send successful-backup notifications.
 11. **Server-side backups:** daily encrypted archives contain a compressed PostgreSQL dump and all product images. Only Developer can list, trigger, download, delete or restore backups and configure schedule, retention or S3. Confirmed/re-authenticated recovery supports local, offsite-only and safety sources; deletion keeps local/S3 outcomes visible and retryable. Protected pre-restore/pre-deploy archives require stability confirmation and minimum retention.
 12. **Settings:** security configuration is Developer-only (environment variables/backend configuration). Admin UI settings are limited to Bale configuration and optional catalog visibility. Backup schedule/retention and S3-compatible offsite credentials are Developer-only. S3 credentials must be protected and never displayed in full after saving.
-13. **User accounts:** only the Developer can create/deactivate accounts, change roles, or reset passwords through a server-side CLI. Logged-in users can change their own password after entering the current password.
+13. **User accounts:** Super Admin/Developer can create/delete Admin and Staff in `/users`, with temporary-password policy and audit-aware deactivation. Protected roles/self cannot be managed there. Developer root CLI retains broader lifecycle/role/password operations; CLI hard deletion also refuses accounts with audit history. Logged-in users can change their own password after entering the current password (D241).
 14. **Product images:** accept JPEG/JPG, PNG, and WebP uploads up to 5 MB. Pillow resizes/compresses to a maximum 1080×1080 (WebP preferred). Use a generated UUID filename, never the client filename. One optional image per product; show a placeholder when absent.
 15. **Guest catalog API:** `/api/public/products` returns exactly `id`, `name`, `image`, `retail_price`, and `wholesale_price`. Omit Code, Supplier, purchase price/date, retail/wholesale dates, history, and timestamps. Do not return additional fields.
 16. **Audit history:** record actor, timestamp, field name, old value, and new value for product changes. Admin sees complete history; Staff sees name, all price, and other non-sensitive changes, with Code/Supplier entries omitted entirely. Guest has no history access. Keep history indefinitely and show it on the product detail page.
 17. **Excel:** generate `.xlsx` with Persian headers, right-to-left worksheet, Jalali dates as strings, and Toman prices formatted with thousands separators. Admin/Developer and Staff exports include all three prices and only the purchase date; Staff export omits only Code and Supplier. Export the current search/filter results.
 18. **Incomplete Products API:** provide an Admin-only endpoint to fetch products with NULL/empty Code or Supplier; Admin page uses this endpoint.
-19. **Price display:** show Toman prices with thousands separators in the UI and Excel; store integer values in PostgreSQL. Reject negative prices.
+19. **Price display:** persist trimmed price text. Group normalized digit-only values in Persian without precision loss; show other strings verbatim. Export short safe numeric values as numbers and arbitrary/long/formula-like strings as literal text. Negative/sign/symbol input is text and is accepted (D237).
 
 ### 3.2 Non-functional (non-negotiable)
 
@@ -324,11 +327,12 @@ CI runs the same commands in an **E2E and Accessibility** job with a 20-minute c
 | `name` | text | **Required**, trimmed, non-empty | All |
 | `code` | text | Optional (blank becomes NULL), letters/digits/symbols and leading zeros preserved, duplicates allowed | Admin, Developer |
 | `supplier` | text | Optional (NULL allowed), free text | **Admin only** |
-| `purchase_price` | integer (Toman) | Optional (NULL allowed, D140), ≥ 0 | Admin, Staff |
+| `purchase_price` | text | Optional; trimmed input preserved, blank becomes NULL | Admin, Super Admin, Developer, Staff |
 | `purchase_price_date` | Jalali date | NULL while the price is empty; updated only when `purchase_price` changes | Admin, Staff |
-| `retail_price` | integer (Toman) | **Required**, ≥ 0 | All |
+| `dollar_price` | text | Optional; no product-list or shared-message display | Admin, Super Admin, Developer only |
+| `retail_price` | text | **Required**, trimmed non-empty input preserved | All |
 | `retail_price_date` | nullable date (legacy) | Stored old values preserved, never updated or returned | Internal only |
-| `wholesale_price` | integer (Toman) | Optional (NULL allowed, D140), ≥ 0 | All |
+| `wholesale_price` | text | Optional; trimmed input preserved, blank becomes NULL | All |
 | `wholesale_price_date` | nullable date (legacy) | Stored old values preserved, never updated or returned | Internal only |
 | `deleted_at` | timestamp | NULL for live products; set when a product is deleted (soft delete, D139) | Never returned |
 | `image` | path/URL | Optional | All |
@@ -337,7 +341,7 @@ CI runs the same commands in an **E2E and Accessibility** job with a 20-minute c
 Rules:
 - When Staff creates a product, `code` and `supplier` are stored as NULL with no validation errors.
 - "Incomplete" = `code IS NULL OR trim(code) = '' OR supplier IS NULL OR trim(supplier) = ''`.
-- Prices are stored as non-negative integers in Toman. UI/export uses thousands separators; database values remain integers.
+- Prices store trimmed text exactly. Numeric text is normalized only for search/display; long numeric text avoids JS/Excel precision loss. Non-numeric/formula-like Excel values remain literal strings. Price and role migrations preserve historical/soft-deleted rows and refuse lossy downgrades.
 - Only the retail price is required. An empty purchase or wholesale price is stored as NULL with a NULL date and shown as «—» everywhere, including the public catalog; its date is set when the price is first entered (D140).
 - Deleting a product is a soft delete: `deleted_at` is set, and the record, image, and history are kept. Every normal query (lists, detail, public catalog, search, export, incomplete products) excludes deleted products through one shared filter; only the Developer restore path reads them (D139).
 - Product names need not be unique. On create and on rename, the form warns when another live product has the same name (compared in a normalized form) and lets the user save anyway (D141).
@@ -364,7 +368,7 @@ Rules:
 - **Quick add:** Admin and Staff get a floating `+` button at bottom-left above the bottom navigation.
 - **Staff/Admin mobile product list:** no images. Each RTL row shows bold product name; purchase, retail, and wholesale prices with Persian labels and Toman formatting; an Admin-only Code badge if available; and a View Details eye/chevron on the far left. Do not make the entire row clickable.
 - **Product details:** full page with image, name, and all three prices and only the purchase date for Admin/Developer and Staff. Code and Supplier are Admin-only. Users may edit only fields they are authorized to edit.
-- **Guest catalog (`/catalog`):** no navigation bars, side menus, or Admin links. Sticky multi-word text search and a two-column mobile card grid with image, name, retail price, and wholesale price. No voice search. The Admin can download a high-resolution PNG or SVG QR code linking to `http://<server-ip>/catalog`.
+- **Guest catalog (`/catalog`):** public hero/search with no account navigation; secure-context voice search and persistent card/list view selection, responsive images/names/public prices. Catalog visibility, alphabetical order and pagination remain server-controlled. Admin can download the QR code for the configured public URL (D238–D239).
 - **Add/edit on mobile:** full-screen modal/slide-up page, sticky header with close/back and Persian title, vertically stacked fields with at least 48px height, Jalali date picker in a touch-friendly overlay, native camera/gallery image selection, inline field errors, and a sticky Save button. Both roles see and edit Name, Purchase Price/date, Retail Price, Wholesale Price, and Image; only Admin sees Code and Supplier.
 - **Keyboard handling:** account for safe-area insets, keep Save accessible when the keyboard opens, and scroll focused fields into view.
 - **Loading and network:** use skeleton placeholders instead of blank/spinner-only states. On mobile product lists, pull-to-refresh refetches current data. Show a persistent Persian offline banner while disconnected and recover automatically when connectivity returns.
@@ -401,7 +405,7 @@ Rules:
 > These policies **will change over time**. Keep them configurable, centralized, and documented here.
 
 - **Authentication:** JWT-based login in secure httpOnly cookies. Access token lifetime is 15 minutes; persistent refresh token lifetime is 7 days. Closing the browser does not log the user out before refresh expiry; explicit logout clears both tokens. Passwords are hashed with Argon2id.
-- **Authorization (RBAC):** roles `developer`, `admin`, `staff`, and unauthenticated `guest`. Developer is distinct and highest privilege; other roles receive 404 for Developer/backup endpoints. Permissions are defined in a single extensible policy map (role → allowed actions), not inline `if role == ...` checks. Guest has public read-only catalog access, with no session or token. Keep the model extensible for a future Read-Only Viewer.
+- **Authorization (RBAC):** roles `developer`, `super_admin`, `admin`, `staff`, and unauthenticated `guest`. Developer is distinct and highest privilege; other roles receive 404 for Developer/backup endpoints. Permissions are defined in a single extensible policy map (role → allowed actions), not inline `if role == ...` checks. Guest has public read-only catalog access, with no session or token. Keep the model extensible for a future Read-Only Viewer.
 - **Field-level security:** one policy definition (role → hidden fields) drives:
   1. response serialization (fields omitted),
   2. input validation (a Staff write to a hidden field rejects the whole request, D126),
@@ -437,7 +441,7 @@ Rules:
 | `deleted-products` | List deleted products with their id and deletion time (D139) |
 | `restore-product <id>` | Bring a deleted product back; recorded in its history |
 
-**API error codes:** endpoints return `{"detail": {"code": ...}}` with a stable code. Auth: `invalid_credentials`, `account_locked` with `retry_after_minutes`, `not_authenticated`, `forbidden`, `password_change_required`, `weak_password` with `problems`, `invalid_current_password`, `csrf_failed`. Products: `product_not_found`, `hidden_field_write` with `fields`, `duplicate_name`, `version_conflict`, `retail_price_required`, `name_required`, `invalid_date` / `future_date` / `date_without_price` with `field`, `invalid_image`, `image_too_large`, `invalid_cursor`. The frontend maps codes to Persian messages; the API returns no user-facing text.
+**API error codes:** endpoints return `{"detail": {"code": ...}}` with a stable code. Auth: `invalid_credentials`, `account_locked` with `retry_after_minutes`, `not_authenticated`, `forbidden`, `password_change_required`, `weak_password` with `problems`, `invalid_current_password`, `csrf_failed`. Products: `product_not_found`, `hidden_field_write` with `fields`, `duplicate_name`, `version_conflict`, `retail_price_required`, `name_required`, `invalid_date` / `future_date` / `date_without_price` with `field`, `invalid_image`, `image_too_large`, `invalid_cursor`. The frontend maps codes to Persian messages; Staff quota errors also include an accurate Persian configured-limit message.
 
 **MFA:** not in the initial release; keep the auth design extensible for TOTP later. Expected scale is 1–3 Admins and 5–10 Staff.
 
@@ -502,9 +506,12 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 - **Normalization:** Arabic and Persian characters (ي→ی, ك→ک), Persian, Arabic, and Latin digits, ZWNJ, and extra whitespace.
 - **Role-aware:** Admin search may include Code and Supplier. Staff search uses only visible fields. Numeric keywords match visible numeric fields when equal (prices for everyone, Code text is searched separately for Admin/Developer only; D233 supersedes D152 for Code). Guest search uses only the public catalog fields, never Code, Supplier, purchase price, history, or internal metadata.
 - **Voice search:** show the Admin/Staff microphone only when the browser reports a secure context and supports recognition (D207). HTTP LAN/IP origins hide it; HTTPS and trustworthy loopback contexts can use it. It uses the browser's Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, `lang = "fa-IR"`). Hide the button when the API is unsupported. If microphone permission is denied, show: «⚠️ دسترسی به میکروفون داده نشد. لطفاً از جستجوی متنی استفاده کنید.» and keep text search available.
-- **Privacy:** use browser-native speech-to-text; do not upload or store audio. Send only the resulting text query to the normal search API. Guest catalog has no voice search.
+- **Privacy:** use browser-native speech-to-text; do not upload/store audio in this application. Send only recognized text through the normal role-aware products or public catalog search API.
 
 ## 11. Implementation phases and checklist
+
+- [x] **D235–D242 implementation:** Staff operation budgets with atomic image/form saves, text prices/private dollar field, catalog speech and persistent modes, Settings cleanup and Super Admin management on `feat/staff-limits-text-prices-user-management` from latest main `9f2bdbc`.
+- [ ] **D235–D243 review:** require latest green PR CI and owner review. No merge, production migration, account promotion or deployment before explicit approval.
 
 - [x] **Inventory follow-up D231–D234 implementation:** explicit camera capture, reliable downloadable PNG/SVG QR, free-text Code with safe migration, and purchase-only dates. Deliver a reviewed PR with green checks; await separate approval before production changes.
 
@@ -553,6 +560,10 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D235–D243 implementation and local verification: the operation log uses a per-Staff transaction lock and Tehran day windows; JSON/atomic multipart saves and standalone image edits share the budget. Rejected/rolled-back work does not count; uncertain commit keeps its image, and post-commit cleanup failure does not invalidate a committed save. Price/role migrations preserve soft-deleted products, text history, password hashes and settings and refuse lossy downgrades. All 169 backend and 125 frontend tests plus lint/format/types/build pass. All 79 browser cases pass across local runs, including five widths/both themes, both modes, long text prices, unchanged assets, keyboard focus/Axe, voice, Super Admin boundaries and Chromium/Firefox/WebKit regressions. Temporary-password requests/errors are not retained in the account form's query/mutation cache. Latest PR CI remains an independent delivery gate; actual phone/provider and future production migration checks remain open.
+
+- D235–D241 requirements received with explicit implementation/PR authorization. Updated local main through PR #29, preserving its camera/QR/free-text-Code/purchase-only-date changes. Advisor review requires explicit ordinary-Admin permissions so account management cannot be inherited accidentally; audit-aware deletion must inspect security events as well as product history. D242 resolves image counting; atomic combined saves and standalone image operations are implemented for verification.
 
 - Inventory follow-up requirements are explicitly approved by the owner (D231–D234). Implementation and regression coverage are complete on `fix/product-camera-qr-fields`: 150 backend and 114 frontend tests pass with lint/format/types/build. Browser-suite results and PR CI gate delivery; deployment is withheld.
 
@@ -713,6 +724,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- **D235–D243 delivery:** implementation and targeted regression coverage are complete; finish final full-suite/PR CI and owner review. Do not merge/deploy. Preserve all production keys/data; `admin` promotion is a future approved migration/CLI step, not already executed. Real phone speech/camera and production/provider manual checks remain separate.
+
 - **Inventory follow-up delivery:** review the latest browser/CI checks and await owner review of PR #29 (D231–D234). Migration `0008_product_code_text` casts existing integer codes to text and makes the old retail date nullable without deleting any data. Test it only in disposable databases now. Any later approved production upgrade must take a verified safety backup and stop writers while PostgreSQL acquires its type-change lock. Downgrade refuses free-text/leading-zero/out-of-range codes or NULL legacy retail dates rather than silently losing data; use the protected pre-release backup for a full old-version rollback when required. Never regenerate `.env` or keys.
 
 - **UI release is live (D230):** retain the new protected rollback snapshot and earlier snapshots until explicit owner stability confirmation. Production has zero active products and seven soft-deleted products, unchanged from pre-deploy; do not seed or restore inventory merely for a visual check. Filled-grid/search/pagination cases passed isolated CI; production filled-grid and catalog-switch checks require real owner data/actions.
@@ -756,6 +769,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+D242 resolves the image quota question: one form save including its image counts once; each standalone image change counts once. No feature-scope question remains open for this batch.
 
 The owner supplied the complete D231–D234 scope and authorized implementation, safe migration authoring/testing, tests and a PR. No additional requirements questions are needed. Production migration/deployment and merge remain withheld pending owner review/confirmation.
 
@@ -1058,6 +1073,18 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 | D233 | Code is optional free text for Admin/Developer only, with duplicates allowed and leading zeros/symbols preserved. Numeric JSON integers from old clients are accepted as text. Blank means NULL/incomplete. Migration `0008_product_code_text` drops the numeric constraint and casts BIGINT to TEXT, including soft-deleted products, without changing history or other data. Only authorized search includes normalized Code substrings; Staff/Guest never receive, search, write or export it, and Bale never includes it. Formula-like Excel strings remain literal cells. Downgrade refuses values that the old schema cannot preserve. This supersedes D16's numeric-only rule. |
 | D234 | Only Purchase Price retains an active Jalali date: default today when entered/changed, allow historical override, reject future dates and clear with empty Purchase Price. Remove retail/wholesale dates from forms, detail, visible history, responses, exports and new Bale templates. Accept and ignore old date inputs; preserve old date columns and audit rows, allowing NULL retail dates for new products. No destructive data cleanup. All three prices and existing field confidentiality remain. This supersedes D24/D67 and per-price date wording in earlier decisions. |
 
+| D235 | Owner authorized seven feature requests on a new branch from latest main, safe migrations/tests, README/DEPLOYMENT updates and a green review PR. Do not merge or deploy until approval. Staff alone has a configurable default 30 combined successful create/edit/delete saves per Tehran calendar day, enforced atomically with a durable per-user operation log in the product transaction; failures roll back the count. D242 resolves image counting with one atomic combined save or one standalone image operation. |
+| D236 | Add nullable trimmed free-text dollar_price for Admin/Super Admin/Developer forms and detail, positioned immediately after Purchase Price date in forms. Never display it in product lists; Staff/Guest must not receive/read/write/search/export it or see history, catalog or Bale disclosure. Use centralized hidden-field filtering and explicit public/message allowlists. |
+| D237 | All three existing price columns become TEXT with lossless numeric-to-string migration including soft-deleted products; audit history is already text and must remain intact. Accept trimmed free text without numeric stripping; optional blank amounts remain NULL, retail stays required. Preserve normalized-numeric grouping/search and literal free-text display/Excel values; formula-like values are exported as literal text. Only Purchase Price retains an active date. |
+| D238 | Add public catalog voice search using the existing secure-context/browser-support pattern, fa-IR recognition, immediate eligible-result search, clear Persian permission/network errors, accessible labels and mocks. No audio is uploaded to this application. Keep multi-word and minimum-two-character search without a one-character error. |
+| D239 | Catalog gains accessible card/list view buttons with localStorage persistence, compact responsive rows and preserved search/alphabetical pagination/on-off/guest restrictions at 320–1280px in both themes. |
+| D240 | Remove explanatory Settings paragraphs while retaining section titles, form labels/controls/actions and necessary loading, validation and error text. Preserve functional QR download/status behavior. |
+| D241 | Add distinct super_admin role. Developer is its permission superset, but /developer and backup/system operations remain Developer-only. Only Super Admin/Developer may create/delete Admin or Staff through User Management; never create/delete Developer, Super Admin or self. Enforce existing normalized-username/password policy, confirmation and forced first password change, secret-free audit events, session revocation and audit-preserving deactivation for accounts with product/security history. Preserve CLI lifecycle commands. A future approved migration/CLI safely promotes existing username admin (display amir) from Admin to Super Admin without changing its password or data; never demote an existing Developer. No production promotion occurs during this PR-only task. |
+
+| D242 | Owner confirmed image accounting: one form save including its image change counts once; a standalone image replacement/removal counts once. Use an atomic multipart save route for combined field/image saves, with one product/quota/history/outbox transaction, bounded staged image validation and rollback cleanup. Keep legacy JSON saves and standalone image routes with the same per-operation budget. No client-supplied skip-quota token or unmetered image path. |
+
+| D243 | Implementation follows D235–D242 on a feature branch based on merged PR #29. Shared audit checks protect both web and CLI deletion; existing CLI audit attribution is preserved, and audited CLI accounts must be deactivated rather than hard-deleted. Fault-injection tests cover pre-commit rollback, uncertain-commit image preservation and successful saves despite old-image cleanup failure. Numeric text search adds grouped-price matching while preserving AND-per-word name semantics. Local verification covers 169 backend, 125 frontend and 79 browser cases. Two unrestricted-worker frontend reruns each timed out on three initial-page assertions; the unchanged suite passed with two workers. Cap jsdom workers at two for resource-sensitive Docker/CI scheduling, keeping isolation/assertions/timeouts/retries unchanged; latest PR CI remains required independently. Deliver a review PR only; no merge, production access, migration, promotion or deployment occurs in this task. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1082,7 +1109,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** Review inventory [PR #29](https://github.com/MohammadGh-front/store-inventory-web/pull/29) (D231–D234) and its latest browser/CI checks. Do not merge or deploy it, run production migrations, or modify production data/secrets without separate approval. Combined application release `8ad6ead` is live (D230). Retain all protected safety snapshots and private environment/key copies until explicit owner stability confirmation. Complete actual authenticated production Admin/Staff/Developer checks with genuine owner sessions, real S3/Bale/recovery and phone/manual checks, and remaining operational hardening. Do not recreate accounts, regenerate secrets, seed/restore deleted products, or treat CI as completion of manual checks. Later documentation-only main commits do not change the recorded running application image/source revision.
+**Current next step:** D235–D243 features are implemented on `feat/staff-limits-text-prices-user-management`, based on latest main including merged PR #29. Complete latest PR CI and wait for owner review. Do not merge, access/change production, run production migrations, promote accounts or deploy until explicitly approved. The previous deployed UI record is D230; retain its protected snapshots and keys. Actual phone/voice, provider/recovery and authenticated production/manual checks remain open.
 
 ## License
 

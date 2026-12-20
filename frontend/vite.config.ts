@@ -17,6 +17,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Bound jsdom contention on Docker/CI without weakening assertions or timeouts.
+    maxWorkers: 2,
     exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

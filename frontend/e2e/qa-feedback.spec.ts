@@ -19,13 +19,18 @@ test('one partial word and several words both find products (D208)', async ({ pa
   await expect(page.getByText(/شیر کم چرب/).first()).toBeVisible()
 })
 
-test('long supplier text wraps and compact prices use the new labels', async ({ page }) => {
+test('long supplier and price text wrap; compact numeric prices retain their labels', async ({
+  page,
+}) => {
   await login(page)
+  const textPrice = 'Price'.repeat(80)
   const result = await page.request.post('/api/products', {
     headers: { ...headers, Origin: new URL(page.url()).origin },
     data: {
       name: `محصول بررسی m${Date.now().toString(36)}`,
       supplier: 'ت'.repeat(200),
+      purchase_price: textPrice,
+      dollar_price: textPrice,
       retail_price: 123456789012345,
       wholesale_price: 120000000000000,
     },
@@ -40,9 +45,14 @@ test('long supplier text wraps and compact prices use the new labels', async ({ 
     true,
   )
   await noOverflow(page)
+  await expect(page.getByText(textPrice, { exact: true })).toHaveCount(2)
   await expect(page.getByText('قیمت تک', { exact: true })).toBeVisible()
   await expect(page.getByText('قیمت عمده', { exact: true })).toBeVisible()
   await expect(page.getByText('قیمت‌ها به تومان', { exact: true })).toHaveCount(1)
+  await page.goto('/products')
+  await expect(page.getByText(textPrice, { exact: true })).toHaveCount(1)
+  await noOverflow(page)
+  await page.goto(`/products/${product.id}`)
   await page.getByRole('button', { name: 'حذف', exact: true }).click()
   await page.getByRole('button', { name: 'بله، حذف شود', exact: true }).click()
 })

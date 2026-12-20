@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     refresh_token_days: int = Field(default=7, gt=0)
     max_sessions_per_user: int = Field(default=3, gt=0)
     password_min_length: int = Field(default=8, ge=8)
+    staff_daily_product_change_limit: int = Field(default=30, ge=1)
     lockout_threshold: int = Field(default=5, gt=0)
     lockout_minutes: int = Field(default=15, gt=0)
     # Keep true everywhere except plain-HTTP development from another device on the LAN.

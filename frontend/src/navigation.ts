@@ -7,6 +7,7 @@ import {
   PackageSearch,
   Settings,
   UserRound,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -33,6 +34,7 @@ export const primaryNavigation: NavigationItem[] = [
     permission: 'product:incomplete',
   },
   { path: '/settings', title: 'تنظیمات', icon: Settings, permission: 'settings:manage' },
+  { path: '/users', title: 'مدیریت کاربران', icon: Users, permission: 'account:manage' },
 ]
 
 export const desktopSecondaryNavigation: NavigationItem[] = [

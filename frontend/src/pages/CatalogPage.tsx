@@ -1,9 +1,20 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { ImageOff, MapPin, Package, PackageOpen, Search, SearchX, Tag } from 'lucide-react'
+import {
+  ImageOff,
+  LayoutGrid,
+  List,
+  MapPin,
+  Package,
+  PackageOpen,
+  Search,
+  SearchX,
+  Tag,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorDetail } from '../api'
 import { BaleIcon, InstagramIcon } from '../components/CatalogSocialIcons'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { VoiceButton, type VoiceProblem } from '../components/VoiceButton'
 import { faPrice } from '../format'
 import { priceShortLabels } from '../prices'
 import { searchTerm } from '../search'
@@ -13,8 +24,8 @@ interface CatalogProduct {
   id: number
   name: string
   image: string | null
-  retail_price: number
-  wholesale_price: number | null
+  retail_price: string | number
+  wholesale_price: string | number | null
 }
 
 interface CatalogProducts {
@@ -57,10 +68,26 @@ function useCatalog(search: string) {
 
 /** Public prices and shop contacts, without account navigation or session lookups (D88). */
 export function CatalogPage() {
+  const [view, setView] = useState<'grid' | 'list'>(() => {
+    try {
+      return localStorage.getItem('store-inventory-catalog-view') === 'list' ? 'list' : 'grid'
+    } catch {
+      return 'grid'
+    }
+  })
+  const [voiceProblem, setVoiceProblem] = useState<VoiceProblem | null>(null)
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const query = useCatalog(search)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
+  function chooseView(value: 'grid' | 'list') {
+    setView(value)
+    try {
+      localStorage.setItem('store-inventory-catalog-view', value)
+    } catch {
+      /* Preference remains usable without storage. */
+    }
+  }
 
   useEffect(() => {
     document.title = TITLE
@@ -87,8 +114,30 @@ export function CatalogPage() {
       <header className="catalog-hero min-h-80 overflow-hidden pt-[env(safe-area-inset-top)] text-charcoal">
         <OfflineBanner />
         <div className="mx-auto max-w-5xl px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
-          <div className="text-start">
+          <div className="flex items-center justify-between gap-2 text-start">
             <h1 className="text-lg font-bold leading-snug sm:text-2xl">{TITLE}</h1>
+            <div role="group" aria-label="حالت نمایش محصولات" className="flex shrink-0 gap-1">
+              <button
+                type="button"
+                title="کارت/کاشی"
+                aria-label="نمایش کارت/کاشی"
+                aria-pressed={view === 'grid'}
+                onClick={() => chooseView('grid')}
+                className={`focus-ring flex size-11 items-center justify-center rounded-xl border border-pink-300 ${view === 'grid' ? 'bg-white shadow-sm' : 'bg-pink-50'}`}
+              >
+                <LayoutGrid size={19} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title="لیست"
+                aria-label="نمایش لیست"
+                aria-pressed={view === 'list'}
+                onClick={() => chooseView('list')}
+                className={`focus-ring flex size-11 items-center justify-center rounded-xl border border-pink-300 ${view === 'list' ? 'bg-white shadow-sm' : 'bg-pink-50'}`}
+              >
+                <List size={19} aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           <div className="my-2 flex justify-center sm:my-3">
@@ -183,9 +232,28 @@ export function CatalogPage() {
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder="نام یا قیمت محصول..."
-              className="focus-ring block min-h-12 w-full rounded-2xl border border-pink-200 bg-white py-2.5 pe-4 ps-11 text-base text-charcoal shadow-sm placeholder:text-slate-600 placeholder:opacity-100 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+              className="focus-ring block min-h-12 w-full rounded-2xl border border-pink-200 bg-white py-2.5 pe-16 ps-11 text-base text-charcoal shadow-sm placeholder:text-slate-600 placeholder:opacity-100 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
             />
+            <div className="absolute inset-y-0 end-0 flex items-center rounded-2xl bg-white">
+              <VoiceButton
+                onText={(value) => {
+                  const recognized = value.slice(0, SEARCH_MAX)
+                  setText(recognized)
+                  setSearch(searchTerm(recognized))
+                }}
+                onProblem={setVoiceProblem}
+              />
+            </div>
           </div>
+          {voiceProblem ? (
+            <p role="alert" className="mt-2 text-sm text-red-800">
+              {voiceProblem === 'denied'
+                ? 'دسترسی به میکروفون داده نشد. لطفاً از جستجوی متنی استفاده کنید.'
+                : voiceProblem === 'network'
+                  ? 'ارتباط جستجوی صوتی برقرار نشد. لطفاً از جستجوی متنی استفاده کنید.'
+                  : 'جستجوی صوتی انجام نشد. لطفاً از جستجوی متنی استفاده کنید.'}
+            </p>
+          ) : null}
           <p
             id="catalog-price-notice"
             className="mt-2 text-center text-xs leading-5 text-slate-700"
@@ -226,12 +294,17 @@ export function CatalogPage() {
             <>
               <ul
                 aria-label="محصولات کاتالوگ"
-                className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))] gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5"
+                data-view={view}
+                className={
+                  view === 'grid'
+                    ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))] gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5'
+                    : 'flex flex-col gap-3'
+                }
               >
                 {products.map((product) => (
                   <li
                     key={product.id}
-                    className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-sm dark:border-text-dark/15 dark:bg-charcoal sm:p-3"
+                    className={`${view === 'grid' ? 'flex flex-col' : 'grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[5rem_minmax(0,1fr)]'} min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-sm dark:border-text-dark/15 dark:bg-charcoal sm:p-3`}
                   >
                     {product.image ? (
                       // The name is right below, so the picture adds nothing for a screen reader.
@@ -249,7 +322,9 @@ export function CatalogPage() {
                         <span className="text-xs font-medium leading-5">تصویر موجود نیست</span>
                       </div>
                     )}
-                    <div className="mt-3 flex flex-1 flex-col">
+                    <div
+                      className={`${view === 'grid' ? 'mt-3' : ''} flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]`}
+                    >
                       <h2 className="line-clamp-2 text-sm font-bold leading-6 text-charcoal dark:text-white sm:text-base">
                         {product.name}
                       </h2>

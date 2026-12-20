@@ -121,6 +121,10 @@ for (const width of [320, 390, 768, 1024, 1280]) {
         expect(errors).toEqual([])
         await page.screenshot({ path: testInfo.outputPath('catalog.png'), fullPage: true })
         await page.keyboard.press('Tab')
+        await expect(page.getByRole('button', { name: 'نمایش کارت/کاشی' })).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(page.getByRole('button', { name: 'نمایش لیست' })).toBeFocused()
+        await page.keyboard.press('Tab')
         await expect(page.getByRole('link', { name: /نشانی فروشگاه/ })).toBeFocused()
       } finally {
         await context.close()

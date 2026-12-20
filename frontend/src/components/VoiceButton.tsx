@@ -12,7 +12,7 @@ interface Recognizer {
 }
 type RecognizerClass = new () => Recognizer
 
-export type VoiceProblem = 'denied' | 'failed'
+export type VoiceProblem = 'denied' | 'network' | 'failed'
 
 interface Props {
   onText: (text: string) => void
@@ -44,13 +44,19 @@ export function VoiceButton({ onText, onProblem }: Props) {
     recognition.onresult = (event) => onText(event.results[0]?.[0]?.transcript ?? '')
     recognition.onerror = ({ error }) => {
       if (error === 'not-allowed' || error === 'service-not-allowed') onProblem('denied')
+      else if (error === 'network') onProblem('network')
       // Silence and a deliberate stop are not problems worth a message.
       else if (error !== 'no-speech' && error !== 'aborted') onProblem('failed')
     }
     recognition.onend = () => setRecognizer(null)
     onProblem(null)
     setRecognizer(recognition)
-    recognition.start()
+    try {
+      recognition.start()
+    } catch {
+      setRecognizer(null)
+      onProblem('failed')
+    }
   }
 
   const listening = recognizer !== null

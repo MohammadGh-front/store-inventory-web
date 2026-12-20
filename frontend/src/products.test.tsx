@@ -563,7 +563,7 @@ describe('افزودن محصول', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
     expect(await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })).toBeVisible()
-    expect(bodies).toEqual([{ name: 'شیر کم چرب', retail_price: 52000 }])
+    expect(bodies).toEqual([{ name: 'شیر کم چرب', retail_price: '۵۲٬۰۰۰' }])
   })
 
   it('برای نام تکراری هشدار می‌دهد و با تأیید ذخیره می‌کند', async () => {
@@ -594,7 +594,7 @@ describe('افزودن محصول', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره با همین نام' }))
 
     await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })
-    const sent = { name: 'شیر کم چرب', code: '1201', supplier: 'پخش البرز', retail_price: 52000 }
+    const sent = { name: 'شیر کم چرب', code: '1201', supplier: 'پخش البرز', retail_price: '52000' }
     expect(bodies).toEqual([sent, { ...sent, confirm_duplicate_name: true }])
   })
 })
@@ -645,7 +645,7 @@ describe('ویرایش محصول', () => {
     expect(await screen.findByLabelText('نام محصول')).toHaveValue('شیر کم چرب')
     expect(screen.getByLabelText('کد')).toHaveValue('1201')
     expect(screen.getByLabelText('تأمین‌کننده')).toHaveValue('پخش البرز')
-    expect(screen.getByLabelText('قیمت خرید – اختیاری')).toHaveValue(faPrice(40000))
+    expect(screen.getByLabelText('قیمت خرید – اختیاری')).toHaveValue('40000')
     expect(screen.getByLabelText('قیمت عمده – اختیاری')).toHaveValue('')
     expect(screen.queryByLabelText('تاریخ قیمت تک')).not.toBeInTheDocument()
 
@@ -657,7 +657,7 @@ describe('ویرایش محصول', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
     await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })
-    expect(bodies).toEqual([{ retail_price: 55000, purchase_price: null, version: 3 }])
+    expect(bodies).toEqual([{ retail_price: '55000', purchase_price: null, version: 3 }])
   })
 
   it('هنگام تغییر هم‌زمان هشدار می‌دهد و با بارگذاری دوباره مقادیر تازه را نشان می‌دهد', async () => {
@@ -680,7 +680,7 @@ describe('ویرایش محصول', () => {
     expect(screen.getByLabelText('نام محصول')).toHaveValue('شیر پرچرب') // nothing is lost yet
     fireEvent.click(screen.getByRole('button', { name: 'بارگذاری دوباره' }))
 
-    await waitFor(() => expect(screen.getByLabelText('قیمت تک')).toHaveValue(faPrice(60000)))
+    await waitFor(() => expect(screen.getByLabelText('قیمت تک')).toHaveValue('60000'))
     expect(screen.getByLabelText('نام محصول')).toHaveValue('شیر کم چرب')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(calls.filter((call) => call === 'PATCH /products/1')).toHaveLength(1)

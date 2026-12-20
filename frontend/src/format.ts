@@ -1,4 +1,4 @@
-/** Display formatting. The API speaks integers and Latin-digit Jalali dates; the UI shows Persian. */
+/** Display formatting for text prices and Latin-digit Jalali dates. */
 
 const number = new Intl.NumberFormat('fa-IR')
 // fa-IR uses the Persian calendar, so timestamps are shown as Jalali dates.
@@ -10,9 +10,16 @@ export function faDigits(text: string): string {
   return text.replace(/\d/g, (digit) => PERSIAN_DIGITS.charAt(Number(digit)))
 }
 
-/** A price as grouped Persian digits, or «—» when it has not been entered (D140). */
-export function faPrice(amount: number | null | undefined): string {
-  return amount == null ? EMPTY : number.format(amount)
+/** Group numeric prices in Persian; preserve other text and use «—» for missing prices. */
+export function faPrice(amount: string | number | null | undefined): string {
+  if (amount == null) return EMPTY
+  if (typeof amount === 'number') return number.format(amount)
+  const numeric = amount
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[,٬\s\u200c\u200d]/g, '')
+  if (!/^\d+$/.test(numeric)) return amount
+  return faDigits(numeric.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '٬'))
 }
 
 /** A Jalali date from the API (`1405/09/09`) in Persian digits. */

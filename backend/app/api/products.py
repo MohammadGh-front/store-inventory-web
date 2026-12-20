@@ -11,7 +11,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -46,7 +46,8 @@ router = APIRouter(prefix="/api", tags=["products"])
 PRICES = ("purchase", "retail", "wholesale")
 PAGE_SIZE = 50  # D144
 _HISTORY_LIMIT = 200
-_MAX_AMOUNT = 10**15  # far above any real price or code, and well inside BIGINT
+_MAX_AMOUNT = 10**15  # far above any real price, and well inside BIGINT
+_LEGACY_DATES = {"retail_price_date", "wholesale_price_date"}
 
 Reader = Annotated[User, Depends(require(Action.PRODUCT_READ))]
 Writer = Annotated[User, Depends(require(Action.PRODUCT_WRITE))]
@@ -87,17 +88,24 @@ class ProductFields(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
-    code: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
+    code: str | None = None
     supplier: str | None = Field(default=None, max_length=200)
     purchase_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
     retail_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
     wholesale_price: int | None = Field(default=None, ge=0, le=_MAX_AMOUNT)
     # Jalali dates such as `1403/08/30`. Omitted or null means "today" for a changed price.
     purchase_price_date: str | None = Field(default=None, max_length=10)
-    retail_price_date: str | None = Field(default=None, max_length=10)
-    wholesale_price_date: str | None = Field(default=None, max_length=10)
+    # Accept legacy clients' sale dates without using or validating them.
+    retail_price_date: Any = Field(default=None, exclude=True)
+    wholesale_price_date: Any = Field(default=None, exclude=True)
     # Set after the user has seen the duplicate-name warning and chosen to save anyway (D141).
     confirm_duplicate_name: bool = False
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def legacy_numeric_code(cls, value: Any) -> Any:
+        # Existing clients may still send JSON integers; new clients preserve text verbatim.
+        return str(value) if type(value) is int else value
 
 
 class ProductCreate(ProductFields):
@@ -133,9 +141,7 @@ def product_out(product: Product, role: Role) -> dict[str, Any]:
             "purchase_price": product.purchase_price,
             "purchase_price_date": _jalali(product.purchase_price_date),
             "retail_price": product.retail_price,
-            "retail_price_date": _jalali(product.retail_price_date),
             "wholesale_price": product.wholesale_price,
-            "wholesale_price_date": _jalali(product.wholesale_price_date),
             "image": f"/api/media/{product.image}" if product.image else None,
             "version": product.version,
             "created_at": product.created_at.isoformat(),
@@ -196,7 +202,7 @@ async def _apply(
             raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "name_required")
         values["name"] = body.name
     if "code" in sent:
-        values["code"] = body.code
+        values["code"] = body.code or None
     if "supplier" in sent:
         values["supplier"] = body.supplier or None  # blank counts as not set
 
@@ -205,11 +211,14 @@ async def _apply(
         amount_field, date_field = f"{price}_price", f"{price}_price_date"
         current = getattr(product, amount_field)
         amount = getattr(body, amount_field) if amount_field in sent else current
+        if price != "purchase":
+            if price == "retail" and amount is None:
+                raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "retail_price_required")
+            values[amount_field] = amount
+            continue
         given = getattr(body, date_field) if date_field in sent else None
         when: date | None
         if amount is None:
-            if price == "retail":
-                raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "retail_price_required")
             if given is not None:
                 raise api_error(
                     status.HTTP_422_UNPROCESSABLE_CONTENT, "date_without_price", field=date_field
@@ -298,9 +307,12 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
         if "supplier" not in hidden:
             supplier = func.translate(func.lower(Product.supplier), _FOLD_FROM, _FOLD_TO)
             matches.append(supplier.contains(word, autoescape=True))
+        if "code" not in hidden:
+            code = func.translate(func.lower(Product.code), _FOLD_FROM, _FOLD_TO)
+            matches.append(code.contains(word, autoescape=True))
         number = word.replace(",", "").replace("٬", "")  # typed thousands separators
         if number.isascii() and number.isdigit() and len(number) <= 15:
-            exact = ("code", *(f"{price}_price" for price in PRICES))
+            exact = tuple(f"{price}_price" for price in PRICES)
             matches += [
                 getattr(Product, field) == int(number) for field in exact if field not in hidden
             ]
@@ -379,7 +391,10 @@ async def incomplete_products(
 ) -> dict[str, Any]:
     """Products with no Code or no Supplier (D26, D73). `total` counts all of them (D161)."""
     missing = or_(
-        Product.code.is_(None), Product.supplier.is_(None), func.trim(Product.supplier) == ""
+        Product.code.is_(None),
+        func.trim(Product.code) == "",
+        Product.supplier.is_(None),
+        func.trim(Product.supplier) == "",
     )
     result = await _page(session, select(Product).where(missing), Role(user.role), cursor, limit)
     result["total"] = await session.scalar(select(func.count(Product.id)).where(missing))
@@ -391,7 +406,10 @@ async def incomplete_products(
 async def export_incomplete_products(user: IncompleteReader, session: SessionDep) -> Response:
     """Every incomplete product, for the Admin to review offline (D175)."""
     missing = or_(
-        Product.code.is_(None), Product.supplier.is_(None), func.trim(Product.supplier) == ""
+        Product.code.is_(None),
+        func.trim(Product.code) == "",
+        Product.supplier.is_(None),
+        func.trim(Product.supplier) == "",
     )
     statement = (
         select(Product).where(missing).order_by(Product.updated_at.desc(), Product.id.desc())
@@ -598,7 +616,7 @@ async def product_history(
         # ponytail: newest 200 entries, no paging. Add a cursor if a product outgrows it.
         .limit(_HISTORY_LIMIT)
     )
-    hidden = sorted(hidden_fields(Role(user.role)))
+    hidden = sorted(hidden_fields(Role(user.role)) | _LEGACY_DATES)
     if hidden:
         statement = statement.where(
             or_(ProductHistory.field.is_(None), ProductHistory.field.not_in(hidden))

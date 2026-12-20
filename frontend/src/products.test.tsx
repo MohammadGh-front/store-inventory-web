@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { AuthProvider } from './AuthProvider'
 import { DateField } from './components/DateField'
-import { faDate, faDigits, faPrice, onlyDigits } from './format'
+import { faDate, faPrice, onlyDigits } from './format'
 import { todayJalali } from './jalali'
 import type { HistoryEntry, Product } from './products'
 import { renderApp } from './test/render'
@@ -14,14 +14,12 @@ import { admin, serve, staff, type Reply } from './test/server'
 const milk: Product = {
   id: 1,
   name: 'شیر کم چرب',
-  code: 1201,
+  code: '1201',
   supplier: 'پخش البرز',
   purchase_price: 40000,
   purchase_price_date: '1405/08/01',
   retail_price: 52000,
-  retail_price_date: '1405/08/15',
   wholesale_price: null,
-  wholesale_price_date: null,
   image: null,
   version: 3,
   created_at: '2026-11-01T08:00:00+00:00',
@@ -87,7 +85,7 @@ describe('فهرست محصولات', () => {
       'href',
       '/products/1',
     )
-    expect(screen.queryByText(faDigits('1201'))).not.toBeInTheDocument()
+    expect(screen.queryByText('1201')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
 
@@ -102,7 +100,7 @@ describe('فهرست محصولات', () => {
     renderApp('/products')
 
     const row = (await screen.findByText('شیر کم چرب')).closest('li')!
-    expect(within(row).getByText(faDigits('1201'))).toBeInTheDocument()
+    expect(within(row).getByText('1201')).toBeInTheDocument()
     const other = screen.getByText('ماست').closest('li')!
     expect(within(other).queryByText('کد', { exact: false })).not.toBeInTheDocument()
   })
@@ -157,7 +155,7 @@ describe('فهرست محصولات', () => {
       'POST /auth/logout': { status: 204 },
     })
     const { queryClient } = renderApp('/products')
-    await screen.findByText(faDigits('1201'))
+    await screen.findByText('1201')
     expect(queryClient.getQueryCache().getAll()).not.toHaveLength(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'خروج' }))
@@ -345,7 +343,7 @@ describe('محصولات ناقص', () => {
       'PATCH /products/2': (config) => {
         bodies.push(JSON.parse(config.data as string))
         remaining = [neither]
-        return ok({ ...noCode, code: 77, version: 4 })
+        return ok({ ...noCode, code: '77', version: 4 })
       },
     })
     renderApp('/incomplete-products')
@@ -369,7 +367,7 @@ describe('محصولات ناقص', () => {
 
     expect(await screen.findByText('۱ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
     expect(screen.queryByText('ماست')).not.toBeInTheDocument()
-    expect(bodies).toEqual([{ code: 77, version: 3 }])
+    expect(bodies).toEqual([{ code: '77', version: 3 }])
   })
 
   it('صفحه بعد را بارگذاری می‌کند و فهرست خالی را با پیام نشان می‌دهد', async () => {
@@ -469,7 +467,7 @@ describe('جزئیات محصول', () => {
     expect(await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })).toBeVisible()
     expect(document.title).toBe('جزئیات محصول | آذین شاپ')
     expect(screen.getByText(faPrice(52000))).toBeInTheDocument()
-    expect(screen.getByText('۱۴۰۵/۰۸/۱۵')).toBeInTheDocument()
+    expect(screen.queryByText('۱۴۰۵/۰۸/۱۵')).not.toBeInTheDocument()
     expect(screen.getByText('بدون تصویر')).toBeInTheDocument()
     expect(screen.queryByText('کد')).not.toBeInTheDocument()
     expect(screen.queryByText('تأمین‌کننده')).not.toBeInTheDocument()
@@ -489,7 +487,7 @@ describe('جزئیات محصول', () => {
     renderApp('/products/1')
 
     await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })
-    expect(screen.getByText(faDigits('1201'))).toBeInTheDocument()
+    expect(screen.getByText('1201')).toBeInTheDocument()
     expect(screen.getByText('پخش البرز')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'ویرایش' })).toHaveAttribute('href', '/products/1/edit')
   })
@@ -561,7 +559,7 @@ describe('افزودن محصول', () => {
     fill('قیمت تک', '۵۲٬۰۰۰')
     expect(screen.getByLabelText('قیمت تک')).toHaveValue(faPrice(52000))
     // A new price is dated today until the user picks another date.
-    expect(screen.getByLabelText('تاریخ قیمت تک')).toHaveValue(faDate(todayJalali()))
+    expect(screen.queryByLabelText('تاریخ قیمت تک')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
     expect(await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })).toBeVisible()
@@ -585,7 +583,7 @@ describe('افزودن محصول', () => {
     await screen.findByRole('heading', { name: 'افزودن محصول', level: 1 })
 
     fill('نام محصول', 'شیر کم چرب')
-    fill('کد', '۱۲۰۱')
+    fill('کد', '1201')
     fill('تأمین‌کننده', 'پخش البرز')
     fill('قیمت تک', '52000')
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
@@ -596,12 +594,41 @@ describe('افزودن محصول', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره با همین نام' }))
 
     await screen.findByRole('heading', { name: 'شیر کم چرب', level: 1 })
-    const sent = { name: 'شیر کم چرب', code: 1201, supplier: 'پخش البرز', retail_price: 52000 }
+    const sent = { name: 'شیر کم چرب', code: '1201', supplier: 'پخش البرز', retail_price: 52000 }
     expect(bodies).toEqual([sent, { ...sent, confirm_duplicate_name: true }])
   })
 })
 
 describe('ویرایش محصول', () => {
+  it('کد آزاد، دوربین مستقل و فقط تاریخ خرید دارد', async () => {
+    const bodies: unknown[] = []
+    serve({
+      ...me(admin),
+      'GET /products/1': ok(milk),
+      'GET /products/1/history': ok([]),
+      'PATCH /products/1': (config) => {
+        bodies.push(JSON.parse(config.data as string))
+        return ok({ ...milk, code: '001-آذین/Ab#%', version: 4 })
+      },
+    })
+    renderApp('/products/1/edit')
+    const code = await screen.findByLabelText('کد')
+    expect(code).not.toHaveAttribute('inputmode', 'numeric')
+    fill('کد', '001-آذین/Ab#%')
+    expect(code).toHaveValue('001-آذین/Ab#%')
+    expect(screen.getByLabelText('تاریخ قیمت خرید')).toBeVisible()
+    expect(screen.queryByLabelText('تاریخ قیمت تک')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('تاریخ قیمت عمده')).not.toBeInTheDocument()
+    const camera = screen.getByLabelText('گرفتن عکس')
+    expect(camera).toHaveAttribute('type', 'file')
+    expect(camera).toHaveAttribute('accept', 'image/*')
+    expect(camera).toHaveAttribute('capture', 'environment')
+    expect(screen.getByLabelText('انتخاب تصویر')).not.toHaveAttribute('capture')
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
+    await screen.findByRole('heading', { name: milk.name, level: 1 })
+    expect(bodies).toEqual([{ code: '001-آذین/Ab#%', version: 3 }])
+  })
+
   it('فقط تغییرها را همراه با نسخه می‌فرستد', async () => {
     const bodies: unknown[] = []
     serve({
@@ -616,16 +643,14 @@ describe('ویرایش محصول', () => {
     renderApp('/products/1/edit')
 
     expect(await screen.findByLabelText('نام محصول')).toHaveValue('شیر کم چرب')
-    expect(screen.getByLabelText('کد')).toHaveValue(faDigits('1201'))
+    expect(screen.getByLabelText('کد')).toHaveValue('1201')
     expect(screen.getByLabelText('تأمین‌کننده')).toHaveValue('پخش البرز')
     expect(screen.getByLabelText('قیمت خرید – اختیاری')).toHaveValue(faPrice(40000))
     expect(screen.getByLabelText('قیمت عمده – اختیاری')).toHaveValue('')
-    const retailDate = screen.getByLabelText('تاریخ قیمت تک')
-    expect(retailDate).toHaveValue('۱۴۰۵/۰۸/۱۵')
+    expect(screen.queryByLabelText('تاریخ قیمت تک')).not.toBeInTheDocument()
 
     fill('قیمت تک', '55000')
     // The changed price is dated today; the untouched purchase price keeps its date.
-    expect(retailDate).toHaveValue(faDate(todayJalali()))
     expect(screen.getByLabelText('تاریخ قیمت خرید')).toHaveValue('۱۴۰۵/۰۸/۰۱')
     fill('قیمت خرید – اختیاری', '')
     expect(screen.queryByLabelText('تاریخ قیمت خرید')).not.toBeInTheDocument()

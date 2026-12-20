@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ImageOff, X } from 'lucide-react'
+import { Camera, ImageOff, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { BACKUP_IN_PROGRESS_MESSAGE, errorDetail } from '../api'
 import { useAuth } from '../auth-context'
 import { DateField } from '../components/DateField'
 import { OfflineBanner } from '../components/OfflineBanner'
-import { faDigits, faPrice, onlyDigits } from '../format'
+import { faPrice, onlyDigits } from '../format'
 import { todayJalali } from '../jalali'
 import { incompleteProductsPath } from '../navigation'
 import {
@@ -36,9 +36,6 @@ const saveErrors: Record<string, string> = {
 interface PriceState {
   /** Latin digits, or empty when the price is not entered. */
   amount: string
-  date: string
-  /** True once the user picks a date; until then a changed price is dated today (D67). */
-  dateTouched: boolean
 }
 
 function toAmount(digits: string): number | null {
@@ -103,7 +100,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
   const [product] = useState(initial)
 
   const [name, setName] = useState(product?.name ?? '')
-  const [code, setCode] = useState(product?.code != null ? String(product.code) : '')
+  const [code, setCode] = useState(product?.code ?? '')
   const [supplier, setSupplier] = useState(product?.supplier ?? '')
   const [prices, setPrices] = useState(
     () =>
@@ -112,13 +109,13 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
           const amount = product?.[`${price}_price`]
           const state: PriceState = {
             amount: amount == null ? '' : String(amount),
-            date: product?.[`${price}_price_date`] ?? '',
-            dateTouched: false,
           }
           return [price, state]
         }),
       ) as Record<Price, PriceState>,
   )
+  const [purchaseDate, setPurchaseDate] = useState(product?.purchase_price_date ?? '')
+  const [dateTouched, setDateTouched] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [imageRemoved, setImageRemoved] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -135,18 +132,21 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
     setPrices((current) => ({ ...current, [price]: { ...current[price], ...change } }))
   }
 
-  /** The date a price will be saved with: the picked one, else today for a changed price. */
-  function dateOf(price: Price): string {
-    const state = prices[price]
-    if (state.dateTouched) return state.date
-    const original = product?.[`${price}_price`] ?? null
-    return toAmount(state.amount) === original ? state.date : today
+  function dateOfPurchase(): string {
+    if (dateTouched) return purchaseDate
+    return toAmount(prices.purchase.amount) === (product?.purchase_price ?? null)
+      ? purchaseDate
+      : today
   }
 
   function chooseImage(chosen: File | undefined) {
     if (!chosen) return
     if (chosen.size > MAX_IMAGE_BYTES) {
       setErrors((current) => ({ ...current, image: 'حجم تصویر بیش از ۵ مگابایت است.' }))
+      return
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(chosen.type)) {
+      setErrors((current) => ({ ...current, image: 'تصویر باید JPEG، PNG یا WebP باشد.' }))
       return
     }
     setErrors((current) => {
@@ -170,7 +170,8 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
     // Send only what changed. Hidden fields are never in the form, so never in the request.
     const changes: Record<string, unknown> = {}
     if (trimmedName !== product?.name) changes.name = trimmedName
-    if (sees('code') && toAmount(code) !== (product?.code ?? null)) changes.code = toAmount(code)
+    if (sees('code') && (code.trim() || null) !== (product?.code ?? null))
+      changes.code = code.trim() || null
     if (sees('supplier') && (supplier.trim() || null) !== (product?.supplier ?? null)) {
       changes.supplier = supplier.trim() || null
     }
@@ -178,8 +179,8 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
       const amount = toAmount(prices[price].amount)
       if (amount !== (product?.[`${price}_price`] ?? null)) changes[`${price}_price`] = amount
       // Without a picked date the server dates a changed price today.
-      if (prices[price].dateTouched && amount !== null) {
-        changes[`${price}_price_date`] = prices[price].date
+      if (price === 'purchase' && dateTouched && amount !== null) {
+        changes.purchase_price_date = purchaseDate
       }
     }
     if (confirmDuplicate) changes.confirm_duplicate_name = true
@@ -258,9 +259,9 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
             </label>
             <input
               id="code"
-              inputMode="numeric"
-              value={faDigits(code)}
-              onChange={(event) => setCode(onlyDigits(event.target.value).slice(0, MAX_DIGITS))}
+              type="text"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
               className="field-input"
             />
           </div>
@@ -300,15 +301,18 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
               {fieldError(`${price}_price`)}
             </div>
             {/* A price that is not entered has no date (D140). */}
-            {prices[price].amount === '' ? null : (
+            {price !== 'purchase' || prices.purchase.amount === '' ? null : (
               <div>
                 <label htmlFor={`${price}_price_date`} className="field-label">
                   تاریخ {priceLabels[price]}
                 </label>
                 <DateField
                   id={`${price}_price_date`}
-                  value={dateOf(price)}
-                  onChange={(date) => setPrice(price, { date, dateTouched: true })}
+                  value={dateOfPurchase()}
+                  onChange={(date) => {
+                    setPurchaseDate(date)
+                    setDateTouched(true)
+                  }}
                 />
               </div>
             )}
@@ -326,7 +330,27 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
               )}
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              {/* A native file input: phones offer the camera and the gallery (D87). */}
+              <div>
+                <input
+                  id="camera"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="peer sr-only"
+                  onChange={(event) => {
+                    chooseImage(event.target.files?.[0])
+                    event.target.value = ''
+                  }}
+                  {...invalid('image')}
+                />
+                <label
+                  htmlFor="camera"
+                  className="secondary-button cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-charcoal dark:peer-focus-visible:ring-accent"
+                >
+                  <Camera size={18} aria-hidden="true" />
+                  گرفتن عکس
+                </label>
+              </div>
               <input
                 id="image"
                 type="file"

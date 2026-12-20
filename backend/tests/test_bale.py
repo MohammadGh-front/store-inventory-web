@@ -86,11 +86,13 @@ def test_edit_message_describes_the_price_change() -> None:
     assert lines[3] == "📝 تغییرات: قیمت تک از 48000 به 52000 تغییر یافت"
 
 
-def test_edit_message_never_mentions_code_or_supplier() -> None:
+def test_edit_message_ignores_sensitive_and_legacy_date_fields() -> None:
     """Even an Admin's own edit to Code/Supplier is left out of the Bale message (item 4)."""
     changes: list[tuple[str, str | None, str | None]] = [
-        ("code", "1", "2"),
+        ("code", "001-Ab/آذین", "=SUM(1,2)"),
         ("supplier", "الف", "ب"),
+        ("retail_price_date", "2020-01-01", "2026-01-01"),
+        ("wholesale_price_date", None, "2026-01-01"),
     ]
     actor = make_actor("admin")
     message = bale._product_message("product_updated", actor, make_product(), changes)

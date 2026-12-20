@@ -42,7 +42,7 @@ def test_backup_migration_up_and_down(test_settings: Settings) -> None:
         finally:
             await engine.dispose()
 
-    def migrate(*args: str) -> None:
+    def migrate(*args: str, succeeds: bool = True) -> None:
         result = subprocess.run(
             [sys.executable, "-m", "alembic", *args],
             env=environment,
@@ -50,7 +50,44 @@ def test_backup_migration_up_and_down(test_settings: Settings) -> None:
             capture_output=True,
             timeout=60,
         )
-        assert result.returncode == 0, "Migration failed in disposable database"
+        assert (result.returncode == 0) == succeeds, result.stderr.decode()
+        if not succeeds:
+            assert "Cannot downgrade" in result.stderr.decode()
+
+    async def product_transition(stage: str) -> None:
+        engine = create_async_engine(
+            test_settings.database_url.set(database=database), poolclass=NullPool
+        )
+        try:
+            async with engine.begin() as connection:
+                if stage == "seed":
+                    await connection.execute(
+                        text("""
+                        INSERT INTO products (name, name_normalized, code, retail_price,
+                            retail_price_date, wholesale_price_date, version, created_at,
+                            updated_at, deleted_at)
+                        VALUES ('old', 'old', 987654321, 50, '2020-01-01', '2020-02-02',
+                            1, now(), now(), now())
+                    """)
+                    )
+                elif stage == "check":
+                    row = (
+                        await connection.execute(
+                            text("""
+                        SELECT code, pg_typeof(code)::text, retail_price_date::text,
+                            wholesale_price_date::text, deleted_at IS NOT NULL FROM products
+                    """)
+                        )
+                    ).one()
+                    assert tuple(row) == ("987654321", "text", "2020-01-01", "2020-02-02", True)
+                    await connection.execute(text("UPDATE products SET code = '001-آذین/#%'"))
+                elif stage == "cleanup":
+                    assert (
+                        await connection.scalar(text("SELECT code FROM products")) == "001-آذین/#%"
+                    )
+                    await connection.execute(text("DELETE FROM products"))
+        finally:
+            await engine.dispose()
 
     async def check_tables() -> None:
         engine = create_async_engine(
@@ -65,7 +102,12 @@ def test_backup_migration_up_and_down(test_settings: Settings) -> None:
 
     asyncio.run(create_or_drop(create=True))
     try:
+        migrate("upgrade", "0007_developer_role")
+        asyncio.run(product_transition("seed"))
         migrate("upgrade", "head")
+        asyncio.run(product_transition("check"))
+        migrate("downgrade", "0007_developer_role", succeeds=False)
+        asyncio.run(product_transition("cleanup"))
         asyncio.run(check_tables())
         migrate("downgrade", "0005_bale_outbox")
         migrate("upgrade", "head")

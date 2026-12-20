@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigationType, useSearchParams } from 'react-rou
 import { useAuth } from '../auth-context'
 import { VoiceButton, type VoiceProblem } from '../components/VoiceButton'
 import { PullToRefresh } from '../components/PullToRefresh'
-import { faDigits, faPrice } from '../format'
+import { faPrice } from '../format'
 import { addProductPage } from '../navigation'
 import { exportProducts, PRICES, priceShortLabels, useProducts } from '../products'
 import { searchTerm } from '../search'
@@ -202,9 +202,9 @@ export function ProductsPage() {
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-bold">{product.name}</span>
                     {product.code != null ? (
-                      <span className="shrink-0 rounded-md bg-cream px-2 py-0.5 text-xs font-medium text-charcoal dark:bg-accent/15 dark:text-accent">
+                      <span className="min-w-0 max-w-[50%] shrink-0 rounded-md bg-cream px-2 py-0.5 text-xs font-medium text-charcoal dark:bg-accent/15 dark:text-accent">
                         <span className="sr-only">کد </span>
-                        <bdi>{faDigits(String(product.code))}</bdi>
+                        <bdi className="[overflow-wrap:anywhere]">{product.code}</bdi>
                       </span>
                     ) : null}
                   </div>

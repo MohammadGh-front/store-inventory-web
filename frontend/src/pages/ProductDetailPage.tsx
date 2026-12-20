@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { BACKUP_IN_PROGRESS_MESSAGE, errorDetail } from '../api'
 import { useAuth } from '../auth-context'
-import { EMPTY, faDate, faDateTime, faDigits, faPrice } from '../format'
+import { EMPTY, faDate, faDateTime, faPrice } from '../format'
 import {
   deleteProduct,
   PRICES,
@@ -24,19 +24,15 @@ const fieldLabels: Record<string, string> = {
   code: 'کد',
   supplier: 'تأمین‌کننده',
   image: 'تصویر',
-  ...Object.fromEntries(
-    PRICES.flatMap((price) => [
-      [`${price}_price`, priceLabels[price]],
-      [`${price}_price_date`, `تاریخ ${priceLabels[price]}`],
-    ]),
-  ),
+  ...Object.fromEntries(PRICES.map((price) => [`${price}_price`, priceLabels[price]])),
+  purchase_price_date: 'تاریخ قیمت خرید',
 }
 
 function historyValue(field: string, value: string | null): string {
   if (value === null) return EMPTY
   if (field.endsWith('_price')) return faPrice(Number(value))
   if (field.endsWith('_date')) return faDate(value)
-  return field === 'code' ? faDigits(value) : value
+  return value
 }
 
 function describe(entry: HistoryEntry): string {
@@ -153,8 +149,12 @@ export function ProductDetailPage() {
             {sees('code') ? (
               <div className="flex items-center justify-between gap-4 px-5 py-4">
                 <dt className="text-sm text-slate-600 dark:text-text-dark">کد</dt>
-                <dd className="text-sm font-bold">
-                  {product.code == null ? EMPTY : <bdi>{faDigits(String(product.code))}</bdi>}
+                <dd className="min-w-0 flex-1 text-end text-sm font-bold">
+                  {product.code == null ? (
+                    EMPTY
+                  ) : (
+                    <bdi className="[overflow-wrap:anywhere]">{product.code}</bdi>
+                  )}
                 </dd>
               </div>
             ) : null}
@@ -173,9 +173,9 @@ export function ProductDetailPage() {
                   <span className="block text-sm font-bold">
                     {faPrice(product[`${price}_price`])}
                   </span>
-                  {product[`${price}_price_date`] ? (
+                  {price === 'purchase' && product.purchase_price_date ? (
                     <span className="block text-xs leading-6 text-slate-600 dark:text-text-dark">
-                      تاریخ: <bdi>{faDate(product[`${price}_price_date`])}</bdi>
+                      تاریخ: <bdi>{faDate(product.purchase_price_date)}</bdi>
                     </span>
                   ) : null}
                 </dd>
@@ -247,14 +247,19 @@ export function ProductDetailPage() {
             </p>
           ) : (
             <ol className={`${card} mt-3 divide-y divide-slate-200 dark:divide-text-dark/15`}>
-              {history.data.map((entry) => (
-                <li key={entry.id} className="px-5 py-3">
-                  <p className="text-sm leading-7">{describe(entry)}</p>
-                  <p className="text-xs leading-6 text-slate-600 dark:text-text-dark">
-                    {entry.actor ?? 'توسعه‌دهنده'} · {faDateTime(entry.created_at)}
-                  </p>
-                </li>
-              ))}
+              {history.data
+                .filter(
+                  (entry) =>
+                    !['retail_price_date', 'wholesale_price_date'].includes(entry.field ?? ''),
+                )
+                .map((entry) => (
+                  <li key={entry.id} className="px-5 py-3">
+                    <p className="text-sm leading-7">{describe(entry)}</p>
+                    <p className="text-xs leading-6 text-slate-600 dark:text-text-dark">
+                      {entry.actor ?? 'توسعه‌دهنده'} · {faDateTime(entry.created_at)}
+                    </p>
+                  </li>
+                ))}
             </ol>
           )}
         </section>

@@ -54,9 +54,7 @@ _FIELD_LABELS = {
     "purchase_price": "قیمت خرید",
     "purchase_price_date": "تاریخ قیمت خرید",
     "retail_price": "قیمت تک",
-    "retail_price_date": "تاریخ قیمت تک",
     "wholesale_price": "قیمت عمده",
-    "wholesale_price_date": "تاریخ قیمت عمده",
     "image": "تصویر",
 }
 

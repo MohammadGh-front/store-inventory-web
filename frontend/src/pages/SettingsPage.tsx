@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { encode } from 'uqr'
 import { api } from '../api'
@@ -33,32 +33,23 @@ function qrPath(modules: boolean[][]): string {
     .join('')
 }
 
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function downloadSvg(modules: boolean[][]) {
+function svgBlob(modules: boolean[][]): Blob {
   const size = modules.length
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" ` +
     `width="${QR_PIXELS}" height="${QR_PIXELS}" shape-rendering="crispEdges">` +
     `<rect width="${size}" height="${size}" fill="#fff"/>` +
     `<path fill="#000" d="${qrPath(modules)}"/></svg>`
-  download(new Blob([svg], { type: 'image/svg+xml' }), 'catalog-qr.svg')
+  return new Blob([svg], { type: 'image/svg+xml' })
 }
 
-function downloadPng(modules: boolean[][]) {
+async function pngBlob(modules: boolean[][]): Promise<Blob> {
   const size = modules.length
   const scale = Math.ceil(QR_PIXELS / size) // whole pixels per module keep the edges sharp
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size * scale
   const context = canvas.getContext('2d')
-  if (!context) return
+  if (!context) throw new Error('Canvas unavailable')
   context.fillStyle = '#fff'
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.fillStyle = '#000'
@@ -67,13 +58,39 @@ function downloadPng(modules: boolean[][]) {
       if (dark) context.fillRect(x * scale, y * scale, scale, scale)
     }),
   )
-  canvas.toBlob((blob) => {
-    if (blob) download(blob, 'catalog-qr.png')
-  }, 'image/png')
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob?.size && blob.type === 'image/png') resolve(blob)
+      else reject(new Error('PNG encoding failed'))
+    }, 'image/png')
+  })
 }
 
 function CatalogQr({ url }: { url: string }) {
-  const modules = qrModules(url)
+  const modules = useMemo(() => qrModules(url), [url])
+  const [files, setFiles] = useState<{ source: string; svg: string; png: string | null } | null>(
+    null,
+  )
+  useEffect(() => {
+    let active = true
+    const svg = URL.createObjectURL(svgBlob(modules))
+    let png: string | null = null
+    // Prepare before clicking: Safari retains the download's user gesture, and
+    // object URLs stay alive until the QR changes or the settings page closes.
+    void pngBlob(modules)
+      .catch(() => null)
+      .then((blob) => {
+        if (!active) return
+        png = blob ? URL.createObjectURL(blob) : null
+        setFiles({ source: url, svg, png })
+      })
+    return () => {
+      active = false
+      URL.revokeObjectURL(svg)
+      if (png) URL.revokeObjectURL(png)
+    }
+  }, [modules, url])
+  const ready = files?.source === url ? files : null
   return (
     <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-start">
       <svg
@@ -83,6 +100,7 @@ function CatalogQr({ url }: { url: string }) {
         shapeRendering="crispEdges"
         className="size-44 shrink-0 rounded-xl border border-slate-200 bg-white"
       >
+        <rect width={modules.length} height={modules.length} fill="#fff" />
         <path fill="#000" d={qrPath(modules)} />
       </svg>
       <div className="min-w-0 flex-1">
@@ -100,22 +118,24 @@ function CatalogQr({ url }: { url: string }) {
           کد QR به همین نشانی می‌رود. پیش از چاپ، آن را با تلفن همراه امتحان کنید.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => downloadPng(modules)}
-            className="secondary-button w-auto"
-          >
-            <Download size={18} aria-hidden="true" />
-            دریافت PNG
-          </button>
-          <button
-            type="button"
-            onClick={() => downloadSvg(modules)}
-            className="secondary-button w-auto"
-          >
-            <Download size={18} aria-hidden="true" />
-            دریافت SVG
-          </button>
+          {ready?.png ? (
+            <a href={ready.png} download="catalog-qr.png" className="secondary-button w-auto">
+              <Download size={18} aria-hidden="true" />
+              دریافت PNG
+            </a>
+          ) : (
+            <p role="status" className={muted}>
+              {ready
+                ? 'ساخت PNG انجام نشد. از SVG استفاده کنید یا صفحه را دوباره باز کنید.'
+                : 'در حال آماده‌سازی کد QR…'}
+            </p>
+          )}
+          {ready ? (
+            <a href={ready.svg} download="catalog-qr.svg" className="secondary-button w-auto">
+              <Download size={18} aria-hidden="true" />
+              دریافت SVG
+            </a>
+          ) : null}
         </div>
       </div>
     </div>

@@ -100,7 +100,6 @@ class Product(Base):
         CheckConstraint("purchase_price >= 0", name="purchase_price_non_negative"),
         CheckConstraint("retail_price >= 0", name="retail_price_non_negative"),
         CheckConstraint("wholesale_price >= 0", name="wholesale_price_non_negative"),
-        CheckConstraint("code >= 0", name="code_non_negative"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -108,13 +107,14 @@ class Product(Base):
     # Comparison form for the duplicate-name warning (D141) and, later, search.
     name_normalized: Mapped[str] = mapped_column(String(200), index=True)
     # Admin-only fields (README §3.1 item 4). NULL until an Admin fills them in.
-    code: Mapped[int | None] = mapped_column(BigInteger)
+    code: Mapped[str | None] = mapped_column(Text)
     supplier: Mapped[str | None] = mapped_column(String(200))
     # Prices are whole Toman. Only retail is required; an empty price has no date (D140).
     purchase_price: Mapped[int | None] = mapped_column(BigInteger)
     purchase_price_date: Mapped[date | None] = mapped_column(Date)
     retail_price: Mapped[int] = mapped_column(BigInteger)
-    retail_price_date: Mapped[date] = mapped_column(Date)
+    # Legacy sale dates are retained for old data, but no longer read or updated by the API.
+    retail_price_date: Mapped[date | None] = mapped_column(Date)
     wholesale_price: Mapped[int | None] = mapped_column(BigInteger)
     wholesale_price_date: Mapped[date | None] = mapped_column(Date)
     image: Mapped[str | None] = mapped_column(String(64))

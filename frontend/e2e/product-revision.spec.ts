@@ -1,26 +1,69 @@
-import { expect, test } from '@playwright/test'
+import { expect, test as base, type APIRequestContext } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
-import { headers, login, noOverflow } from './helpers'
+import { headers, noOverflow } from './helpers'
+
+type SessionState = Awaited<ReturnType<APIRequestContext['storageState']>>
+const test = base.extend<{ storageState: SessionState }, { edgeSession: SessionState }>({
+  // These test downloads/forms, not login throughput. Authenticate once per
+  // browser worker so the unchanged production 5/minute auth limit is respected.
+  edgeSession: [
+    async ({ playwright }, use) => {
+      const request = await playwright.request.newContext({
+        baseURL: 'https://edge',
+        ignoreHTTPSErrors: true,
+      })
+      try {
+        const signedIn = await request.post('/api/auth/login', {
+          headers: { ...headers, Origin: 'https://edge' },
+          data: { username: 'e2e-admin', password: 'E2ePassw0rd!' },
+        })
+        expect(signedIn.status()).toBe(200)
+        await use(await request.storageState())
+      } finally {
+        await request.dispose()
+      }
+    },
+    { scope: 'worker' },
+  ],
+  storageState: async ({ edgeSession }, use) => {
+    await use(edgeSession)
+  },
+})
+
+declare global {
+  interface Window {
+    __qrBlobTypes: Record<string, string>
+  }
+}
 
 test.use({ baseURL: 'https://edge', ignoreHTTPSErrors: true })
 
 test('downloaded QR PNG decodes the catalog URL under production CSP; SVG stays downloadable', async ({
   page,
 }) => {
-  await login(page)
+  // CSP excludes blob: from connect-src. Observe the actual Blob's MIME, then
+  // validate the file saved by the native link without fetching its blob URL.
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL)
+    const types: Record<string, string> = {}
+    Object.defineProperty(window, '__qrBlobTypes', { value: types })
+    URL.createObjectURL = (blob) => {
+      const url = create(blob)
+      types[url] = blob instanceof Blob ? blob.type : ''
+      return url
+    }
+  })
   const response = await page.goto('/settings')
   expect(response?.headers()['content-security-policy']).toContain("default-src 'self'")
   const url = ((await (await page.request.get('/api/settings')).json()) as { catalog_url: string })
     .catalog_url
   const pngLink = page.getByRole('link', { name: 'دریافت PNG', exact: true })
   await expect(pngLink).toBeVisible()
-  expect(
-    await pngLink.evaluate(async (a: HTMLAnchorElement) =>
-      (await fetch(a.href)).headers.get('content-type'),
-    ),
-  ).toBe('image/png')
+  expect(await pngLink.evaluate((a: HTMLAnchorElement) => window.__qrBlobTypes[a.href])).toBe(
+    'image/png',
+  )
   const pngEvent = page.waitForEvent('download')
   await pngLink.click()
   const download = await pngEvent
@@ -65,7 +108,6 @@ test('camera capture shares validated preview/upload; free-text Code and purchas
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 900 })
-  await login(page)
   await page.goto('/products/new')
   expect(await page.evaluate(() => window.isSecureContext)).toBe(true)
   const camera = page.getByLabel('گرفتن عکس', { exact: true })

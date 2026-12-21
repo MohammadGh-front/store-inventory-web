@@ -7,63 +7,118 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Pending feature release — review only (D235–D243)
+## PR #31 production release: 2026-12-20
 
-The Staff limit, text prices/dollar price, catalog voice/view modes, Settings
-cleanup and Super Admin management are implemented on a feature branch for PR
-review. **No production migration, role promotion, merge or deployment is
-authorized by this feature request.** The current production record below remains
-historical evidence, not a claim that the pending feature batch is live.
+Owner-approved PR #31 was marked ready and squash-merged as
+`edf08bd4a91be730c82e71f15f5d143840f2ac6f`, then local main was updated.
+Latest PR CI and [combined-main CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/50671386795)
+passed Backend (169 tests), Frontend (125 tests/build), and E2E and Accessibility
+(79 cases). This exact application commit is live; later documentation-only
+commits do not change the recorded running image/source revision.
 
-After the owner separately approves deployment, retain a fresh verified encrypted
-database/media/existing-backup safety archive and a private copy of the unchanged
-production environment/keys. Upgrade through `0008_product_code_text`,
-`0009_text_prices_staff_events` and `0010_super_admin`. Price casts preserve all
-rows, including soft-deleted products; old audit values and legacy sale-date
-columns stay intact. Textual values, dollar prices and Staff events must never be
-discarded to force a downgrade. Use the protected-backup recovery procedure for
-an incompatible rollback with explicit approval.
+The live pre-release revision was `9f2bdbc`, schema `0008_product_code_text`.
+Production GitHub credentials were not added. The exact merged Git bundle and
+locally built linux/amd64 production images were transferred privately over SSH.
+Image archive SHA-256 is
+`f3cb7df53cb346d6fcf2f5bb69d36b21426cb170fd9bfd6640b5ba91164a8ce9`;
+bundle SHA-256 is
+`21ae0856fffe0921d7df82e19b0499f5bf94b5e570f6b8e51ab10ca280e7b87a`.
+Checksums, ordered layers, complete relevant runtime configuration, platform and
+revision labels matched before activation. Actual running backend **and control**
+use verified server image ID
+`sha256:a373fc7a2f59c373167e49f23519aa56fdfcc6bb4001eb9e801aa3f1548720a8`;
+nginx/frontend uses
+`sha256:e5753d6a1699bd15352d5dbe40711aa5e5f7e77d7e3563c0e9324815dfd5efd3`.
 
-The future `0010` migration promotes only normalized username `admin` currently
-holding `admin` to `super_admin`, without modifying its password/display name or
-inventory. It audits the change and revokes that account's sessions. Existing
-Developer/Super Admin accounts are untouched. The production account `admin`
-(display `amir`) is therefore **pending** promotion, not already promoted by this
-PR. A deliberate CLI alternative after approval is:
+### Protected recovery material
 
-```sh
-docker compose -f docker-compose.yml -f compose.https.yml -f compose.developer.yml exec backend python manage.py set-role admin super_admin
-```
+Fresh stopped-writer snapshot:
+`/root/store-inventory-rollbacks/20261220T195023Z-pr31`.
+Control was stopped first, active/blocked helper operations were excluded, the
+helper was stopped, and backend drained with the long graceful timeout. The
+encrypted database/media archive and encrypted archive of **all 15 existing
+backup files** passed decryption, archive-manifest and checksum verification.
+The first fingerprint invocation lacked its Python import path; it failed before
+backup/migration. The corrected invocation resumed only after rechecking stopped
+writers and inactive helper. No migration or data recovery was used for that fix.
 
-`create-super-admin USERNAME` is also available interactively. Developer includes
-all Super Admin and Admin permissions; Super Admin manages Admin/Staff accounts
-at `/users` but cannot use `/developer`, backups, S3 or maintenance. Ordinary Admin
-retains inventory/Catalog/Bale access and cannot manage accounts. Web creation
-forces a password change at first login. Web deletion deactivates accounts with
-owned product/security/quota history and revokes sessions; unused accounts may
-be hard-deleted with confirmation. CLI deletion refuses audited accounts and
-offers `deactivate`; existing audit attribution is preserved.
+The snapshot contains before/after fingerprints, archive checksums, comparison
+and public-verification JSON, previous image references, the previous helper and
+`PROTECTED-until-owner-confirms-stability`. Retain it and every prior protected
+snapshot until explicit owner stability confirmation; no pruning/unlock occurred.
+Unchanged root-owned mode-0600 environment/key copy:
+`/root/store-inventory-secrets/20261220T195023Z-pr31/production.env`.
+The original `/opt/store-inventory/.env` was never rewritten. Environment-file
+and backend/control runtime-secret fingerprints match before, after and live.
+JWT, database, backup/settings encryption keys and settings ciphertext are intact.
 
-`STAFF_DAILY_PRODUCT_CHANGE_LIMIT=30` is a non-secret optional configuration,
-passed to the backend by production Compose. It applies per Staff account, using
-Tehran midnight windows and a transaction-scoped lock. A combined field/image
-form save uses `/api/products/save` multipart and commits one event; standalone
-image replacements/removals each count once. Invalid/rejected/rolled-back saves
-do not consume quota. Numeric legacy JSON prices are accepted as strings for
-rolling-client compatibility; new forms send trimmed text. Numeric display and
-search are preserved, while free text remains literal in views and Excel.
-Staff/Guest never receive dollar price, Code or Supplier.
+### Migration and preservation results
 
-Upgrade the root-owned helper and control image together per [DEVELOPER.md](DEVELOPER.md):
-the pending helper's supported schema is `0010_super_admin`, and its old-schema
-rollback guard remains fail-closed. Preserve the existing `.env`, JWT/database
-credentials, backup/settings encryption keys and encrypted Bale/S3 values.
+Applied `0009_text_prices_staff_events` and `0010_super_admin` with both writers
+stopped and the helper inactive. Alembic reports
+**current = head = `0010_super_admin`**. All three existing numeric prices became
+equivalent strings; nullable `dollar_price`, the Staff event table and its index
+are present. The root-owned helper and control image were upgraded together;
+installed helper SHA-256 matches the approved source and supports schema `0010`.
 
-Before a future rollout, require green CI and separately verify owner account
-access, Staff quota at Tehran day boundaries, real phone speech support and
-permission handling, both catalog modes and existing provider/manual checks.
+Normalized before/after and post-start comparisons preserve:
 
-## Deployed UI release record
+| Data | Before and after |
+|---|---:|
+| Products | 17: 9 active, 8 soft-deleted |
+| Product-history rows | 48 |
+| Users/passwords | 2 |
+| Encrypted settings | 5 |
+| Media files | 8, identical hashes |
+| Existing backup files | 15, identical hashes |
+
+Username `admin`, display name `amir`, is now **Super Admin**. Its password and
+other account data are unchanged; exactly **three old Admin sessions** were
+intentionally revoked and the role change audited. Sign in again with the same
+password. The separate Developer account and other sessions remain intact.
+Developer includes all Super Admin permissions; Super Admin can manage only
+Admin/Staff through `/users` and cannot enter `/developer`, backups/S3 or
+maintenance. No account creation/reset or inventory test write was performed.
+CLI references remain `create-super-admin USERNAME` and
+`set-role USERNAME super_admin`; no further promotion is needed for `admin`.
+
+`STAFF_DAILY_PRODUCT_CHANGE_LIMIT=30` is supplied by Compose's default without
+changing `.env`. One combined field/image form save counts once; standalone image
+changes count once. Text prices retain normalized numeric display/search, while
+other text remains literal. Do not force a lossy schema downgrade or restart an
+old image alone after these migrations. Incompatible recovery requires the
+protected-backup procedure and explicit approval.
+
+### Live verification and remaining checks
+
+Backend/control/db are healthy, nginx config passes, and the helper is active
+with the expected root:10001 socket permissions. Actual control UID 10001 can
+read helper status, backend logs and jobs. Only this release's owned maintenance
+marker was removed after successful verification; no unrelated block was cleared.
+
+Both apex and www passed trusted HTTPS health 200, HTTP 301 redirect, HSTS and
+CSP. `/catalog` returns 200 with nine products and the exact five public fields;
+Guest Developer/nested panel/developer API/backup routes return 404, and account
+management requires authentication. HTML is no-store; all **34 web files** and
+all **eight media files** match their expected hashes over each domain. Hashed
+bundles are `index-DDdDtCaO.js`, `AuthenticatedApp-gLRg8E1A.js` and
+`index-h1d0b99R.css`; they include catalog voice/persistent modes, text/dollar
+prices, account management and Settings cleanup from the approved source.
+
+Read-only checks against deployed code/database verify free-text validation and
+database roundtrip, TEXT columns, default Staff limit/event index, privileged
+dollar detail visibility, omission from all lists/Staff serialization, role
+permissions and Catalog/Bale-only settings. These are **not genuine signed-in
+HTTP/UI tests**: no session or token was fabricated. Owner should verify Super
+Admin/Staff/Developer UI and authenticated endpoint boundaries after sign-in.
+Physical phone camera/QR/voice, real S3/offsite recovery and Bale delivery remain
+manual. S3 is unconfigured; existing Bale settings decrypt and are enabled, but
+validation sent no notification. Panel deploy remains disabled pending restricted
+GitHub access/build prerequisites. Retain the protected snapshot until confirmed
+stable and complete remaining hardening/monitoring separately.
+
+
+## Historical UI release record: 2026-12-18
 
 The approved Stage 1 #26 (`6137fcf`), handoff #25 (`ff71ffd`) and reconciled
 Stage 2 #27 (`8ad6ead`) were squash-merged in that order after latest green CI.
@@ -121,7 +176,10 @@ transfer them over SSH, verify the archive checksum, and `docker load` them ther
 This deployment builds locally and transfers images because direct upstream
 access from the server is blocked.
 
-On the server, after images are built or loaded:
+On a fresh or fully drained server, after images are built or loaded. For live
+upgrades, first follow the protected-snapshot procedure above: stop control,
+exclude active/uncertain helper jobs, stop the helper and drain backend. Do not
+apply this abbreviated startup sequence to running writers:
 
 ```sh
 cd /opt/store-inventory
@@ -132,14 +190,18 @@ docker compose -f docker-compose.yml -f compose.https.yml -f compose.developer.y
 docker compose -f docker-compose.yml -f compose.https.yml -f compose.developer.yml exec -T nginx nginx -t
 ```
 
-For subsequent migrations, stop the backend before migrating; preserve the
+For subsequent migrations, stop control first, verify/drain helper operations,
+stop the helper, and drain backend before migrating. Preserve the
 database, media volumes and backup directory. Never use `down -v` on production.
 Follow the separate safety/restore procedure in `backend/BACKUPS.md` if recovery
 is needed.
 
-## Owner account setup and verification
+## Historical owner account setup: 2026-12-18
 
-Production already has username **`admin`**, display name **`amir`**, role `admin`.
+The following dated account record is superseded by PR #31 above: `admin` is now
+Super Admin and must sign in again with its unchanged password.
+
+At that release, username **`admin`**, display name **`amir`**, had role `admin`.
 As of 2026-12-18, a separate active username **`developer`**, role `developer`,
 also exists. There is no username `amir` and no Staff account. Neither account
 requires recreation; this deployment changed no account/password/session.

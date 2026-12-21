@@ -1,27 +1,28 @@
 # Developer management
 
-Backend PR #23 and frontend PR #24 are merged and deployed together at `7af1bfe`
-under the owner's explicit approval (README D221–D222). Migration and restricted
-helper installation are complete. No account was automatically promoted. Admin
-retains product/Catalog/Bale management and loses backup/S3 access.
+Developer management first shipped through PRs #23/#24 (D221–D222). The current
+owner-approved release is PR #31, exact application commit `edf08bd`, deployed
+with migration `0010_super_admin` and the matching restricted helper/control
+image (D245). Admin retains product/Catalog/Bale management without backup/S3.
 
 ## Roles and routes
 
 `developer` is a distinct highest-privilege account role with access to all Admin
 pages plus `/developer`; separate Admin and Developer accounts are optional.
-The pending D241 feature release adds `super_admin`: it has all ordinary Admin
+The deployed D241 feature release adds `super_admin`: it has all ordinary Admin
 permissions plus Admin/Staff account management, while Developer is its superset.
-The future approved `0010_super_admin` migration promotes only normalized username
-`admin` currently holding role `admin`, preserving its password and signing out
-its sessions; an existing Developer is never demoted. This feature branch is not
-deployed. All developer and backup API requests
+Migration `0010_super_admin` promoted normalized username `admin` (display `amir`)
+from Admin to Super Admin, preserving its password and intentionally revoking its
+three old sessions. Sign in again with the same password; no further promotion
+or account recreation is needed. The separate Developer is intact and is never
+demoted by that migration. All developer and backup API requests
 are checked against the current account and session before request parsing or
 CSRF handling. Other roles, anonymous clients and revoked sessions receive 404;
 denied attempts are recorded in the security log without bodies or credentials.
 Requests rejected at the nginx rate limit remain in the nginx access/error logs.
 API documentation endpoints are disabled to avoid publishing the concealed API.
 
-After the separately approved migration:
+Owner CLI references (not pending account-setup tasks):
 
 ```sh
 docker compose -f docker-compose.yml -f compose.https.yml -f compose.developer.yml run --rm --no-deps backend alembic upgrade head
@@ -103,9 +104,9 @@ Images are built under release-specific SHA tags. The previous running version
 is not overwritten by a failed build. Every actual deploy/rollback stops the API,
 creates a protected database/media safety archive, then migrates/starts the
 selected release and checks HTTPS health. The control image stays independent.
-The pending feature release supports control schema `0010_super_admin`; upgrade
-the restricted helper and control image together during its future approved
-deployment. The previously deployed helper supports `0007_developer_role`. A release with
+The deployed feature release supports control schema `0010_super_admin`; its
+restricted helper and control image were upgraded together. The original helper
+supported `0007_developer_role`. A release with
 a different schema requires an explicit control-service upgrade by the operator.
 Rollback to an incompatible DB schema is refused; use the confirmed restore flow
 and its safety backup instead of automatically downgrading the database.

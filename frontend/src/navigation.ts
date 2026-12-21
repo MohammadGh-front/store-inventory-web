@@ -34,10 +34,10 @@ export const primaryNavigation: NavigationItem[] = [
     permission: 'product:incomplete',
   },
   { path: '/settings', title: 'تنظیمات', icon: Settings, permission: 'settings:manage' },
-  { path: '/users', title: 'مدیریت کاربران', icon: Users, permission: 'account:manage' },
 ]
 
 export const desktopSecondaryNavigation: NavigationItem[] = [
+  { path: '/users', title: 'مدیریت کاربران', icon: Users, permission: 'account:manage' },
   {
     path: '/bale-outbox',
     title: 'صف پیام‌های بله',

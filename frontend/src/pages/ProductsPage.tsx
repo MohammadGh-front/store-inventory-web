@@ -198,10 +198,12 @@ export function ProductsPage() {
                 // One layout for every width: stacked on phones, one line from `lg` up.
                 <li
                   key={product.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] lg:gap-3 lg:px-4 lg:py-3"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate font-bold">{product.name}</span>
+                    <span className="min-w-0 text-sm font-bold [overflow-wrap:anywhere] lg:text-base">
+                      {product.name}
+                    </span>
                     {product.code != null ? (
                       <span className="min-w-0 max-w-[50%] shrink-0 rounded-md bg-cream px-2 py-0.5 text-xs font-medium text-charcoal dark:bg-accent/15 dark:text-accent">
                         <span className="sr-only">کد </span>
@@ -213,18 +215,21 @@ export function ProductsPage() {
                   <Link
                     to={`/products/${product.id}`}
                     aria-label={`جزئیات ${product.name}`}
-                    className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-2 text-sm font-medium text-accent-strong hover:bg-charcoal/10 dark:text-accent dark:hover:bg-text-dark/10 lg:order-last"
+                    className="focus-ring col-start-2 row-span-2 row-start-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-2 text-sm font-medium text-accent-strong hover:bg-charcoal/10 dark:text-accent dark:hover:bg-text-dark/10 lg:order-last lg:col-start-auto lg:row-span-1 lg:row-start-auto"
                   >
                     <span className="hidden sm:inline">جزئیات</span>
                     <ChevronLeft size={20} aria-hidden="true" />
                   </Link>
-                  <dl className="col-span-2 grid grid-cols-3 gap-2 lg:col-span-1 lg:contents">
+                  <dl className="col-start-1 flex min-w-0 flex-wrap gap-1 lg:contents">
                     {PRICES.map((price) => (
-                      <div key={price} className="min-w-0">
-                        <dt className="text-xs leading-5 text-slate-600 dark:text-text-dark">
+                      <div
+                        key={price}
+                        className="inline-flex min-w-0 max-w-full items-baseline gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] dark:bg-text-dark/10 lg:block lg:bg-transparent lg:p-0 lg:dark:bg-transparent"
+                      >
+                        <dt className="shrink-0 text-slate-600 dark:text-text-dark lg:text-xs lg:leading-5">
                           {priceShortLabels[price]}
                         </dt>
-                        <dd className="text-sm font-medium tabular-nums [overflow-wrap:anywhere]">
+                        <dd className="min-w-0 font-medium tabular-nums [overflow-wrap:anywhere] lg:text-sm">
                           {faPrice(product[`${price}_price`])}
                         </dd>
                       </div>

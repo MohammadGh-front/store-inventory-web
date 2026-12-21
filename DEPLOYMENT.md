@@ -7,14 +7,108 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## PR #31 production release: 2026-12-20
+## Mobile UI production release: PR #33
+
+The owner approved dependency-order squash merges of docs PR #32 (`e1527fe`)
+and mobile PR #33. After #32, main was merged into the mobile branch to resolve
+README conflicts, without a rebase or force push. Fresh PR CI passed before
+#33 was squash-merged as exact application commit
+`cd21b1b9cb7c4979163ff26fe860f663ef6c97cd`. Local main was fast-forwarded.
+[Combined-main CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/50743441764)
+also passed Backend (169 tests), Frontend (129 tests/build), and E2E and
+Accessibility (95 browser cases) before activation.
+
+Production runs this exact commit with all three existing production Compose
+files. No development override, environment regeneration or account change was
+used. Source and linux/amd64 production images were built locally and transferred
+over SSH. Received bundle/archive checksums, image configuration, ordered layers,
+platform and revision labels matched before activation. SHA-256 values:
+
+- Source bundle: `850bf59b504f9cb7c9f3e9af1dd27858498ccb78d316d7607c00d1c7d9eb09f6`.
+- Compressed image archive: `9cec0e4720786430c92c771235cabe1431b3320949314c35664192423e9a88ce`.
+
+Actual running image IDs:
+
+- Backend/control: `sha256:2890922b27e12d188a1c07e580a3cb2b99e633d4bbea3aefcfc9a39af502aa19`.
+- Nginx/frontend: `sha256:5fb1380b51ac89bb2ec66a981d8f9acf0f516a1891a98a03ee940e8e0caad081`.
+
+### Protected safety snapshot and preservation
+
+Fresh snapshot: `/root/store-inventory-rollbacks/20261221T064028Z-pr33`.
+It contains `database-and-media.tar.gz.gpg`, `existing-backups.tar.gz.gpg`,
+verification manifests/reports, before/start/post-health fingerprints, previous
+image references/helper and `PROTECTED-until-owner-confirms-stability`.
+Keep it and every earlier protected snapshot until explicit owner stability
+confirmation; no hold was released or old snapshot pruned.
+
+Control was stopped first, active/blocked helper operations were excluded, the
+helper stopped and backend gracefully drained. The snapshot was created only
+after both writers stopped, with the filesystem API-presence lock held. Both
+encrypted archives passed decryption and manifest/checksum verification before
+the checkout or production image aliases changed. Archive SHA-256 values:
+
+- Database/media: `48a8021ef00e518e94074a468fdbdb60bd829c6fe0ce69a157c2ee94af7e8cf2`.
+- All existing backup files: `ebf03c73effec8a318adbd00ebb6855fde4e37b0999dcf40f24cb21ccc9c8fd64`.
+
+Unchanged private environment/key copy:
+`/root/store-inventory-secrets/20261221T064028Z-pr33/production.env`.
+The original `.env` remains root-owned mode 0600 and byte-identical. Backend
+and control runtime-secret fingerprints match before/after; database/JWT and
+settings/backup encryption keys were not regenerated. No private production
+scripts, original inventory or environment/key material were downloaded locally.
+
+All database table hashes matched before activation, after startup and after
+public health checks. Preservation results:
+
+| Data | Before and after |
+|---|---:|
+| Products | 17: 9 active, 8 soft-deleted |
+| Product-history rows | 48 |
+| Users/passwords | 2, unchanged |
+| Existing refresh sessions | 1, unchanged |
+| Encrypted settings | 5 |
+| Media files | 8, identical hashes |
+| Backup records | 8 |
+| Existing backup files | 17, identical hashes |
+
+Alembic reports **current = head = `0010_super_admin`**. This UI release adds
+no migration, so no migration, role promotion or session revocation was run.
+The existing host-helper source matches the repository; no helper upgrade or
+configuration/credential change was needed. Actual control UID 10001 can read
+helper status. Backend/control/db are healthy, nginx config passes and only
+this release's own maintenance marker was removed after verified activation.
+
+### HTTPS and mobile verification
+
+- Both apex and www `/api/health` return 200 with database connected, verified
+  from the server and independently from the owner's development machine.
+- All 34 public web files and eight media files match expected hashes over each
+  trusted HTTPS domain; HSTS is present. Running image revision/configuration
+  checks match the exact application release.
+- Sixteen read-only Chromium probes load the actual deployed HTTPS HTML/JS/CSS
+  and substitute synthetic role/product API responses locally in the browser.
+  All pass at 320/390px in both themes for Admin, Super Admin, Developer and
+  Staff: Menu/Profile right, centered title/theme left, four core privileged tabs
+  (two for Staff), aligned single-line labels, no overflow, 44px header controls,
+  final-row/FAB clearance, missing-price dash, Code privacy, role-safe placeholders,
+  drawer/focus and zero Axe WCAG A/AA violations. Screenshots are retained locally.
+
+The production browser-session automation connection was unavailable. These
+controlled probes verify deployed assets/layout and do **not** establish genuine
+signed-in production role behavior or physical-phone operation. No production
+session/token/account or test product was created to complete them. Owner
+signed-in confirmation, physical camera/QR/voice, real S3/Bale/recovery and the
+remaining operational checks stay open in README §13.
+
+## Historical PR #31 production release: 2026-12-20
 
 Owner-approved PR #31 was marked ready and squash-merged as
 `edf08bd4a91be730c82e71f15f5d143840f2ac6f`, then local main was updated.
 Latest PR CI and [combined-main CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/50671386795)
 passed Backend (169 tests), Frontend (125 tests/build), and E2E and Accessibility
 (79 cases). This exact application commit is live; later documentation-only
-commits do not change the recorded running image/source revision.
+commits did not change that release's running image/source revision. The later
+mobile release above supersedes its application revision.
 
 The live pre-release revision was `9f2bdbc`, schema `0008_product_code_text`.
 Production GitHub credentials were not added. The exact merged Git bundle and

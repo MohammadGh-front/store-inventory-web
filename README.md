@@ -1,5 +1,7 @@
 # store-inventory-web
 
+> **Mobile Products review (D246):** `feat/mobile-products-ui` prepares the owner-reviewed mobile layout for a separate PR. Menu/Profile are on the right, title centered and theme control on the left; four core tabs keep User Management in the drawer/desktop management links. Compact price pills retain text Code badges and missing-price dashes. Staff search mentions only product name/price. Verification and latest-head CI gate review; merge and production deployment await owner approval.
+
 > **Current production release (2026-12-20, D244–D245):** approved [PR #31](https://github.com/MohammadGh-front/store-inventory-web/pull/31) is merged and exact application commit `edf08bd4a91be730c82e71f15f5d143840f2ac6f` is live. PR and combined-main CI passed 169 backend, 125 frontend and 79 browser tests. Alembic current/head is `0010_super_admin`; existing products, passwords, history, encrypted settings, media, backups and runtime-secret fingerprints are preserved. Admin username `admin` (display `amir`) is now Super Admin; its three old sessions were intentionally revoked, so sign in again with the same password. Protected snapshot `/root/store-inventory-rollbacks/20261220T195023Z-pr31` remains held until explicit owner stability confirmation. See [DEPLOYMENT.md](DEPLOYMENT.md) for proof and remaining genuine-session/phone/provider checks.
 
 > **Feature batch (D235–D243):** Staff daily limits, text prices/private dollar price, public catalog voice/view modes, compact Settings and Super Admin account management are included in the live release. D242 confirms one count per form save including its image, and one per standalone image change.
@@ -365,7 +367,7 @@ Rules:
 
 - **Mobile-first CSS** with one layout threshold: Tailwind `lg` (`1024px`). Below 1024px (phones and tablets), hide the sidebar completely and use the top header plus touch-optimized bottom navigation. At 1024px and above (laptops and desktops), show the right-side sidebar and hide the bottom navigation.
 - **Desktop:** retain a sidebar and full product table. On phones/tablets, optimize space for touch and use dedicated product details.
-- **Authenticated mobile navigation:** sticky top app bar with the page title on the right and a hamburger on the left. Drawer slides in from the right and contains Profile, Change Password, Admin-only Bale Outbox and Backup Dashboard, and Logout.
+- **Authenticated mobile navigation (D246):** sticky top bar with Menu/Profile on the right, centered page title and theme toggle on the left. The right-side drawer contains Profile, Change Password and permission-filtered management links, including User Management for Super Admin/Developer. User Management remains accessible in desktop management navigation; it is excluded from the four core bottom tabs.
 - **Bottom navigation:** fixed at the bottom, RTL order from right to left: Dashboard, Products, Admin-only Incomplete Products, Admin-only Settings. Each interactive target is at least 44×44px.
 - **Quick add:** Admin and Staff get a floating `+` button at bottom-left above the bottom navigation.
 - **Staff/Admin mobile product list:** no images. Each RTL row shows bold product name; purchase, retail, and wholesale prices with Persian labels and Toman formatting; an Admin-only Code badge if available; and a View Details eye/chevron on the far left. Do not make the entire row clickable.
@@ -512,6 +514,9 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] **Mobile Products D246 local verification:** Staff-safe placeholder, 320/390px layout, accessibility, single-line tabs and final-row/FAB clearance pass in both themes for all four signed-in roles.
+- [ ] **Mobile Products D246 delivery:** latest PR CI must pass before owner merge/deployment approval. The mobile PR is stacked on the pending PR #32 production documentation to keep its diff focused.
+
 - [x] **D235–D242 implementation:** Staff operation budgets with atomic image/form saves, text prices/private dollar field, catalog speech and persistent modes, Settings cleanup and Super Admin management on `feat/staff-limits-text-prices-user-management` from latest main `9f2bdbc`.
 - [x] **D235–D243 review:** PR #31 approved and squash-merged as `edf08bd`; latest PR and combined-main CI are green (D244).
 - [x] **D244–D245 rollout:** protected snapshot, migration/helper upgrade, preservation checks and live verification completed for `edf08bd`. Retain snapshot; genuine-session/phone/provider manual checks remain open.
@@ -563,6 +568,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D246 implementation: mobile header placement, four core bottom tabs, User Management in drawer/desktop management links, compact wrapping price pills and preserved free-text Code/missing-price display. Local validation passes 169 backend tests, 129 frontend tests, lint/format/types/build and 16 controlled-fixture Chromium geometry/WCAG cases (four roles, 320/390px, both themes). A deliberate wrong account-management permission fails the new unit regression; restoring the correct permission passes. Backend tests use the normal three-session limit rather than the isolated browser stack's 1000-session override. Full real-service browser coverage remains required in latest PR CI; physical-phone and existing production/provider checks remain separate.
 
 - D245 production deployment: verified encrypted database/media and all 15 existing backup files at `/root/store-inventory-rollbacks/20261220T195023Z-pr31`; retain until explicit stability confirmation. Applied `0009` and `0010` with both writers stopped; updated helper/control together. Normalized before/after and post-start hashes preserve 17 products (9 active/8 soft-deleted), 48 product-history rows, 2 users/passwords, 5 encrypted settings, 8 media files and 15 backup files. Admin/amir is Super Admin; only its three old sessions were revoked. Environment/runtime-secret fingerprints match. Trusted apex/www health, redirects/HSTS/CSP, all 34 image web files and eight media hashes, public catalog allowlist and guest Developer/backup 404 passed. Read-only deployed feature/policy/schema checks pass; genuine authenticated HTTP/UI and real phone/provider checks remain separate.
 
@@ -729,6 +736,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- **Mobile Products D246:** complete local checks and latest PR CI, then await the owner's explicit merge and production deployment approval. The running production revision remains `edf08bd`; no migration or production action is part of this review.
+
 - **D245 remaining checks:** rollout and preservation verification are complete. Retain the protected snapshot and private environment copy until explicit owner stability confirmation. Complete genuine signed-in Super Admin/Staff/Developer UI and HTTP checks, physical phone camera/QR/voice and provider/recovery checks; do not fabricate sessions or seed inventory for QA.
 
 - **Inventory follow-up:** PR #29 was already live as `9f2bdbc`, migration `0008`, before the D245 rollout. Its camera/QR/free-text-Code/purchase-only-date features are retained. Current schema is `0010`; incompatible recovery requires the protected-backup flow rather than a lossy downgrade. Physical device checks remain open.
@@ -774,6 +783,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+The owner supplied the D246 mobile design and verification requirements and authorized PR delivery. No implementation question remains; merge and production deployment require the owner's approval after green CI.
 
 D244 authorized PR #31 merge/deployment and superseded the PR-only hold. Deployment is verified in D245. Snapshot stability confirmation and genuine-session/phone/provider manual checks remain; no further implementation permission is needed for this completed release.
 
@@ -1096,6 +1107,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D245 | Production execution (2026-12-20): PR #31 ready/latest-green-CI squash-merged as edf08bd4a91be730c82e71f15f5d143840f2ac6f; combined-main CI passed 169 backend, 125 frontend and 79 browser cases. Exact source/images transferred with verified checksums/config/layers. Stopped control/helper/backend, verified protected encrypted database/media and all 15 existing backup files at /root/store-inventory-rollbacks/20261220T195023Z-pr31, and retained private unchanged environment copy. Applied 0009/0010; current=head=0010_super_admin; helper/control upgraded together. Normalized before/after and post-start hashes preserve 17 products (9 active/8 soft-deleted), 48 history rows, 2 users/passwords, 5 settings, 8 media and 15 backup files. Admin/amir is Super Admin; three old Admin sessions intentionally revoked, other accounts/sessions unchanged. Environment/runtime-secret fingerprints match. Trusted apex/www health/redirects/HSTS/CSP, all 34 web-file/eight media hashes, catalog allowlist and Guest Developer/backup 404 pass. Read-only deployed text/schema/privacy/role/settings checks and actual control-UID helper status/logs/jobs pass. Removed only this operator maintenance marker; no blocked job cleared. Genuine authenticated HTTP/UI, physical phone and provider/recovery checks remain pending. S3 unconfigured, Bale enabled/decryptable, panel deploy disabled. Retain all protected snapshots until explicit stability confirmation. |
 
+| D246 | Owner requested mobile Products review/PR delivery: Menu and Profile on the right, centered title and theme on the left, four core bottom tabs with User Management moved to permission-filtered drawer/desktop management links, compact purchase/retail/wholesale pills, free-text Code badges and a clean dash for missing wholesale. Preserve Staff's name/price-only search placeholder and the reserved bottom space above the FAB. Require role/privacy regressions, 320/390px geometry and WCAG checks in both themes and all latest-head CI checks green. Deliver for owner approval; do not merge or deploy. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1121,6 +1134,8 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 **Current next step:** PR #31 is live at exact application commit `edf08bd4a91be730c82e71f15f5d143840f2ac6f` (D245); both PR and main CI passed. Retain all protected rollback snapshots and private key/environment copies until explicit owner stability confirmation. Owner should sign in again as `admin` with its unchanged password to verify Super Admin account management. Complete genuine signed-in role/UI checks, physical phone camera/QR/voice, real S3/Bale/recovery and remaining operations work. No account recreation, password/key regeneration, inventory seeding or incompatible old-image-only rollback is needed. Later documentation commits do not change the recorded running application image/source revision.
+
+**Mobile review handoff (D246):** finish the mobile Products PR's latest-head CI and leave it ready for the owner's merge/deployment approval. This review does not change the recorded running release or complete any physical-phone/provider checklist item.
 
 ## License
 

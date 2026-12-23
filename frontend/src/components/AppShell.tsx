@@ -16,6 +16,7 @@ interface AppShellProps {
 
 export function AppShell({ title, children, immersive = false }: AppShellProps) {
   const location = useLocation()
+  const incompleteMobile = location.pathname === '/incomplete-products'
   const { can, logout } = useAuth()
   const user = useUser()
   const [drawerRoute, setDrawerRoute] = useState<string | null>(null)
@@ -80,7 +81,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
             </button>
           </div>
         </aside>
-        <div className="min-h-dvh lg:ms-64">
+        <div className={`min-h-dvh lg:ms-64 ${incompleteMobile ? 'incomplete-mobile' : ''}`}>
           <header
             className={`${immersive ? 'hidden lg:block' : ''} sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal`}
           >
@@ -119,7 +120,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                     افزودن محصول
                   </Link>
                 ) : null}
-                <ThemeToggle />
+                <ThemeToggle bordered={incompleteMobile} />
               </div>
             </div>
           </header>
@@ -140,7 +141,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
           <Link
             to={addProductPage.path}
             aria-label="افزودن محصول"
-            className="add-product fixed bottom-[calc(5.5rem+var(--app-safe-bottom))] end-4 z-30 min-h-12 gap-2 rounded-2xl shadow-lg sm:end-6 lg:hidden"
+            className={`add-product fixed bottom-[calc(5.5rem+var(--app-safe-bottom))] z-30 min-h-12 gap-2 rounded-2xl shadow-lg lg:hidden ${incompleteMobile ? 'right-4 bg-amber-400 sm:right-6' : 'end-4 sm:end-6'}`}
           >
             <Plus size={23} aria-hidden="true" />
             افزودن محصول
@@ -149,7 +150,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
         {!immersive ? (
           <nav
             aria-label="ناوبری پایین"
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[var(--app-safe-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden"
+            className={`fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[var(--app-safe-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden ${incompleteMobile ? 'incomplete-navigation' : ''}`}
           >
             {/* Equal columns for however many links the role has: four for Admin, two for Staff. */}
             <div className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col">

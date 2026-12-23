@@ -51,6 +51,27 @@
 }
 
 @layer components {
+  @media (max-width: 1023px) {
+    .incomplete-mobile {
+      background-color: #fcfcfc;
+      background-image: radial-gradient(#94a3b812 0.6px, transparent 0.6px);
+      background-size: 8px 8px;
+    }
+
+    .dark .incomplete-mobile {
+      background-color: theme('colors.charcoal-deep');
+      background-image: radial-gradient(#d1d5db0a 0.6px, transparent 0.6px);
+    }
+
+    .incomplete-mobile > header {
+      @apply bg-white dark:bg-charcoal;
+    }
+
+    .incomplete-navigation a[aria-current='page'] > span:first-child {
+      @apply w-16 bg-amber-400;
+    }
+  }
+
   .catalog-hero {
     background-color: #fce9f3;
     background-image: url('/images/catalog/catalog-banner-bg.svg');

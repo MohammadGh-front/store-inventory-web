@@ -1,6 +1,6 @@
 # store-inventory-web
 
-> **Review PR:** [Draft #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) contains D249–D251. Local checks pass 176 backend, 134 frontend and 114 browser cases. Require latest green CI and owner review; leave this PR unmerged and undeployed.
+> **Review PR:** [Draft #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) contains D249–D252. The mobile Incomplete Products reference revision adds pill filters, a patterned canvas and the amber empty-state tile. Frontend checks pass 135 unit tests; targeted browser checks cover both themes at 320/390px. Require latest green CI and owner review; leave this PR unmerged and undeployed.
 
 > **Current review work (D249–D250):** compact authenticated mobile pages and reason-filtered Incomplete Products are authorized on `feat/mobile-pages-incomplete-filters` from latest main `ac1f1d1`. Preserve the deployed D248 release, roles/security and accessibility. Deliver tests/screenshots and a draft PR with green CI. **Do not merge or deploy before owner review.**
 
@@ -517,6 +517,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] D252 mobile Incomplete reference revision: accessible price/code/supplier pills, exact mobile empty copy, amber box/check tile, scoped dotted canvas and bordered theme control, right-side amber FAB and wider active-tab indicator. Retain desktop select/copy, export and shared filter/edit logic; verify responsive, keyboard and Axe behavior before review.
+
 - [x] D249 compact Dashboard/Products/Incomplete/Settings implementation and targeted 320/390px light/dark screenshots, 44px/24px-safe-inset/FAB geometry and Axe checks. Long recent-name/actor regression also passes after fixing Dashboard grid min-width.
 - [x] D250 shared filters, matching totals/export/dashboard, reason-preserving edit return and RBAC tests. Local backend/frontend gates pass 176/134 tests; all 114 browser cases pass.
 - [x] Complete local browser suite: 114 Chromium/Firefox/WebKit cases, including all 19 new journeys.
@@ -576,6 +578,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D252 implements the owner's Incomplete Products mobile reference in PR #35. Mobile pills share the existing URL/cache/paging handler with the unchanged desktop select. The zero-count line is screen-reader-only on mobile; Excel export remains available beneath the empty card. New tests exercise each mobile empty state, active pills, keyboard switching, selected export, desktop switching and 320/390px light/dark screenshots. The existing real API completion and populated-layout tests pass. No backend, RBAC, schema or production change is part of this visual revision.
 
 - D251 implementation: shared SQL condition for price/code/supplier list, total, export and default Dashboard KPI; per-reason query/cache and first-page reset on reselection; selected reason retained through edit/save/cancel. Compact shared mobile header, rows/chips, KPI/history/update badge, outlined incomplete actions, horizontal QR and two-column Bale cards preserve permissions, masked credentials and desktop/sidebar behavior. All 176 backend and 134 frontend tests and required lint/format/types/build pass. Nineteen new browser cases verify 320/390px both themes, real filter/edit flows, touch targets, safe-area/FAB geometry and Axe; an additional existing real-data journey plus long-label fixture passes after finding/fixing grid overflow. The complete local browser suite passes all 114 cases; latest PR CI remains an independent gate. A concurrent-deletion regression also verifies selected-reason return when the edit load fails. Generated reports are excluded from Docker/test inputs. No production access, schema migration or deployment occurred.
 
@@ -749,7 +753,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
-- **D249–D251:** implementation and local verification are complete in [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35). Finish latest-head CI and wait for owner review. This request does not authorize merge, production access, migration or deployment.
+- **D249–D252:** implementation is in [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35). Finish latest-head CI and wait for owner review of the revised mobile reference. This request does not authorize merge, production access, migration or deployment.
 
 - **Mobile Products D248:** the owner-approved release is live as `cd21b1b`. Keep `/root/store-inventory-rollbacks/20261221T064028Z-pr33` and all earlier protected snapshots/private environment copies until explicit stability confirmation. Complete genuine signed-in and real-phone confirmation; synthetic role probes do not mark those manual checks complete.
 
@@ -797,6 +801,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+D252 is explicitly authorized by the owner's new screenshot/request. Keep the existing desktop control and copy, all filter/export/edit/RBAC rules, and the empty-state export as a secondary action. No further design requirement is assumed; no merge or deployment is authorized.
 
 D249–D250 scope is explicitly authorized. Follow the supplied exact NULL-only price definition; optional blank inputs already normalize to NULL. Preserve existing permission-driven links: User Management is Super Admin/Developer-only, and Staff sees only permitted tabs. No additional feature question is needed.
 
@@ -1131,6 +1137,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D251 | D249–D250 implementation uses one shared SQL condition, typed reason parameters and reason-specific cache/export keys. Reselecting a filter resets cached paging, while save/cancel retains the selected reason. Keep accessible h1 semantics visually hidden on mobile duplicate titles; preserve desktop/sidebar and role-gated navigation. The shared bottom inset defaults to env(safe-area-inset-bottom) and is tested at 24px with actual final-row/FAB/nav geometry. Preserve QR1024 download generation and explicit accessible names. A full real-data accessibility run exposed long-name min-content overflow missed by short fixtures; fixed with bounded one-column/min-width grid and badge shrink behavior, and added long title/actor fixtures without loosening thresholds. Local 176 backend/134 frontend gates and all 114 browser cases pass; require latest-head CI and owner review. Edit load-error return preserves the selected reason too, with a concurrent-deletion regression. No production action or migration. |
 
+| D252 | Owner requested the supplied mobile Incomplete Products reference on existing PR #35: RTL price/default, code and supplier pill filters; bordered square header controls; a faint dotted canvas, white rounded empty card and amber cube/check tile; exact mobile price-empty message; right-side warm amber FAB and wider active indicator. Scope new styling to this route below 1024px, retain desktop dropdown/copy and shared API/cache/edit/export logic, and keep the empty export available below the card. Add mobile empty-state/keyboard/export/desktop regression tests and 320/390px light/dark screenshots. Preserve RBAC and all data rules. Push only after local checks; require latest green CI and owner review, without merge or production deployment. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1155,7 +1163,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** review [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) for D249–D251 on feat/mobile-pages-incomplete-filters. Local checks pass 176 backend, 134 frontend and 114 browser cases. Require latest-head green CI and owner review; do not merge or access/change production. The D248 production release and all protected snapshots/keys remain intact. Physical-phone safe-area/QR checks remain manual.
+**Current next step:** review [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) for D249–D252 on feat/mobile-pages-incomplete-filters, including the revised mobile Incomplete reference screenshots. Frontend checks pass 135 unit tests; run the expanded 118-case browser suite and require latest-head green CI and owner review. Do not merge or access/change production. The D248 production release and all protected snapshots/keys remain intact. Physical-phone safe-area/QR checks remain manual.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

@@ -20,6 +20,40 @@ const product: Product = {
   updated_at: '2026-01-01T00:00:00Z',
 }
 
+it('mobile pills share the desktop filter, announce selection and keep empty export available', async () => {
+  const requests: string[] = []
+  let exported: unknown
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  serve({
+    'GET /auth/me': ok(admin),
+    'GET /products/incomplete': (config) => {
+      requests.push((config.params as { reason: string }).reason)
+      return ok({ items: [], total: 0, next_cursor: null })
+    },
+    'GET /products/incomplete/export': (config) => {
+      exported = config.params
+      return ok('bytes')
+    },
+  })
+  renderApp('/incomplete-products')
+  await screen.findByText('همه قیمت‌ها کامل هستند')
+  expect(screen.getByRole('button', { name: 'قیمت' })).toHaveAttribute('aria-pressed', 'true')
+  for (const [label, reason, message] of [
+    ['کد', 'code', 'همه محصولات کد دارند'],
+    ['تأمین‌کننده', 'supplier', 'همه محصولات تأمین‌کننده دارند'],
+  ] as const) {
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    await screen.findByText(message)
+    expect(screen.getByRole('combobox', { name: 'نمایش' })).toHaveValue(reason)
+    expect(screen.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true')
+    expect(requests.at(-1)).toBe(reason)
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'خروجی اکسل' }))
+  await waitFor(() => expect(exported).toEqual({ reason: 'supplier' }))
+})
+
 it('returns to the selected filter if a product disappears before the edit form loads', async () => {
   let present = true
   serve({

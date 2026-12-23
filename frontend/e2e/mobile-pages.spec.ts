@@ -5,6 +5,8 @@ import { noOverflow, theme } from './helpers'
 const cases = [
   { path: '/', title: 'داشبورد', role: 'super_admin' },
   { path: '/', title: 'داشبورد', role: 'staff' },
+  { path: '/products', title: 'محصولات', role: 'super_admin' },
+  { path: '/products', title: 'محصولات', role: 'staff' },
   { path: '/incomplete-products', title: 'محصولات ناقص', role: 'super_admin' },
   { path: '/settings', title: 'تنظیمات', role: 'super_admin' },
 ]
@@ -67,9 +69,19 @@ for (const width of [320, 390]) {
                 })),
               },
             })
-          } else if (path === '/api/products/incomplete') {
+          } else if (path === '/api/products/incomplete' || path === '/api/products') {
             await route.fulfill({
-              json: { items: products, total: products.length, next_cursor: null },
+              json: {
+                items: products.map((product) =>
+                  Object.fromEntries(
+                    Object.entries(product).filter(
+                      ([field]) => privileged || !['code', 'supplier'].includes(field),
+                    ),
+                  ),
+                ),
+                total: products.length,
+                next_cursor: null,
+              },
             })
           } else if (path === '/api/settings') {
             await route.fulfill({
@@ -95,12 +107,17 @@ for (const width of [320, 390]) {
           await expect(page.getByText('۱۴ محصول با قیمت ناقص')).toBeVisible()
         if (scenario.path === '/')
           await expect(page.getByRole('region', { name: 'خلاصه موجودی' })).toBeVisible()
+        if (scenario.path === '/products')
+          await expect(
+            page.getByRole('link', { name: 'جزئیات سوزن چرخ خانگی ارگان' }),
+          ).toBeVisible()
         await theme(page, dark)
         // Exercise the same production safe-area formulas with a nonzero bottom inset.
         if (dark)
-          await page.evaluate(() =>
-            document.documentElement.style.setProperty('--app-safe-bottom', '24px'),
-          )
+          await page.evaluate(() => {
+            document.documentElement.style.setProperty('--app-safe-bottom', '24px')
+            document.documentElement.style.setProperty('--app-safe-right', '12px')
+          })
         const header = page.getByRole('banner')
         const menu = (await header
           .getByRole('button', { name: 'باز کردن منوی کاربری' })
@@ -121,6 +138,15 @@ for (const width of [320, 390]) {
         const bottom = page.getByRole('navigation', { name: 'ناوبری پایین' })
         await expect(bottom.getByRole('link')).toHaveCount(privileged ? 4 : 2)
         await expect(bottom.getByRole('link', { name: 'مدیریت کاربران' })).toHaveCount(0)
+        const active = bottom.locator('a[aria-current="page"]')
+        await expect(active).toHaveCount(1)
+        const indicator = (await active.locator('span').first().boundingBox())!
+        const activeIcon = (await active.locator('svg').boundingBox())!
+        expect(indicator.width).toBe(24)
+        expect(indicator.height).toBe(4)
+        expect(
+          Math.abs(indicator.x + indicator.width / 2 - activeIcon.x - activeIcon.width / 2),
+        ).toBeLessThanOrEqual(1)
         const labels = await bottom.locator('a > span:last-child').evaluateAll((nodes) =>
           nodes.map((node) => ({
             top: node.getBoundingClientRect().top,
@@ -180,14 +206,20 @@ for (const width of [320, 390]) {
         await page.screenshot({ path: testInfo.outputPath('mobile-top.png') })
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         const last =
-          scenario.path === '/incomplete-products'
+          scenario.path === '/incomplete-products' || scenario.path === '/products'
             ? page.getByRole('main').getByRole('listitem').last()
             : page.getByRole('main').locator('a,button,input,select').last()
         const lastBox = (await last.boundingBox())!
-        const fab = (await page
-          .getByRole('link', { name: 'افزودن محصول', exact: true })
-          .last()
-          .boundingBox())!
+        const fabLink = page.getByRole('link', { name: 'افزودن محصول', exact: true }).last()
+        const fab = (await fabLink.boundingBox())!
+        expect(width - fab.x - fab.width).toBe(16 + (dark ? 12 : 0))
+        expect((width === 320 ? 640 : 844) - fab.y - fab.height).toBe(88 + (dark ? 24 : 0))
+        expect(fab.height).toBe(44)
+        expect(await fabLink.evaluate((el) => getComputedStyle(el).fontSize)).toBe('12px')
+        const plus = (await fabLink.locator('svg').boundingBox())!
+        expect(plus.width).toBe(20)
+        expect(plus.height).toBe(20)
+        expect(Math.abs(plus.y + plus.height / 2 - fab.y - fab.height / 2)).toBeLessThanOrEqual(1)
         const nav = (await bottom.boundingBox())!
         expect(lastBox.y).toBeGreaterThanOrEqual(0)
         expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(fab.y - 8)

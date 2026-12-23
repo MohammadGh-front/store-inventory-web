@@ -1,6 +1,6 @@
 # store-inventory-web
 
-> **Review PR:** [Draft #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) contains D249–D253. The mobile Incomplete Products reference revision adds pill filters, a patterned canvas and the amber empty-state tile. D253 removes its Excel export button on mobile and desktop. Frontend verification covers 135 unit tests and both themes at 320/390px. Require latest green CI and owner review; leave this PR unmerged and undeployed.
+> **Review PR:** [Draft #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) contains D249–D254. The Incomplete reference revision includes pill filters and no Excel button. D254 standardizes all mobile tabs to a centered 24×4px active indicator and a compact 44px-high bottom-right FAB with shared safe-area offsets. Frontend verification covers 135 unit tests and both themes at 320/390px. Require latest green CI and owner review; leave this PR unmerged and undeployed.
 
 > **Current review work (D249–D250):** compact authenticated mobile pages and reason-filtered Incomplete Products are authorized on `feat/mobile-pages-incomplete-filters` from latest main `ac1f1d1`. Preserve the deployed D248 release, roles/security and accessibility. Deliver tests/screenshots and a draft PR with green CI. **Do not merge or deploy before owner review.**
 
@@ -517,6 +517,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] D254 shared mobile navigation/FAB refinement: fixed 24×4px centered indicator, bottom-right compact 44px FAB with 12px label/20px icon, common right/bottom safe-area formulas. Expanded geometry/Axe coverage includes all four tabs plus Staff Products/Dashboard at 320/390px in both themes.
+
 - [x] D252–D253 mobile Incomplete reference revision: accessible price/code/supplier pills, exact mobile empty copy, amber box/check tile, scoped dotted canvas and bordered theme control, right-side amber FAB and wider active-tab indicator. Retain desktop select/copy and shared filter/edit logic; remove only this page's Excel export button at the owner's request. Verify responsive, keyboard and Axe behavior before review.
 
 - [x] D249 compact Dashboard/Products/Incomplete/Settings implementation and targeted 320/390px light/dark screenshots, 44px/24px-safe-inset/FAB geometry and Axe checks. Long recent-name/actor regression also passes after fixing Dashboard grid min-width.
@@ -578,6 +580,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D254 removes the Incomplete-only indicator/FAB exceptions. Every mobile tab now uses the same fixed-size centered active indicator and compact bottom-right FAB. Existing scroll-container bottom padding is retained and checked against the actual final product row or control after scrolling. Tests verify identical size/offsets and nonzero simulated bottom/right insets, plus role-filtered navigation. Desktop controls and the removed Incomplete export remain unchanged.
 
 - D252–D253 implements the owner's Incomplete Products mobile reference in PR #35. Mobile pills share the existing URL/cache/paging handler with the unchanged desktop select. The zero-count line is screen-reader-only on mobile. Per the owner's follow-up, this page no longer shows Excel export on any screen size; the Products export and protected backend endpoint remain unchanged. New tests exercise each mobile empty state, active pills, keyboard switching, export-button absence, desktop switching and 320/390px light/dark screenshots. The existing real API completion and populated-layout tests pass. No backend, RBAC, schema or production change is part of this visual revision.
 
@@ -753,7 +757,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
-- **D249–D253:** implementation is in [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35). Finish latest-head CI and wait for owner review of the revised mobile reference. This request does not authorize merge, production access, migration or deployment.
+- **D249–D254:** implementation is in [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35). Finish latest-head CI and wait for owner review of the revised mobile reference and shared navigation/FAB. This request does not authorize merge, production access, migration or deployment.
 
 - **Mobile Products D248:** the owner-approved release is live as `cd21b1b`. Keep `/root/store-inventory-rollbacks/20261221T064028Z-pr33` and all earlier protected snapshots/private environment copies until explicit stability confirmation. Complete genuine signed-in and real-phone confirmation; synthetic role probes do not mark those manual checks complete.
 
@@ -801,6 +805,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+D254 explicitly authorizes uniform active indicators and compact bottom-right FABs across all authenticated mobile tabs. Use shared dimensions and safe-area formulas while preserving Staff's restricted tabs. No further requirement question is needed; no merge or deployment is authorized.
 
 D252 is explicitly authorized by the owner's new screenshot/request. D253 explicitly removes the Incomplete page's export button, superseding its initial retention. Keep the desktop filter/copy, API permissions and edit rules. No further design requirement is assumed; no merge or deployment is authorized.
 
@@ -1141,6 +1147,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D253 | Owner explicitly requested removing the Excel export button from Incomplete Products. Remove it on both mobile and desktop, including empty and populated states, with its page-specific mutation/error UI. Keep the backend export endpoint/permissions and the main Products-page export unchanged. Update unit and browser tests to assert absence, refresh the reference screenshots and require latest-head green CI on PR #35. This supersedes D252's temporary empty-state export retention; no merge or deployment is authorized. |
 
+| D254 | Owner requested final mobile refinements across Dashboard, Products, Incomplete and Settings at 320/390px in both themes: identical fixed centered active-tab bars; one bottom-right FAB with matching offsets/safe areas and a slightly smaller label/icon; preserve at least a 44px target and final-row clearance. Use a shared 24×4px indicator, 44px-high FAB, 12px label and 20px plus icon, with 16px right offset (24px from sm) plus the right inset, and the existing 88px bottom offset plus bottom inset. Remove D252's route-specific 64px bar and FAB placement. Extend browser tests/screenshots to Products for privileged and Staff roles and simulate 24px bottom/12px right insets. Keep desktop/RBAC/filter rules and D253's export removal. Require latest green CI, push PR #35, and wait for review without merge/deployment. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1165,7 +1173,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** review [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) for D249–D253 on feat/mobile-pages-incomplete-filters, including the revised mobile Incomplete reference screenshots without Excel export. Frontend verification covers 135 unit tests; run the expanded 118-case browser suite and require latest-head green CI and owner review. Do not merge or access/change production. The D248 production release and all protected snapshots/keys remain intact. Physical-phone safe-area/QR checks remain manual.
+**Current next step:** review [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) for D249–D254 on feat/mobile-pages-incomplete-filters, including uniform mobile indicators and compact bottom-right FABs. Frontend verification covers 135 unit tests; run the expanded 126-case browser suite and require latest-head green CI and owner review. Do not merge or access/change production. The D248 production release and all protected snapshots/keys remain intact. Physical-phone safe-area/QR checks remain manual.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

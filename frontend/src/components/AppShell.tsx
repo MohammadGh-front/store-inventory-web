@@ -141,16 +141,16 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
           <Link
             to={addProductPage.path}
             aria-label="افزودن محصول"
-            className={`add-product fixed bottom-[calc(5.5rem+var(--app-safe-bottom))] z-30 min-h-12 gap-2 rounded-2xl shadow-lg lg:hidden ${incompleteMobile ? 'right-4 bg-amber-400 sm:right-6' : 'end-4 sm:end-6'}`}
+            className="add-product fixed bottom-[calc(5.5rem+var(--app-safe-bottom))] right-[calc(1rem+var(--app-safe-right))] z-30 min-h-11 gap-1.5 rounded-2xl px-3 text-xs shadow-lg sm:right-[calc(1.5rem+var(--app-safe-right))] lg:hidden"
           >
-            <Plus size={23} aria-hidden="true" />
+            <Plus size={20} aria-hidden="true" />
             افزودن محصول
           </Link>
         ) : null}
         {!immersive ? (
           <nav
             aria-label="ناوبری پایین"
-            className={`fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[var(--app-safe-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden ${incompleteMobile ? 'incomplete-navigation' : ''}`}
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[var(--app-safe-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden"
           >
             {/* Equal columns for however many links the role has: four for Admin, two for Staff. */}
             <div className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col">

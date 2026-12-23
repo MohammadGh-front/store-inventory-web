@@ -5,6 +5,7 @@
 @layer base {
   :root {
     --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --app-safe-right: env(safe-area-inset-right, 0px);
     color-scheme: light;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
@@ -65,10 +66,6 @@
 
     .incomplete-mobile > header {
       @apply bg-white dark:bg-charcoal;
-    }
-
-    .incomplete-navigation a[aria-current='page'] > span:first-child {
-      @apply w-16 bg-amber-400;
     }
   }
 

@@ -77,7 +77,7 @@ for (const width of [320, 390]) {
       )
       expect(
         (await nav.locator('a[aria-current="page"] > span').first().boundingBox())!.width,
-      ).toBe(64)
+      ).toBe(24)
       const fab = (await page
         .getByRole('link', { name: 'افزودن محصول', exact: true })
         .last()

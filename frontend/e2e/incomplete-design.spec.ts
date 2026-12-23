@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { noOverflow, theme } from './helpers'
+import { noOverflow } from './helpers'
 
 for (const width of [320, 390]) {
   for (const dark of [false, true]) {
@@ -29,15 +29,13 @@ for (const width of [320, 390]) {
           })
         } else if (url.pathname === '/api/products/incomplete') {
           await route.fulfill({ json: { items: [], total: 0, next_cursor: null } })
-        } else if (url.pathname === '/api/products/incomplete/export') {
-          await route.fulfill({
-            body: 'test workbook',
-            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          })
         } else await route.fulfill({ status: 404, json: { detail: { code: 'not_found' } } })
       })
       await page.goto('/incomplete-products')
-      await theme(page, dark)
+      const themeToggle = page.getByRole('banner').getByRole('button', { name: 'حالت تاریک' })
+      if ((await themeToggle.getAttribute('aria-pressed')) !== String(dark))
+        await themeToggle.click()
+      await expect(themeToggle).toHaveAttribute('aria-pressed', String(dark))
       const bar = page.getByRole('group', { name: 'نمایش محصولات ناقص' })
       await expect(page.getByRole('combobox', { name: 'نمایش', exact: true })).toBeHidden()
       for (const [label, reason, message] of [
@@ -68,11 +66,7 @@ for (const width of [320, 390]) {
         await noOverflow(page)
         await page.screenshot({ path: testInfo.outputPath(`${reason}-empty.png`) })
       }
-      const request = page.waitForRequest((req) =>
-        req.url().includes('/api/products/incomplete/export'),
-      )
-      await page.getByRole('button', { name: 'خروجی اکسل' }).click()
-      expect(new URL((await request).url()).searchParams.get('reason')).toBe('supplier')
+      await expect(page.getByRole('button', { name: 'خروجی اکسل' })).toHaveCount(0)
       const toggle = page.getByRole('banner').getByRole('button', { name: 'حالت تاریک' })
       expect(await toggle.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
       const nav = page.getByRole('navigation', { name: 'ناوبری پایین' })
@@ -90,8 +84,6 @@ for (const width of [320, 390]) {
         .boundingBox())!
       expect(fab.x + fab.width).toBe(width - 16)
       expect(fab.y + fab.height).toBeLessThan((await nav.boundingBox())!.y)
-      const exportBox = (await page.getByRole('button', { name: 'خروجی اکسل' }).boundingBox())!
-      expect(exportBox.y + exportBox.height).toBeLessThanOrEqual(fab.y - 8)
       expect(
         (
           await new AxeBuilder({ page })
@@ -101,6 +93,7 @@ for (const width of [320, 390]) {
       ).toEqual([])
       await page.setViewportSize({ width: 1280, height: 900 })
       await expect(bar).toBeHidden()
+      await expect(page.getByRole('button', { name: 'خروجی اکسل' })).toHaveCount(0)
       await expect(page.getByRole('combobox', { name: 'نمایش', exact: true })).toHaveValue(
         'supplier',
       )

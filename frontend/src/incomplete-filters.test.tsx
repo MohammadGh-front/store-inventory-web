@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { renderApp } from './test/render'
 import { admin, serve, type Reply } from './test/server'
 import type { Product } from './products'
@@ -20,21 +20,13 @@ const product: Product = {
   updated_at: '2026-01-01T00:00:00Z',
 }
 
-it('mobile pills share the desktop filter, announce selection and keep empty export available', async () => {
+it('mobile pills share the desktop filter and announce selection without an export action', async () => {
   const requests: string[] = []
-  let exported: unknown
-  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
-  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   serve({
     'GET /auth/me': ok(admin),
     'GET /products/incomplete': (config) => {
       requests.push((config.params as { reason: string }).reason)
       return ok({ items: [], total: 0, next_cursor: null })
-    },
-    'GET /products/incomplete/export': (config) => {
-      exported = config.params
-      return ok('bytes')
     },
   })
   renderApp('/incomplete-products')
@@ -50,8 +42,7 @@ it('mobile pills share the desktop filter, announce selection and keep empty exp
     expect(screen.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true')
     expect(requests.at(-1)).toBe(reason)
   }
-  fireEvent.click(screen.getByRole('button', { name: 'خروجی اکسل' }))
-  await waitFor(() => expect(exported).toEqual({ reason: 'supplier' }))
+  expect(screen.queryByRole('button', { name: 'خروجی اکسل' })).not.toBeInTheDocument()
 })
 
 it('returns to the selected filter if a product disappears before the edit form loads', async () => {
@@ -81,12 +72,8 @@ it('returns to the selected filter if a product disappears before the edit form 
   expect(screen.getByRole('combobox', { name: 'نمایش' })).toHaveValue('supplier')
 })
 
-it('defaults to price and resets pagination/count when switching reasons; export follows selection', async () => {
+it('defaults to price and resets pagination/count when switching reasons', async () => {
   const requests: { reason: string; cursor?: string }[] = []
-  let exported: unknown
-  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
-  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   serve({
     'GET /auth/me': ok(admin),
     'GET /products/incomplete': (config) => {
@@ -101,10 +88,6 @@ it('defaults to price and resets pagination/count when switching reasons; export
         next_cursor: params.cursor ? null : 'price-next',
       })
     },
-    'GET /products/incomplete/export': (config) => {
-      exported = config.params
-      return ok('bytes')
-    },
   })
   renderApp('/incomplete-products')
   const select = await screen.findByRole('combobox', { name: 'نمایش' })
@@ -116,8 +99,7 @@ it('defaults to price and resets pagination/count when switching reasons; export
   fireEvent.change(select, { target: { value: 'code' } })
   await screen.findByText('۱ محصول بدون کد')
   expect(screen.queryByRole('button', { name: 'نمایش بیشتر' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'خروجی اکسل' }))
-  await waitFor(() => expect(exported).toEqual({ reason: 'code' }))
+  expect(screen.queryByRole('button', { name: 'خروجی اکسل' })).not.toBeInTheDocument()
   const previousPriceRequests = requests.filter((value) => value.reason === 'price').length
   fireEvent.change(select, { target: { value: 'price' } })
   await screen.findByText('۲ محصول با قیمت ناقص')

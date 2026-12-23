@@ -397,33 +397,15 @@ describe('محصولات ناقص', () => {
     expect(screen.queryByRole('link', { name: /تکمیل/ })).not.toBeInTheDocument()
   })
 
-  it('خروجی اکسل محصولات ناقص را دانلود می‌کند (D175)', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:export')
-    URL.revokeObjectURL = vi.fn()
-    const clicked: string[] = []
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-      this: HTMLAnchorElement,
-    ) {
-      clicked.push(this.download)
-    })
-    let exported = false
+  it('در صفحه محصولات ناقص دکمه خروجی اکسل ندارد', async () => {
     serve({
       ...me(admin),
       'GET /products/incomplete': () => ok({ items: [noCode], next_cursor: null, total: 1 }),
-      'GET /products/incomplete/export': () => {
-        exported = true
-        return ok('fake-xlsx-bytes')
-      },
     })
     renderApp('/incomplete-products')
 
     await screen.findByText('ماست')
-    fireEvent.click(screen.getByRole('button', { name: 'خروجی اکسل' }))
-
-    await waitFor(() =>
-      expect(clicked).toEqual([`incomplete-products-${todayJalali().replaceAll('/', '-')}.xlsx`]),
-    )
-    expect(exported).toBe(true)
+    expect(screen.queryByRole('button', { name: 'خروجی اکسل' })).not.toBeInTheDocument()
   })
 })
 

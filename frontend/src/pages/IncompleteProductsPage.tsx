@@ -1,9 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { FileSpreadsheet, PackageCheck, Pencil } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { PackageCheck, Pencil } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { faDigits } from '../format'
 import {
-  exportIncompleteProducts,
   incompleteReason,
   useIncompleteProducts,
   PRICES,
@@ -51,7 +50,6 @@ export function IncompleteProductsPage() {
   const pages = query.data?.pages ?? []
   const products = pages.flatMap((page) => page.items)
   const total = pages.at(-1)?.total ?? 0
-  const exportMutation = useMutation({ mutationFn: () => exportIncompleteProducts(reason) })
   const empty = query.isSuccess && products.length === 0
   function selectReason(next: IncompleteReason) {
     if (next === reason) return
@@ -59,17 +57,6 @@ export function IncompleteProductsPage() {
     queryClient.removeQueries({ queryKey: [...PRODUCTS_KEY, 'incomplete', next], exact: true })
     setParams({ reason: next })
   }
-  const exportControl = (
-    <button
-      type="button"
-      aria-label="خروجی اکسل"
-      disabled={exportMutation.isPending}
-      onClick={() => exportMutation.mutate()}
-      className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
-    >
-      <FileSpreadsheet size={20} aria-hidden="true" />
-    </button>
-  )
 
   return (
     <section className="relative -mx-4 -mt-4 sm:-mx-6 lg:mx-0 lg:mt-0">
@@ -105,7 +92,6 @@ export function IncompleteProductsPage() {
                 : filters[reason].label}
             </p>
           </div>
-          {!empty ? exportControl : null}
         </div>
         <div className="mt-3 hidden items-center gap-3 lg:flex">
           <label htmlFor="incomplete-reason" className="shrink-0 text-sm font-medium">
@@ -124,11 +110,6 @@ export function IncompleteProductsPage() {
             ))}
           </select>
         </div>
-        {exportMutation.isError ? (
-          <p role="alert" className="form-error mt-3">
-            خروجی اکسل ساخته نشد. دوباره تلاش کنید.
-          </p>
-        ) : null}
 
         {query.isPending ? (
           <>
@@ -213,11 +194,6 @@ export function IncompleteProductsPage() {
             ) : null}
           </>
         )}
-        {empty ? (
-          <div className="mt-3 flex justify-end lg:absolute lg:left-0 lg:top-0 lg:mt-0">
-            {exportControl}
-          </div>
-        ) : null}
       </div>
     </section>
   )

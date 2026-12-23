@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, or_, select
 
 from app.api.deps import SessionDep, require
+from app.core.incomplete import incomplete_condition
 from app.core.policy import Action, Role, can, hidden_fields
 from app.core.security import now_utc
 from app.models import BaleOutbox, Product, ProductHistory, User
@@ -46,15 +47,7 @@ async def dashboard(user: Reader, session: SessionDep) -> dict[str, Any]:
     }
     if can(role, Action.INCOMPLETE_PRODUCTS):
         result["incomplete_products"] = await session.scalar(
-            select(func.count())
-            .select_from(Product)
-            .where(
-                or_(
-                    Product.code.is_(None),
-                    Product.supplier.is_(None),
-                    func.trim(Product.supplier) == "",
-                )
-            )
+            select(func.count()).select_from(Product).where(incomplete_condition())
         )
     if can(role, Action.SETTINGS_MANAGE):
         counts = await session.execute(

@@ -30,6 +30,7 @@ from app.core.images import (
     remove_image,
     save_image,
 )
+from app.core.incomplete import IncompleteReason, incomplete_condition
 from app.core.policy import (
     Action,
     HiddenFieldWriteError,
@@ -431,16 +432,12 @@ async def export_products(
 async def incomplete_products(
     user: IncompleteReader,
     session: SessionDep,
+    reason: IncompleteReason = "price",
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
 ) -> dict[str, Any]:
-    """Products with no Code or no Supplier (D26, D73). `total` counts all of them (D161)."""
-    missing = or_(
-        Product.code.is_(None),
-        func.trim(Product.code) == "",
-        Product.supplier.is_(None),
-        func.trim(Product.supplier) == "",
-    )
+    """Recent products matching the selected reason; total covers every matching page."""
+    missing = incomplete_condition(reason)
     result = await _page(session, select(Product).where(missing), Role(user.role), cursor, limit)
     result["total"] = await session.scalar(select(func.count(Product.id)).where(missing))
     return result
@@ -448,14 +445,11 @@ async def incomplete_products(
 
 # Declared before `/products/{product_id}`, which would otherwise take the word as an id.
 @router.get("/products/incomplete/export")
-async def export_incomplete_products(user: IncompleteReader, session: SessionDep) -> Response:
-    """Every incomplete product, for the Admin to review offline (D175)."""
-    missing = or_(
-        Product.code.is_(None),
-        func.trim(Product.code) == "",
-        Product.supplier.is_(None),
-        func.trim(Product.supplier) == "",
-    )
+async def export_incomplete_products(
+    user: IncompleteReader, session: SessionDep, reason: IncompleteReason = "price"
+) -> Response:
+    """Every product matching the same reason as the on-screen list."""
+    missing = incomplete_condition(reason)
     statement = (
         select(Product).where(missing).order_by(Product.updated_at.desc(), Product.id.desc())
     )

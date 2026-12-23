@@ -465,19 +465,21 @@ def test_incomplete_products_are_admin_only_and_leave_once_completed(
 
     db.run(blank_supplier)
 
-    def listed(**params: Any) -> tuple[list[int], int, str | None]:
-        body = client.get(incomplete, params=params).json()
+    def listed(reason: str = "code", **params: Any) -> tuple[list[int], int, str | None]:
+        body = client.get(incomplete, params={"reason": reason, **params}).json()
         return [item["id"] for item in body["items"]], body["total"], body["next_cursor"]
 
     # Recently changed first, like the product list; deleted products are left out.
-    assert listed() == ([blank, no_supplier, no_code, neither], 4, None)
-    first, total, cursor = listed(limit=3)
-    assert (first, total) == ([blank, no_supplier, no_code], 4)
-    assert listed(limit=3, cursor=cursor) == ([neither], 4, None)
+    assert listed() == ([no_code, neither], 2, None)
+    assert listed("supplier") == ([blank, no_supplier, neither], 3, None)
+    first, total, cursor = listed(limit=1)
+    assert (first, total) == ([no_code], 2)
+    assert listed(limit=1, cursor=cursor) == ([neither], 2, None)
 
     assert patch(client, no_code, version=1, code=77).status_code == 200
     assert patch(client, neither, version=1, code=78).status_code == 200  # still no supplier
-    assert listed() == ([neither, blank, no_supplier], 3, None)
+    assert listed() == ([], 0, None)
+    assert listed("supplier") == ([neither, blank, no_supplier], 3, None)
 
 
 def test_image_upload_replace_and_remove(client: TestClient, db: Database) -> None:
@@ -604,6 +606,6 @@ def test_incomplete_products_export_is_admin_only(client: TestClient, db: Databa
     create(client, name="کامل", code=1, supplier=SECRET_SUPPLIER)
     create(client, name="بدون کد", supplier=SECRET_SUPPLIER)
 
-    rows = workbook_rows(client.get(export_url))
+    rows = workbook_rows(client.get(export_url, params={"reason": "code"}))
     assert len(rows) == 2  # header + the one incomplete product only
     assert rows[1][1] == "بدون کد"

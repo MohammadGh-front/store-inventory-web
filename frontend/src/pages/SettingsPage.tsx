@@ -19,7 +19,7 @@ const SETTINGS_KEY = ['settings'] as const
 const QR_BORDER = 4 // the white margin, in modules, that scanners need
 const QR_PIXELS = 1024 // size of the downloaded image, large enough to print (D88)
 const panel =
-  'mt-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-text-dark/15 dark:bg-charcoal'
+  'rounded-2xl border border-slate-200 bg-white p-4 dark:border-text-dark/15 dark:bg-charcoal lg:p-5'
 const muted = 'text-sm leading-7 text-slate-600 dark:text-text-dark'
 
 /** Dark and light modules, row by row, margin included. */
@@ -92,13 +92,13 @@ function CatalogQr({ url }: { url: string }) {
   }, [modules, url])
   const ready = files?.source === url ? files : null
   return (
-    <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-start">
+    <div className="mt-3 flex items-center gap-3 lg:gap-4">
       <svg
         role="img"
         aria-label="کد QR کاتالوگ"
         viewBox={`0 0 ${modules.length} ${modules.length}`}
         shapeRendering="crispEdges"
-        className="size-44 shrink-0 rounded-xl border border-slate-200 bg-white"
+        className="size-20 shrink-0 rounded-xl border border-slate-200 bg-white min-[360px]:size-24 sm:size-28 lg:size-36"
       >
         <rect width={modules.length} height={modules.length} fill="#fff" />
         <path fill="#000" d={qrPath(modules)} />
@@ -110,15 +110,22 @@ function CatalogQr({ url }: { url: string }) {
           target="_blank"
           rel="noreferrer"
           dir="ltr"
-          className="focus-ring mt-1 block break-all rounded text-left text-sm text-accent-strong underline dark:text-accent"
+          className="focus-ring mt-1 block min-h-11 break-all rounded py-1 text-left text-xs leading-5 text-accent-strong underline dark:text-accent min-[360px]:text-sm"
         >
           {url}
         </a>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           {ready?.png ? (
-            <a href={ready.png} download="catalog-qr.png" className="secondary-button w-auto">
-              <Download size={18} aria-hidden="true" />
-              دریافت PNG
+            <a
+              href={ready.png}
+              download="catalog-qr.png"
+              aria-label="دریافت PNG"
+              className="secondary-button w-auto px-2 text-xs sm:text-sm"
+            >
+              <Download size={16} aria-hidden="true" className="shrink-0" />
+              <span>
+                <span className="sr-only sm:not-sr-only">دریافت </span>PNG
+              </span>
             </a>
           ) : (
             <p role="status" className={muted}>
@@ -128,9 +135,16 @@ function CatalogQr({ url }: { url: string }) {
             </p>
           )}
           {ready ? (
-            <a href={ready.svg} download="catalog-qr.svg" className="secondary-button w-auto">
-              <Download size={18} aria-hidden="true" />
-              دریافت SVG
+            <a
+              href={ready.svg}
+              download="catalog-qr.svg"
+              aria-label="دریافت SVG"
+              className="secondary-button w-auto px-2 text-xs sm:text-sm"
+            >
+              <Download size={16} aria-hidden="true" className="shrink-0" />
+              <span>
+                <span className="sr-only sm:not-sr-only">دریافت </span>SVG
+              </span>
             </a>
           ) : null}
         </div>
@@ -163,7 +177,7 @@ function BaleSection({
   return (
     <div className={panel}>
       <div className="flex items-center justify-between gap-4">
-        <h2 id="bale-heading" className="text-lg font-bold">
+        <h2 id="bale-heading" className="text-base font-bold lg:text-lg">
           پیام‌رسان بله
         </h2>
         <div className="flex items-center gap-3">
@@ -201,7 +215,7 @@ function BaleSection({
       </div>
 
       <form
-        className="mt-4 space-y-3"
+        className="mt-3 grid grid-cols-2 gap-3"
         onSubmit={(event) => {
           event.preventDefault()
           save.mutate({
@@ -211,7 +225,7 @@ function BaleSection({
           })
         }}
       >
-        <div>
+        <div className="min-w-0">
           <label htmlFor="bale-token" className="text-sm font-medium">
             توکن ربات
           </label>
@@ -225,7 +239,7 @@ function BaleSection({
             className="field-input mt-1"
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor="bale-chat-id" className="text-sm font-medium">
             شناسه چت
           </label>
@@ -240,17 +254,17 @@ function BaleSection({
           />
         </div>
         {save.isError ? (
-          <p role="alert" className="form-error">
+          <p role="alert" className="form-error col-span-2">
             تغییر ذخیره نشد. دوباره تلاش کنید.
           </p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="col-span-2 flex flex-wrap items-center gap-3">
           <button type="submit" disabled={save.isPending} className="primary-button w-auto">
             ذخیره
           </button>
           <Link
             to="/bale-outbox"
-            className="text-sm font-medium text-accent-strong underline dark:text-accent"
+            className="focus-ring inline-flex min-h-11 items-center rounded px-1 text-sm font-medium text-accent-strong underline dark:text-accent"
           >
             صف پیام‌های بله
           </Link>
@@ -276,77 +290,78 @@ export function SettingsPage() {
 
   return (
     <section>
-      <h1 className="text-2xl font-bold leading-tight lg:text-3xl">تنظیمات</h1>
-
-      {query.isPending ? (
-        <p role="status" className={`${muted} mt-6`}>
-          در حال بارگذاری تنظیمات…
-        </p>
-      ) : !settings ? (
-        <div role="alert" className="form-error mt-6 flex flex-wrap items-center gap-3">
-          <span>تنظیمات بارگذاری نشد.</span>
-          <button
-            type="button"
-            onClick={() => void query.refetch()}
-            className="font-bold underline"
-          >
-            تلاش دوباره
-          </button>
-        </div>
-      ) : (
-        <div className={panel}>
-          <div className="flex items-center justify-between gap-4">
-            <h2 id="catalog-heading" className="text-lg font-bold">
-              کاتالوگ مشتریان
-            </h2>
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="text-sm font-medium">
-                {settings.catalog_enabled ? 'روشن' : 'خاموش'}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.catalog_enabled}
-                aria-labelledby="catalog-heading"
-                disabled={save.isPending}
-                onClick={() => save.mutate(!settings.catalog_enabled)}
-                className="focus-ring flex min-h-11 items-center rounded-full disabled:opacity-60"
-              >
-                <span
-                  className={`relative block h-8 w-14 rounded-full transition-colors motion-reduce:transition-none ${
-                    settings.catalog_enabled ? 'bg-accent' : 'bg-slate-400 dark:bg-text-dark/40'
-                  }`}
+      <h1 className="sr-only font-bold lg:not-sr-only lg:text-3xl">تنظیمات</h1>
+      <div className="space-y-4 lg:mt-6 lg:space-y-6">
+        {query.isPending ? (
+          <p role="status" className={`${muted} mt-6`}>
+            در حال بارگذاری تنظیمات…
+          </p>
+        ) : !settings ? (
+          <div role="alert" className="form-error mt-6 flex flex-wrap items-center gap-3">
+            <span>تنظیمات بارگذاری نشد.</span>
+            <button
+              type="button"
+              onClick={() => void query.refetch()}
+              className="font-bold underline"
+            >
+              تلاش دوباره
+            </button>
+          </div>
+        ) : (
+          <div className={panel}>
+            <div className="flex items-center justify-between gap-4">
+              <h2 id="catalog-heading" className="text-base font-bold lg:text-lg">
+                کاتالوگ مشتریان
+              </h2>
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="text-sm font-medium">
+                  {settings.catalog_enabled ? 'روشن' : 'خاموش'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.catalog_enabled}
+                  aria-labelledby="catalog-heading"
+                  disabled={save.isPending}
+                  onClick={() => save.mutate(!settings.catalog_enabled)}
+                  className="focus-ring flex min-h-11 items-center rounded-full disabled:opacity-60"
                 >
                   <span
-                    className={`absolute top-1 block size-6 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${
-                      settings.catalog_enabled ? 'start-7' : 'start-1'
+                    className={`relative block h-8 w-14 rounded-full transition-colors motion-reduce:transition-none ${
+                      settings.catalog_enabled ? 'bg-accent' : 'bg-slate-400 dark:bg-text-dark/40'
                     }`}
-                  />
-                </span>
-              </button>
+                  >
+                    <span
+                      className={`absolute top-1 block size-6 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${
+                        settings.catalog_enabled ? 'start-7' : 'start-1'
+                      }`}
+                    />
+                  </span>
+                </button>
+              </div>
             </div>
+            {save.isError ? (
+              <p role="alert" className="form-error mt-3">
+                تغییر ذخیره نشد. دوباره تلاش کنید.
+              </p>
+            ) : null}
+
+            {settings.catalog_url ? (
+              <CatalogQr url={settings.catalog_url} />
+            ) : (
+              <p
+                role="note"
+                className={`${muted} mt-5 border-t border-slate-200 pt-4 dark:border-text-dark/15`}
+              >
+                نشانی عمومی برنامه هنوز تنظیم نشده است. برای ساخت کد QR، توسعه‌دهنده باید مقدار{' '}
+                <code dir="ltr">PUBLIC_APP_URL</code> را روی سرور تنظیم کند.
+              </p>
+            )}
           </div>
-          {save.isError ? (
-            <p role="alert" className="form-error mt-3">
-              تغییر ذخیره نشد. دوباره تلاش کنید.
-            </p>
-          ) : null}
+        )}
 
-          {settings.catalog_url ? (
-            <CatalogQr url={settings.catalog_url} />
-          ) : (
-            <p
-              role="note"
-              className={`${muted} mt-5 border-t border-slate-200 pt-4 dark:border-text-dark/15`}
-            >
-              نشانی عمومی برنامه هنوز تنظیم نشده است. برای ساخت کد QR، توسعه‌دهنده باید مقدار{' '}
-              <code dir="ltr">PUBLIC_APP_URL</code> را روی سرور تنظیم کند.
-            </p>
-          )}
-        </div>
-      )}
-
-      {settings ? <BaleSection settings={settings} queryClient={queryClient} /> : null}
+        {settings ? <BaleSection settings={settings} queryClient={queryClient} /> : null}
+      </div>
     </section>
   )
 }

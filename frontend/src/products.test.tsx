@@ -346,9 +346,9 @@ describe('محصولات ناقص', () => {
         return ok({ ...noCode, code: '77', version: 4 })
       },
     })
-    renderApp('/incomplete-products')
+    renderApp('/incomplete-products?reason=code')
 
-    expect(await screen.findByText('۲ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(await screen.findByText('۲ محصول بدون کد')).toBeInTheDocument()
     const row = screen.getByText('ماست').closest('li')!
     expect(within(row).getByText('بدون کد')).toBeInTheDocument()
     expect(within(row).queryByText('بدون تأمین‌کننده')).not.toBeInTheDocument()
@@ -360,12 +360,12 @@ describe('محصولات ناقص', () => {
     expect(await screen.findByLabelText('نام محصول')).toHaveValue('ماست')
     expect(screen.getByRole('link', { name: 'بستن' })).toHaveAttribute(
       'href',
-      '/incomplete-products',
+      '/incomplete-products?reason=code',
     )
     fill('کد', '77')
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
-    expect(await screen.findByText('۱ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(await screen.findByText('۱ محصول بدون کد')).toBeInTheDocument()
     expect(screen.queryByText('ماست')).not.toBeInTheDocument()
     expect(bodies).toEqual([{ code: '77', version: 3 }])
   })
@@ -387,11 +387,13 @@ describe('محصولات ناقص', () => {
     fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
     const row = (await screen.findByText('پنیر')).closest('li')!
     expect(within(row).getByText('بدون تأمین‌کننده')).toBeInTheDocument()
-    expect(screen.getByText('۲ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(screen.getByText('۲ محصول با قیمت ناقص')).toBeInTheDocument()
 
     empty = true
     await act(() => queryClient.resetQueries())
-    expect(await screen.findByText('همه محصولات کد و تأمین‌کننده دارند.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('قیمت خرید، تک و عمده همه محصولات کامل است.'),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /تکمیل/ })).not.toBeInTheDocument()
   })
 

@@ -1,32 +1,61 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FileSpreadsheet, PackageCheck, Pencil } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { faDigits } from '../format'
-import { exportIncompleteProducts, useIncompleteProducts } from '../products'
+import {
+  exportIncompleteProducts,
+  incompleteReason,
+  useIncompleteProducts,
+  PRICES,
+  PRODUCTS_KEY,
+  priceShortLabels,
+  type IncompleteReason,
+} from '../products'
 import { Skeleton } from './ProductsPage'
 
 const panel =
   'mt-6 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal'
-const badge =
-  'rounded-md bg-cream px-2 py-0.5 text-xs font-medium text-charcoal dark:bg-accent/15 dark:text-accent'
+const badge = 'rounded-md px-2 py-0.5 text-[11px] font-medium'
+const amber = `${badge} bg-amber-50 text-amber-800 dark:bg-accent/15 dark:text-accent`
+const red = `${badge} bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-200`
+const filters: Record<IncompleteReason, { label: string; summary: string; empty: string }> = {
+  price: {
+    label: 'قیمت ناقص',
+    summary: 'محصول با قیمت ناقص',
+    empty: 'قیمت خرید، تک و عمده همه محصولات کامل است.',
+  },
+  code: { label: 'کد ناقص', summary: 'محصول بدون کد', empty: 'همه محصولات کد دارند.' },
+  supplier: {
+    label: 'تأمین‌کننده ناقص',
+    summary: 'محصول بدون تأمین‌کننده',
+    empty: 'همه محصولات تأمین‌کننده دارند.',
+  },
+}
 
-/** Admin only: products that still need a Code or a Supplier (D26). */
+/** Privileged review of one missing-field reason at a time (D250). */
 export function IncompleteProductsPage() {
-  const query = useIncompleteProducts()
+  const [params, setParams] = useSearchParams()
+  const queryClient = useQueryClient()
+  const reason = incompleteReason(params.get('reason'))
+  const query = useIncompleteProducts(reason)
   const pages = query.data?.pages ?? []
   const products = pages.flatMap((page) => page.items)
   const total = pages.at(-1)?.total ?? 0
-  const exportMutation = useMutation({ mutationFn: exportIncompleteProducts })
+  const exportMutation = useMutation({ mutationFn: () => exportIncompleteProducts(reason) })
 
   return (
     <section>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold leading-tight lg:text-3xl">محصولات ناقص</h1>
-          <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-text-dark">
-            {query.isSuccess && total > 0
-              ? `${faDigits(String(total))} محصول کد یا تأمین‌کننده ندارد.`
-              : 'محصولاتی که کد یا تأمین‌کننده ندارند.'}
+          <h1 className="sr-only font-bold lg:not-sr-only lg:text-3xl">محصولات ناقص</h1>
+          <p
+            role="status"
+            className="flex min-h-11 items-center gap-2 text-xs leading-6 text-slate-600 dark:text-text-dark lg:mt-2 lg:text-sm"
+          >
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />
+            {query.isSuccess
+              ? `${faDigits(String(total))} ${filters[reason].summary}`
+              : filters[reason].label}
           </p>
         </div>
         <button
@@ -38,6 +67,32 @@ export function IncompleteProductsPage() {
         >
           <FileSpreadsheet size={20} aria-hidden="true" />
         </button>
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <label htmlFor="incomplete-reason" className="shrink-0 text-sm font-medium">
+          نمایش
+        </label>
+        <select
+          id="incomplete-reason"
+          value={reason}
+          onChange={(event) => {
+            const next = incompleteReason(event.target.value)
+            if (next === reason) return
+            // A new selection starts at page one, including a previously visited reason.
+            queryClient.removeQueries({
+              queryKey: [...PRODUCTS_KEY, 'incomplete', next],
+              exact: true,
+            })
+            setParams({ reason: next })
+          }}
+          className="field-input min-w-0 flex-1"
+        >
+          {Object.entries(filters).map(([value, filter]) => (
+            <option key={value} value={value}>
+              {filter.label}
+            </option>
+          ))}
+        </select>
       </div>
       {exportMutation.isError ? (
         <p role="alert" className="form-error mt-3">
@@ -71,29 +126,37 @@ export function IncompleteProductsPage() {
             aria-hidden="true"
           />
           <p className="text-sm leading-7 text-slate-600 dark:text-text-dark">
-            همه محصولات کد و تأمین‌کننده دارند.
+            {filters[reason].empty}
           </p>
         </div>
       ) : (
         <>
-          <ul className={`${panel} divide-y divide-slate-200 dark:divide-text-dark/15`}>
+          <ul aria-label="محصولات ناقص" className="mt-4 space-y-2">
             {products.map((product) => (
-              <li key={product.id} className="flex items-center gap-3 px-4 py-3">
+              <li
+                key={product.id}
+                className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-text-dark/15 dark:bg-charcoal"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">{product.name}</p>
-                  <p className="mt-1 flex flex-wrap gap-2">
-                    {product.code == null ? <span className={badge}>بدون کد</span> : null}
+                  <p className="truncate text-sm font-bold">{product.name}</p>
+                  <p className="mt-1 flex flex-wrap gap-1">
+                    {product.code?.trim() ? null : <span className={red}>بدون کد</span>}
                     {product.supplier?.trim() ? null : (
-                      <span className={badge}>بدون تأمین‌کننده</span>
+                      <span className={amber}>بدون تأمین‌کننده</span>
                     )}
+                    {PRICES.filter((price) => product[`${price}_price`] == null).map((price) => (
+                      <span key={price} className={amber}>
+                        بدون قیمت {priceShortLabels[price]}
+                      </span>
+                    ))}
                   </p>
                 </div>
                 {/* The existing edit form completes the product, then returns here (D160). */}
                 <Link
                   to={`/products/${product.id}/edit`}
-                  state={{ fromIncomplete: true }}
+                  state={{ fromIncomplete: true, incompleteReason: reason }}
                   aria-label={`تکمیل ${product.name}`}
-                  className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-medium text-accent-strong hover:bg-charcoal/10 dark:text-accent dark:hover:bg-text-dark/10"
+                  className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-accent-strong px-2 text-xs font-bold text-accent-strong hover:bg-amber-50 dark:border-accent dark:text-accent dark:hover:bg-accent/10 sm:px-3 sm:text-sm"
                 >
                   <Pencil size={18} aria-hidden="true" />
                   تکمیل

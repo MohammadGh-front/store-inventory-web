@@ -1,5 +1,7 @@
 # store-inventory-web
 
+> **Review PR:** [Draft #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) contains D249–D251. Local checks pass 176 backend, 134 frontend and 114 browser cases. Require latest green CI and owner review; leave this PR unmerged and undeployed.
+
 > **Current review work (D249–D250):** compact authenticated mobile pages and reason-filtered Incomplete Products are authorized on `feat/mobile-pages-incomplete-filters` from latest main `ac1f1d1`. Preserve the deployed D248 release, roles/security and accessibility. Deliver tests/screenshots and a draft PR with green CI. **Do not merge or deploy before owner review.**
 
 > **Current production release (D247–D248):** docs PR #32 and mobile PR #33 were squash-merged in order after green CI. Exact application commit `cd21b1b9cb7c4979163ff26fe860f663ef6c97cd` is live; merged-main CI passes 169 backend, 129 frontend and 95 browser tests. A fresh encrypted database/media/all-existing-backups snapshot is verified and protected at `/root/store-inventory-rollbacks/20261221T064028Z-pr33`. Schema remains current/head `0010_super_admin`; no migration was needed. All tables, 17 products (9 active), 48 history rows, 2 users/passwords, the existing session, 5 settings, 8 media files, 17 existing backup files and all environment/runtime secrets were preserved. Both trusted HTTPS health endpoints and 34 web/eight media checksums per domain pass. Sixteen controlled-role probes against deployed HTTPS assets pass at 320/390px in both themes; genuine signed-in and physical-phone checks remain separate. See [DEPLOYMENT.md](DEPLOYMENT.md).
@@ -747,7 +749,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
-- **D249–D250:** implement and verify the combined mobile redesign/incomplete filters, open a green draft PR and wait for owner review. This request does not authorize merge, production access, migration or deployment.
+- **D249–D251:** implementation and local verification are complete in [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35). Finish latest-head CI and wait for owner review. This request does not authorize merge, production access, migration or deployment.
 
 - **Mobile Products D248:** the owner-approved release is live as `cd21b1b`. Keep `/root/store-inventory-rollbacks/20261221T064028Z-pr33` and all earlier protected snapshots/private environment copies until explicit stability confirmation. Complete genuine signed-in and real-phone confirmation; synthetic role probes do not mark those manual checks complete.
 
@@ -1153,7 +1155,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** complete D249–D250 on feat/mobile-pages-incomplete-filters: compact mobile pages and shared incomplete filters, required tests/screenshots and green draft PR. Wait for owner review; do not merge or access/change production. The D248 production release and all protected snapshots/keys remain intact.
+**Current next step:** review [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) for D249–D251 on feat/mobile-pages-incomplete-filters. Local checks pass 176 backend, 134 frontend and 114 browser cases. Require latest-head green CI and owner review; do not merge or access/change production. The D248 production release and all protected snapshots/keys remain intact. Physical-phone safe-area/QR checks remain manual.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

@@ -521,7 +521,7 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 - [x] D254 shared mobile navigation/FAB refinement: fixed 24×4px centered indicator, bottom-right compact 44px FAB with 12px label/20px icon, common right/bottom safe-area formulas. Expanded geometry/Axe coverage includes all four tabs plus Staff Products/Dashboard at 320/390px in both themes.
 
-- [x] D252–D253 mobile Incomplete reference revision: accessible price/code/supplier pills, exact mobile empty copy, amber box/check tile, scoped dotted canvas and bordered theme control, right-side amber FAB and wider active-tab indicator. Retain desktop select/copy and shared filter/edit logic; remove only this page's Excel export button at the owner's request. Verify responsive, keyboard and Axe behavior before review.
+- [x] D252–D253 mobile Incomplete reference revision: accessible price/code/supplier pills, exact mobile empty copy, amber box/check tile, scoped dotted canvas and bordered theme control. D254 supersedes the initial wider indicator/FAB styling with shared mobile definitions. Retain desktop select/copy and shared filter/edit logic; remove only this page's Excel export button at the owner's request. Responsive, keyboard and Axe verification is complete.
 
 - [x] D249 compact Dashboard/Products/Incomplete/Settings implementation and targeted 320/390px light/dark screenshots, 44px/24px-safe-inset/FAB geometry and Axe checks. Long recent-name/actor regression also passes after fixing Dashboard grid min-width.
 - [x] D250 shared filters, matching totals/export/dashboard, reason-preserving edit return and RBAC tests. Local backend/frontend gates pass 176/134 tests; all 114 browser cases pass.
@@ -763,7 +763,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 - **D255–D256:** PR #35 is merged and deployed. Keep `/root/store-inventory-rollbacks/20261227T160621Z-pr35` and all earlier protected snapshots/keys until explicit stability confirmation. Genuine signed-in production UI and physical-phone QR/safe-area checks remain manual; real provider/recovery checks remain separately pending.
 
-- **Mobile Products D248:** the owner-approved release is live as `cd21b1b`. Keep `/root/store-inventory-rollbacks/20261221T064028Z-pr33` and all earlier protected snapshots/private environment copies until explicit stability confirmation. Complete genuine signed-in and real-phone confirmation; synthetic role probes do not mark those manual checks complete.
+- **Historical Mobile Products D248:** `cd21b1b` was superseded by PR #35 (`6cfcaaf`, D256). Keep `/root/store-inventory-rollbacks/20261221T064028Z-pr33` and all earlier protected snapshots/private environment copies until explicit stability confirmation. Complete genuine signed-in and real-phone confirmation; synthetic role probes do not mark those manual checks complete.
 
 - **D245 remaining checks:** rollout and preservation verification are complete. Retain the protected snapshot and private environment copy until explicit owner stability confirmation. Complete genuine signed-in Super Admin/Staff/Developer UI and HTTP checks, physical phone camera/QR/voice and provider/recovery checks; do not fabricate sessions or seed inventory for QA.
 

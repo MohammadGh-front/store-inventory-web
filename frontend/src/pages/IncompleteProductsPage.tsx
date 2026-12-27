@@ -58,18 +58,22 @@ export function IncompleteProductsPage() {
       <div
         role="group"
         aria-label="نمایش محصولات ناقص"
-        className="flex min-h-[68px] items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-text-dark/15 dark:bg-charcoal sm:px-6 lg:hidden"
+        className="flex min-h-[54px] items-center gap-1 border-b border-slate-200 bg-white px-4 py-1 dark:border-text-dark/15 dark:bg-charcoal sm:px-6 lg:hidden"
       >
-        <span className="text-xs text-slate-600 dark:text-text-dark">نمایش:</span>
+        <span className="text-[11px] text-slate-600 dark:text-text-dark">نمایش:</span>
         {(Object.keys(filters) as IncompleteReason[]).map((value) => (
           <button
             key={value}
             type="button"
             aria-pressed={reason === value}
             onClick={() => selectReason(value)}
-            className={`focus-ring min-h-11 min-w-11 rounded-xl border px-3 text-xs font-medium ${reason === value ? 'border-amber-400 bg-amber-400 text-on-accent' : 'border-slate-300 bg-white text-charcoal hover:bg-slate-50 dark:border-text-dark/25 dark:bg-charcoal dark:text-text-dark dark:hover:bg-text-dark/10'}`}
+            className="focus-ring group inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] text-[11px] font-medium"
           >
-            {mobileLabels[value]}
+            <span
+              className={`inline-flex h-8 min-w-8 items-center justify-center rounded-[10px] border px-2.5 ${reason === value ? 'border-amber-400 bg-amber-400 text-on-accent' : 'border-slate-300 bg-white text-charcoal group-hover:bg-slate-50 dark:border-text-dark/25 dark:bg-charcoal dark:text-text-dark dark:group-hover:bg-text-dark/10'}`}
+            >
+              {mobileLabels[value]}
+            </span>
           </button>
         ))}
       </div>

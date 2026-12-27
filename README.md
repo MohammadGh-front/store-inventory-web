@@ -1,6 +1,6 @@
 # store-inventory-web
 
-> **Current review work (D257):** `feat/ui-five-refinements` implements five owner-requested visual fixes: badge-free compact Incomplete rows; full Dashboard KPI labels; compact Products toolbar with «جستجو»; mutually exclusive account-role buttons; and a shared 54px AppBar with 34px visual controls inside separate 44px targets. Preserve RTL/palette/navigation/RBAC and unrelated components. Deliver a tested draft PR; no merge or production deployment is authorized. Production remains PR #35's `6cfcaaf`; its deployment handoff is documented in [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36).
+> **Current review work (D257):** [Draft PR #37](https://github.com/MohammadGh-front/store-inventory-web/pull/37) implements the five UI refinements plus the owner's compact Incomplete filter clarification. Filter pills have 32px visuals/11px labels inside 44px targets and a 54px row. Preserve RTL/palette/navigation/RBAC and unrelated components. No merge or production deployment is authorized. Production remains PR #35's `6cfcaaf`; its deployment handoff is documented in [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36).
 
 > **Previous application release:** PR #35 is merged and deployed as `6cfcaaf`. Its deployment/snapshot record is in documentation PR #36. The new D257 UI refinements are review-only and do not alter production.
 
@@ -519,6 +519,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] D258 compact Incomplete filter pills: 32px visual height, 11px labels and 54px row, retaining 44px touch targets and existing reason selection/desktop behavior. Require the updated four viewport/theme checks and latest PR CI.
+
 - [x] D257 five UI refinements implemented with local frontend unit/lint/type/build checks; require responsive screenshots, browser/accessibility verification and latest green PR CI before owner review. No production work.
 
 - [x] D254 shared mobile navigation/FAB refinement: fixed 24×4px centered indicator, bottom-right compact 44px FAB with 12px label/20px icon, common right/bottom safe-area formulas. Expanded geometry/Axe coverage includes all four tabs plus Staff Products/Dashboard at 320/390px in both themes.
@@ -584,6 +586,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D258 follows the owner's filter-button screenshot clarification in PR #37. Only the mobile pill presentation/row spacing changes; selected reason, count, paging, empty messages and desktop dropdown retain their existing behavior.
 
 - D257 removes only row status badges from Incomplete and retains filters/completion. Dashboard KPI labels wrap fully while values/dots do not shrink. Products alone gets a compact toolbar and generic search placeholder; search/voice/export behavior is preserved. Account role buttons derive visual/pressed state from the same role used by the form. Authenticated AppBars share a 54px content height plus safe inset, smaller centered title and 34px/10px-radius icon faces, with separate 44px hit areas and a 6px visual right-control gap. Catalog/login theme controls and bottom navigation remain unchanged. Unit coverage includes repeated role switching and credential clearing.
 
@@ -813,6 +817,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+The owner's follow-up screenshot explicitly requests smaller Incomplete filter buttons as part of D257: reduce pill visuals to 32px, labels to 11px and the row to 54px, preserving independent 44px touch targets and the existing desktop dropdown/filter semantics.
 
 D257's five refinements are explicitly specified. Use compact visual AppBar controls without sacrificing separate 44px touch targets. Both role forms retain their existing fields and backend permissions; only selection styling/heading follows the current role. No deployment approval is implied.
 
@@ -1160,6 +1166,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 | D254 | Owner requested final mobile refinements across Dashboard, Products, Incomplete and Settings at 320/390px in both themes: identical fixed centered active-tab bars; one bottom-right FAB with matching offsets/safe areas and a slightly smaller label/icon; preserve at least a 44px target and final-row clearance. Use a shared 24×4px indicator, 44px-high FAB, 12px label and 20px plus icon, with 16px right offset (24px from sm) plus the right inset, and the existing 88px bottom offset plus bottom inset. Remove D252's route-specific 64px bar and FAB placement. Extend browser tests/screenshots to Products for privileged and Staff roles and simulate 24px bottom/12px right insets. Keep desktop/RBAC/filter rules and D253's export removal. Require latest green CI, push PR #35, and wait for review without merge/deployment. |
 
 | D257 | Owner requested exactly five UI refinements on top of deployed PR #35: remove Incomplete row status pills and compact rows; show full Dashboard KPI labels with nonshrinking numbers/dots; use «جستجو» and a compact Products toolbar; make account-creation role buttons mutually exclusive with matching form state; and compact all authenticated AppBars to about 54px with smaller centered titles, 34px icon faces, 10px radii, subtle borders and a 6px visual control gap. Keep separate 44px touch targets, top safe-area handling, RTL, palette/accent, bottom navigation, RBAC, filtering and unrelated components. Implement on a new feature branch from current main, add tests/screenshots and deliver a green draft PR. No production access, migration, merge or deployment in this task. D255–D256 production history is separately recorded in PR #36. |
+
+| D258 | Owner supplied a screenshot saying the Incomplete price/code/supplier buttons are too big. Extend PR #37 with 32px pill visuals, 11px text, reduced horizontal padding/gaps and a 54px filter row, preserving separate 44px touch targets, accessible selected state, filter/list/count/empty behavior and desktop dropdown. Verify 320/390px light/dark and include this in the same review-only PR. No merge or deployment. |
 
 ## 16. Instructions for the next agent
 

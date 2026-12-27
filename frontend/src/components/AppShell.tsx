@@ -16,6 +16,7 @@ interface AppShellProps {
 
 export function AppShell({ title, children, immersive = false }: AppShellProps) {
   const location = useLocation()
+  const incompleteMobile = location.pathname === '/incomplete-products'
   const { can, logout } = useAuth()
   const user = useUser()
   const [drawerRoute, setDrawerRoute] = useState<string | null>(null)
@@ -80,7 +81,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
             </button>
           </div>
         </aside>
-        <div className="min-h-dvh lg:ms-64">
+        <div className={`min-h-dvh lg:ms-64 ${incompleteMobile ? 'incomplete-mobile' : ''}`}>
           <header
             className={`${immersive ? 'hidden lg:block' : ''} sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal`}
           >
@@ -94,7 +95,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                   aria-expanded={drawerOpen}
                   aria-controls={drawerOpen ? 'mobile-drawer' : undefined}
                   onClick={() => setDrawerRoute(location.key)}
-                  className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-charcoal/10 dark:hover:bg-text-dark/10 lg:hidden"
+                  className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 dark:border-text-dark/25 dark:hover:bg-text-dark/10 lg:hidden"
                 >
                   <Menu size={23} aria-hidden="true" />
                 </button>
@@ -109,7 +110,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                   </span>
                 </Link>
               </div>
-              <span className="min-w-0 text-center text-sm font-bold leading-6 [overflow-wrap:anywhere] sm:text-base lg:order-first lg:text-start">
+              <span className="min-w-0 truncate text-center text-[13px] font-bold leading-6 min-[360px]:text-sm sm:text-base lg:order-first lg:text-start">
                 {title}
               </span>
               <div className="flex justify-end lg:ms-auto">
@@ -119,7 +120,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                     افزودن محصول
                   </Link>
                 ) : null}
-                <ThemeToggle />
+                <ThemeToggle bordered={incompleteMobile} />
               </div>
             </div>
           </header>
@@ -130,7 +131,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
             className={
               immersive
                 ? 'focus:outline-none'
-                : 'mx-auto max-w-7xl px-4 pb-[calc(10rem+env(safe-area-inset-bottom))] pt-6 focus:outline-none sm:px-6 sm:pt-8 lg:px-8 lg:pb-10'
+                : 'mx-auto max-w-7xl px-4 pb-[calc(10rem+var(--app-safe-bottom))] pt-4 focus:outline-none sm:px-6 lg:px-8 lg:pb-10 lg:pt-8'
             }
           >
             {children}
@@ -140,19 +141,19 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
           <Link
             to={addProductPage.path}
             aria-label="افزودن محصول"
-            className="add-product fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-30 min-h-12 gap-2 rounded-2xl shadow-lg sm:end-6 lg:hidden"
+            className="add-product fixed bottom-[calc(5.5rem+var(--app-safe-bottom))] right-[calc(1rem+var(--app-safe-right))] z-30 min-h-11 gap-1.5 rounded-2xl px-3 text-xs shadow-lg sm:right-[calc(1.5rem+var(--app-safe-right))] lg:hidden"
           >
-            <Plus size={23} aria-hidden="true" />
+            <Plus size={20} aria-hidden="true" />
             افزودن محصول
           </Link>
         ) : null}
         {!immersive ? (
           <nav
             aria-label="ناوبری پایین"
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[env(safe-area-inset-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface-light px-1 pb-[var(--app-safe-bottom)] pt-1 dark:border-text-dark/15 dark:bg-charcoal lg:hidden"
           >
             {/* Equal columns for however many links the role has: four for Admin, two for Staff. */}
-            <div className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col gap-1">
+            <div className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col">
               <NavigationLinks items={primary} variant="bottom" />
             </div>
           </nav>

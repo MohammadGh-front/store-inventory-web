@@ -77,14 +77,21 @@ interface IncompletePage extends ProductPage {
   total: number
 }
 
-/** Admin only: products that have no Code or no Supplier. */
-export function useIncompleteProducts() {
+export const INCOMPLETE_REASONS = ['price', 'code', 'supplier'] as const
+export type IncompleteReason = (typeof INCOMPLETE_REASONS)[number]
+
+export function incompleteReason(value: unknown): IncompleteReason {
+  return value === 'code' || value === 'supplier' ? value : 'price'
+}
+
+/** Privileged only: the selected reason owns its own count and pagination. */
+export function useIncompleteProducts(reason: IncompleteReason = 'price') {
   return useInfiniteQuery({
-    queryKey: [...PRODUCTS_KEY, 'incomplete'],
+    queryKey: [...PRODUCTS_KEY, 'incomplete', reason],
     queryFn: async ({ pageParam }) =>
       (
         await api.get<IncompletePage>('/products/incomplete', {
-          params: { cursor: pageParam ?? undefined },
+          params: { reason, cursor: pageParam ?? undefined },
         })
       ).data,
     initialPageParam: null as string | null,
@@ -177,8 +184,11 @@ export async function exportProducts(search = ''): Promise<void> {
 }
 
 /** Admin only: every incomplete product (D175). */
-export async function exportIncompleteProducts(): Promise<void> {
-  const response = await api.get('/products/incomplete/export', { responseType: 'blob' })
+export async function exportIncompleteProducts(reason: IncompleteReason = 'price'): Promise<void> {
+  const response = await api.get('/products/incomplete/export', {
+    params: { reason },
+    responseType: 'blob',
+  })
   downloadBlob(
     new Blob([response.data], { type: XLSX_TYPE }),
     exportFilename('incomplete-products'),

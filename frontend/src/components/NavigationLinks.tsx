@@ -36,7 +36,7 @@ export function NavigationLinks({ items, onNavigate, variant = 'vertical' }: Nav
               aria-hidden="true"
               className={
                 variant === 'bottom'
-                  ? 'absolute top-0 h-1 w-6 rounded-b-full bg-accent'
+                  ? 'absolute left-1/2 top-0 h-1 w-6 -translate-x-1/2 rounded-b-full bg-accent'
                   : 'absolute start-0 h-5 w-1 rounded-e-full bg-accent'
               }
             />

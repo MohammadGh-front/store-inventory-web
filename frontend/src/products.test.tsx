@@ -346,9 +346,9 @@ describe('محصولات ناقص', () => {
         return ok({ ...noCode, code: '77', version: 4 })
       },
     })
-    renderApp('/incomplete-products')
+    renderApp('/incomplete-products?reason=code')
 
-    expect(await screen.findByText('۲ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(await screen.findByText('۲ محصول بدون کد')).toBeInTheDocument()
     const row = screen.getByText('ماست').closest('li')!
     expect(within(row).getByText('بدون کد')).toBeInTheDocument()
     expect(within(row).queryByText('بدون تأمین‌کننده')).not.toBeInTheDocument()
@@ -360,12 +360,12 @@ describe('محصولات ناقص', () => {
     expect(await screen.findByLabelText('نام محصول')).toHaveValue('ماست')
     expect(screen.getByRole('link', { name: 'بستن' })).toHaveAttribute(
       'href',
-      '/incomplete-products',
+      '/incomplete-products?reason=code',
     )
     fill('کد', '77')
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 
-    expect(await screen.findByText('۱ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(await screen.findByText('۱ محصول بدون کد')).toBeInTheDocument()
     expect(screen.queryByText('ماست')).not.toBeInTheDocument()
     expect(bodies).toEqual([{ code: '77', version: 3 }])
   })
@@ -387,41 +387,25 @@ describe('محصولات ناقص', () => {
     fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
     const row = (await screen.findByText('پنیر')).closest('li')!
     expect(within(row).getByText('بدون تأمین‌کننده')).toBeInTheDocument()
-    expect(screen.getByText('۲ محصول کد یا تأمین‌کننده ندارد.')).toBeInTheDocument()
+    expect(screen.getByText('۲ محصول با قیمت ناقص')).toBeInTheDocument()
 
     empty = true
     await act(() => queryClient.resetQueries())
-    expect(await screen.findByText('همه محصولات کد و تأمین‌کننده دارند.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('قیمت خرید، تک و عمده همه محصولات کامل است.'),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /تکمیل/ })).not.toBeInTheDocument()
   })
 
-  it('خروجی اکسل محصولات ناقص را دانلود می‌کند (D175)', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:export')
-    URL.revokeObjectURL = vi.fn()
-    const clicked: string[] = []
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-      this: HTMLAnchorElement,
-    ) {
-      clicked.push(this.download)
-    })
-    let exported = false
+  it('در صفحه محصولات ناقص دکمه خروجی اکسل ندارد', async () => {
     serve({
       ...me(admin),
       'GET /products/incomplete': () => ok({ items: [noCode], next_cursor: null, total: 1 }),
-      'GET /products/incomplete/export': () => {
-        exported = true
-        return ok('fake-xlsx-bytes')
-      },
     })
     renderApp('/incomplete-products')
 
     await screen.findByText('ماست')
-    fireEvent.click(screen.getByRole('button', { name: 'خروجی اکسل' }))
-
-    await waitFor(() =>
-      expect(clicked).toEqual([`incomplete-products-${todayJalali().replaceAll('/', '-')}.xlsx`]),
-    )
-    expect(exported).toBe(true)
+    expect(screen.queryByRole('button', { name: 'خروجی اکسل' })).not.toBeInTheDocument()
   })
 })
 

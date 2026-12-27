@@ -76,8 +76,8 @@ export function ProductsPage() {
       <section>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold leading-tight lg:text-3xl">محصولات</h1>
-            <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-text-dark">
+            <h1 className="sr-only font-bold lg:not-sr-only lg:text-3xl">محصولات</h1>
+            <p className="flex min-h-11 items-center text-xs leading-6 text-slate-600 dark:text-text-dark lg:mt-2 lg:text-sm">
               قیمت‌ها به تومان است.
             </p>
           </div>
@@ -201,7 +201,7 @@ export function ProductsPage() {
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] lg:gap-3 lg:px-4 lg:py-3"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 text-sm font-bold [overflow-wrap:anywhere] lg:text-base">
+                    <span className="min-w-0 flex-1 truncate text-sm font-bold lg:text-base">
                       {product.name}
                     </span>
                     {product.code != null ? (

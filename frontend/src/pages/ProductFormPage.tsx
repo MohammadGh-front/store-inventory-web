@@ -11,6 +11,7 @@ import { incompleteProductsPath } from '../navigation'
 import {
   PRICES,
   priceLabels,
+  incompleteReason,
   PRODUCTS_KEY,
   removeImage,
   saveProduct,
@@ -48,6 +49,12 @@ function toAmount(text: string): string | null {
 /** True when the form was opened from the Incomplete Products list, which it then returns to (D160). */
 function useCameFromIncomplete(): boolean {
   return (useLocation().state as { fromIncomplete?: boolean } | null)?.fromIncomplete === true
+}
+
+function useIncompleteReturnPath(): string {
+  const state = useLocation().state as { incompleteReason?: unknown } | null
+  const reason = incompleteReason(state?.incompleteReason)
+  return reason === 'price' ? incompleteProductsPath : `${incompleteProductsPath}?reason=${reason}`
 }
 
 function FullScreen({ title, backTo, children }: FullScreenProps) {
@@ -91,6 +98,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
   const { sees } = useAuth()
   const navigate = useNavigate()
   const fromIncomplete = useCameFromIncomplete()
+  const incompleteReturnPath = useIncompleteReturnPath()
   const queryClient = useQueryClient()
   const today = todayJalali()
   // Keep the copy the form was opened with. A background refresh must not swap in a newer
@@ -232,7 +240,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
     }
     await queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY })
     // A failed image is reported on the product's own page, so go there in that case.
-    navigate(fromIncomplete && !imageFailed ? incompleteProductsPath : `/products/${saved.id}`, {
+    navigate(fromIncomplete && !imageFailed ? incompleteReturnPath : `/products/${saved.id}`, {
       replace: true,
       state: imageFailed ? { notice: imageBusy ? 'image_backup_busy' : 'image_failed' } : null,
     })
@@ -477,12 +485,14 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
 function EditProduct({ id }: { id: number }) {
   const query = useProduct(id)
   const [attempt, setAttempt] = useState(0)
-  const backTo = useCameFromIncomplete() ? incompleteProductsPath : `/products/${id}`
+  const fromIncomplete = useCameFromIncomplete()
+  const incompleteReturnPath = useIncompleteReturnPath()
+  const backTo = fromIncomplete ? incompleteReturnPath : `/products/${id}`
 
   if (query.isError) {
     const missing = errorDetail(query.error).code === 'product_not_found' || Number.isNaN(id)
     return (
-      <FullScreen title="ویرایش محصول" backTo="/products">
+      <FullScreen title="ویرایش محصول" backTo={fromIncomplete ? incompleteReturnPath : '/products'}>
         <div className="mx-auto w-full max-w-xl px-4 py-6">
           <p role="alert" className="form-error">
             {missing ? 'محصول پیدا نشد.' : 'محصول بارگذاری نشد. دوباره تلاش کنید.'}

@@ -7,6 +7,17 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
+## Pending review only: mobile pages and incomplete filters (D249–D250)
+
+The combined mobile redesign and incomplete-filter branch is not deployed.
+No database migration or environment change is required. A future separately
+approved combined backend/frontend rollout changes the incomplete endpoint/export
+default to reason=price; code and supplier are explicit alternatives. The Dashboard
+KPI uses that same missing-price definition. Update both application bundles
+together so old code/supplier-only labels are not paired with the new default.
+Require green CI and owner review before merge or production rollout; preserve
+all existing data, roles, secrets and protected snapshots.
+
 ## Mobile UI production release: PR #33
 
 The owner approved dependency-order squash merges of docs PR #32 (`e1527fe`)

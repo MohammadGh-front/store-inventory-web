@@ -54,9 +54,9 @@ for (const width of [320, 390]) {
           } else if (path === '/api/dashboard') {
             await route.fulfill({
               json: {
-                total_products: 9,
-                changes_today: 0,
-                ...(privileged ? { incomplete_products: 8, bale_outbox: { pending: 0 } } : {}),
+                total_products: 315,
+                changes_today: 336,
+                ...(privileged ? { incomplete_products: 229, bale_outbox: { pending: 0 } } : {}),
                 recent_changes: Array.from({ length: 7 }, (_, index) => ({
                   id: index + 1,
                   product_name:
@@ -119,10 +119,35 @@ for (const width of [320, 390]) {
             document.documentElement.style.setProperty('--app-safe-right', '12px')
           })
         const header = page.getByRole('banner')
+        expect((await header.boundingBox())!.height).toBe(55)
+        for (const face of await header.locator('.appbar-face').all()) {
+          expect((await face.boundingBox())!.width).toBe(34)
+          expect((await face.boundingBox())!.height).toBe(34)
+        }
+        if (scenario.path === '/products') {
+          await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder', 'جستجو')
+          expect((await page.getByRole('searchbox').boundingBox())!.height).toBe(44)
+        }
+        if (scenario.path === '/incomplete-products') {
+          await expect(page.getByRole('main').getByRole('listitem').locator('span')).toHaveCount(0)
+          expect(
+            (await page.getByRole('main').getByRole('listitem').first().boundingBox())!.height,
+          ).toBeLessThanOrEqual(54) // 44px action + 8px vertical padding + 2px border.
+        }
         const menu = (await header
           .getByRole('button', { name: 'باز کردن منوی کاربری' })
           .boundingBox())!
         const profile = (await header.getByRole('link', { name: /پروفایل کاربر/ }).boundingBox())!
+        const menuFace = (await header
+          .getByRole('button', { name: 'باز کردن منوی کاربری' })
+          .locator('span')
+          .boundingBox())!
+        const profileFace = (await header
+          .getByRole('link', { name: /پروفایل کاربر/ })
+          .locator('.appbar-face')
+          .boundingBox())!
+        expect(menuFace.x - profileFace.x - profileFace.width).toBe(6)
+        expect(profile.x + profile.width).toBeLessThanOrEqual(menu.x)
         const toggle = (await header.getByRole('button', { name: 'حالت تاریک' }).boundingBox())!
         const title = (await header.getByText(scenario.title, { exact: true }).boundingBox())!
         expect(menu.x).toBeGreaterThan(profile.x)
@@ -183,6 +208,28 @@ for (const width of [320, 390]) {
             .all()
           for (const card of cards)
             expect((await card.boundingBox())!.height).toBeLessThanOrEqual(64)
+          for (const card of cards) {
+            expect(await card.locator('dd').evaluate((el) => getComputedStyle(el).flexShrink)).toBe(
+              '0',
+            )
+            expect(
+              await card
+                .locator('dt > span')
+                .first()
+                .evaluate((el) => getComputedStyle(el).flexShrink),
+            ).toBe('0')
+          }
+          if (privileged) {
+            const label = page
+              .getByRole('region', { name: 'خلاصه موجودی' })
+              .getByText('محصولات ناقص', { exact: true })
+            expect(
+              await label.evaluate((el) => ({
+                overflow: getComputedStyle(el).textOverflow,
+                full: el.scrollWidth <= el.clientWidth + 1,
+              })),
+            ).toEqual({ overflow: 'clip', full: true })
+          }
         }
         if (scenario.path === '/settings') {
           const qr = (await page.getByRole('img', { name: 'کد QR کاتالوگ' }).boundingBox())!

@@ -86,8 +86,8 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
             className={`${immersive ? 'hidden lg:block' : ''} sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal`}
           >
             <OfflineBanner />
-            <div className="grid min-h-16 grid-cols-[1fr_minmax(0,1fr)_1fr] items-center gap-1 px-4 sm:px-6 lg:flex lg:min-h-20 lg:gap-3 lg:px-8">
-              <div className="flex items-center gap-1 lg:order-last">
+            <div className="grid min-h-[54px] grid-cols-[1fr_minmax(0,1fr)_1fr] items-center gap-1 px-3 sm:px-4 lg:px-6">
+              <div className="flex items-center">
                 <button
                   ref={triggerRef}
                   type="button"
@@ -95,32 +95,36 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                   aria-expanded={drawerOpen}
                   aria-controls={drawerOpen ? 'mobile-drawer' : undefined}
                   onClick={() => setDrawerRoute(location.key)}
-                  className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 dark:border-text-dark/25 dark:hover:bg-text-dark/10 lg:hidden"
+                  className="appbar-control group lg:hidden"
                 >
-                  <Menu size={23} aria-hidden="true" />
+                  <span className="appbar-face -translate-x-0.5">
+                    <Menu size={18} aria-hidden="true" />
+                  </span>
                 </button>
                 <Link
                   to="/profile"
                   aria-label={`پروفایل کاربر، ${user.display_name}`}
-                  className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-300 px-2 hover:bg-charcoal/10 dark:border-text-dark/25 dark:hover:bg-text-dark/10 sm:px-3"
+                  className="appbar-control group lg:w-auto"
                 >
-                  <UserRound size={21} aria-hidden="true" />
-                  <span className="hidden max-w-40 truncate text-sm font-medium lg:inline">
-                    {user.display_name}
+                  <span className="appbar-face translate-x-0.5 gap-2 lg:w-auto lg:translate-x-0 lg:px-2">
+                    <UserRound size={18} aria-hidden="true" />
+                    <span className="hidden max-w-40 truncate text-sm font-medium lg:inline">
+                      {user.display_name}
+                    </span>
                   </span>
                 </Link>
               </div>
-              <span className="min-w-0 truncate text-center text-[13px] font-bold leading-6 min-[360px]:text-sm sm:text-base lg:order-first lg:text-start">
+              <span className="min-w-0 truncate text-center text-xs font-bold leading-5 min-[360px]:text-[13px] lg:text-sm">
                 {title}
               </span>
-              <div className="flex justify-end lg:ms-auto">
+              <div className="flex items-center justify-end">
                 {canAddProduct ? (
                   <Link to={addProductPage.path} className="add-product me-3 hidden lg:inline-flex">
                     <Plus size={20} aria-hidden="true" />
                     افزودن محصول
                   </Link>
                 ) : null}
-                <ThemeToggle bordered={incompleteMobile} />
+                <ThemeToggle compact />
               </div>
             </div>
           </header>

@@ -1,10 +1,12 @@
 # store-inventory-web
 
-> **Review PR:** [Draft #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) contains D249–D254. The Incomplete reference revision includes pill filters and no Excel button. D254 standardizes all mobile tabs to a centered 24×4px active indicator and a compact 44px-high bottom-right FAB with shared safe-area offsets. Frontend verification covers 135 unit tests and both themes at 320/390px. Require latest green CI and owner review; leave this PR unmerged and undeployed.
+> **Current review work (D257):** `feat/ui-five-refinements` implements five owner-requested visual fixes: badge-free compact Incomplete rows; full Dashboard KPI labels; compact Products toolbar with «جستجو»; mutually exclusive account-role buttons; and a shared 54px AppBar with 34px visual controls inside separate 44px targets. Preserve RTL/palette/navigation/RBAC and unrelated components. Deliver a tested draft PR; no merge or production deployment is authorized. Production remains PR #35's `6cfcaaf`; its deployment handoff is documented in [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36).
 
-> **Current review work (D249–D250):** compact authenticated mobile pages and reason-filtered Incomplete Products are authorized on `feat/mobile-pages-incomplete-filters` from latest main `ac1f1d1`. Preserve the deployed D248 release, roles/security and accessibility. Deliver tests/screenshots and a draft PR with green CI. **Do not merge or deploy before owner review.**
+> **Previous application release:** PR #35 is merged and deployed as `6cfcaaf`. Its deployment/snapshot record is in documentation PR #36. The new D257 UI refinements are review-only and do not alter production.
 
-> **Current production release (D247–D248):** docs PR #32 and mobile PR #33 were squash-merged in order after green CI. Exact application commit `cd21b1b9cb7c4979163ff26fe860f663ef6c97cd` is live; merged-main CI passes 169 backend, 129 frontend and 95 browser tests. A fresh encrypted database/media/all-existing-backups snapshot is verified and protected at `/root/store-inventory-rollbacks/20261221T064028Z-pr33`. Schema remains current/head `0010_super_admin`; no migration was needed. All tables, 17 products (9 active), 48 history rows, 2 users/passwords, the existing session, 5 settings, 8 media files, 17 existing backup files and all environment/runtime secrets were preserved. Both trusted HTTPS health endpoints and 34 web/eight media checksums per domain pass. Sixteen controlled-role probes against deployed HTTPS assets pass at 320/390px in both themes; genuine signed-in and physical-phone checks remain separate. See [DEPLOYMENT.md](DEPLOYMENT.md).
+> **Previous UI scope:** D249–D254 shipped through PR #35. Earlier review-only holds below are historical; D257 now defines the current feature-branch work.
+
+> **Historical production release (D247–D248):** docs PR #32 and mobile PR #33 were squash-merged in order after green CI. Exact application commit `cd21b1b9cb7c4979163ff26fe860f663ef6c97cd` is live; merged-main CI passes 169 backend, 129 frontend and 95 browser tests. A fresh encrypted database/media/all-existing-backups snapshot is verified and protected at `/root/store-inventory-rollbacks/20261221T064028Z-pr33`. Schema remains current/head `0010_super_admin`; no migration was needed. All tables, 17 products (9 active), 48 history rows, 2 users/passwords, the existing session, 5 settings, 8 media files, 17 existing backup files and all environment/runtime secrets were preserved. Both trusted HTTPS health endpoints and 34 web/eight media checksums per domain pass. Sixteen controlled-role probes against deployed HTTPS assets pass at 320/390px in both themes; genuine signed-in and physical-phone checks remain separate. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 > **Previous application release (2026-12-20, D244–D245):** approved [PR #31](https://github.com/MohammadGh-front/store-inventory-web/pull/31) shipped as `edf08bd4a91be730c82e71f15f5d143840f2ac6f`. Alembic reached `0010_super_admin`; Admin `admin` (display `amir`) became Super Admin with its password preserved and three old sessions intentionally revoked. Its protected snapshot `/root/store-inventory-rollbacks/20261220T195023Z-pr31` remains held. The later D248 UI release changes no account/session or schema.
 > **Feature batch (D235–D243):** Staff daily limits, text prices/private dollar price, public catalog voice/view modes, compact Settings and Super Admin account management are included in the live release. D242 confirms one count per form save including its image, and one per standalone image change.
@@ -517,6 +519,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] D257 five UI refinements implemented with local frontend unit/lint/type/build checks; require responsive screenshots, browser/accessibility verification and latest green PR CI before owner review. No production work.
+
 - [x] D254 shared mobile navigation/FAB refinement: fixed 24×4px centered indicator, bottom-right compact 44px FAB with 12px label/20px icon, common right/bottom safe-area formulas. Expanded geometry/Axe coverage includes all four tabs plus Staff Products/Dashboard at 320/390px in both themes.
 
 - [x] D252–D253 mobile Incomplete reference revision: accessible price/code/supplier pills, exact mobile empty copy, amber box/check tile, scoped dotted canvas and bordered theme control, right-side amber FAB and wider active-tab indicator. Retain desktop select/copy and shared filter/edit logic; remove only this page's Excel export button at the owner's request. Verify responsive, keyboard and Axe behavior before review.
@@ -580,6 +584,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D257 removes only row status badges from Incomplete and retains filters/completion. Dashboard KPI labels wrap fully while values/dots do not shrink. Products alone gets a compact toolbar and generic search placeholder; search/voice/export behavior is preserved. Account role buttons derive visual/pressed state from the same role used by the form. Authenticated AppBars share a 54px content height plus safe inset, smaller centered title and 34px/10px-radius icon faces, with separate 44px hit areas and a 6px visual right-control gap. Catalog/login theme controls and bottom navigation remain unchanged. Unit coverage includes repeated role switching and credential clearing.
 
 - D254 removes the Incomplete-only indicator/FAB exceptions. Every mobile tab now uses the same fixed-size centered active indicator and compact bottom-right FAB. Existing scroll-container bottom padding is retained and checked against the actual final product row or control after scrolling. Tests verify identical size/offsets and nonzero simulated bottom/right insets, plus role-filtered navigation. Desktop controls and the removed Incomplete export remain unchanged.
 
@@ -757,6 +763,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- **D257:** finish latest-head CI and owner review of the new five-refinement PR. No merge/deployment is authorized. Preserve deployed PR #35 and its protected snapshot; PR #36 separately records that production handoff.
+
 - **D249–D254:** implementation is in [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35). Finish latest-head CI and wait for owner review of the revised mobile reference and shared navigation/FAB. This request does not authorize merge, production access, migration or deployment.
 
 - **Mobile Products D248:** the owner-approved release is live as `cd21b1b`. Keep `/root/store-inventory-rollbacks/20261221T064028Z-pr33` and all earlier protected snapshots/private environment copies until explicit stability confirmation. Complete genuine signed-in and real-phone confirmation; synthetic role probes do not mark those manual checks complete.
@@ -805,6 +813,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+D257's five refinements are explicitly specified. Use compact visual AppBar controls without sacrificing separate 44px touch targets. Both role forms retain their existing fields and backend permissions; only selection styling/heading follows the current role. No deployment approval is implied.
 
 D254 explicitly authorizes uniform active indicators and compact bottom-right FABs across all authenticated mobile tabs. Use shared dimensions and safe-area formulas while preserving Staff's restricted tabs. No further requirement question is needed; no merge or deployment is authorized.
 
@@ -1149,6 +1159,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D254 | Owner requested final mobile refinements across Dashboard, Products, Incomplete and Settings at 320/390px in both themes: identical fixed centered active-tab bars; one bottom-right FAB with matching offsets/safe areas and a slightly smaller label/icon; preserve at least a 44px target and final-row clearance. Use a shared 24×4px indicator, 44px-high FAB, 12px label and 20px plus icon, with 16px right offset (24px from sm) plus the right inset, and the existing 88px bottom offset plus bottom inset. Remove D252's route-specific 64px bar and FAB placement. Extend browser tests/screenshots to Products for privileged and Staff roles and simulate 24px bottom/12px right insets. Keep desktop/RBAC/filter rules and D253's export removal. Require latest green CI, push PR #35, and wait for review without merge/deployment. |
 
+| D257 | Owner requested exactly five UI refinements on top of deployed PR #35: remove Incomplete row status pills and compact rows; show full Dashboard KPI labels with nonshrinking numbers/dots; use «جستجو» and a compact Products toolbar; make account-creation role buttons mutually exclusive with matching form state; and compact all authenticated AppBars to about 54px with smaller centered titles, 34px icon faces, 10px radii, subtle borders and a 6px visual control gap. Keep separate 44px touch targets, top safe-area handling, RTL, palette/accent, bottom navigation, RBAC, filtering and unrelated components. Implement on a new feature branch from current main, add tests/screenshots and deliver a green draft PR. No production access, migration, merge or deployment in this task. D255–D256 production history is separately recorded in PR #36. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1173,7 +1185,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** review [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35) for D249–D254 on feat/mobile-pages-incomplete-filters, including uniform mobile indicators and compact bottom-right FABs. Frontend verification covers 135 unit tests; run the expanded 126-case browser suite and require latest-head green CI and owner review. Do not merge or access/change production. The D248 production release and all protected snapshots/keys remain intact. Physical-phone safe-area/QR checks remain manual.
+**Current next step:** complete D257 review delivery from `feat/ui-five-refinements`: five UI changes, responsive screenshots/tests and latest-head green CI, with no merge/deployment. PR #35 is already deployed as `6cfcaaf`; its protected snapshot and manual checks remain recorded in documentation PR #36. Keep production and all secrets/data untouched.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

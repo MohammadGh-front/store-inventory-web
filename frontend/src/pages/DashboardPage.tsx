@@ -88,15 +88,15 @@ export function DashboardPage() {
       {data ? (
         <>
           <section aria-label="خلاصه موجودی">
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
               {statistics.map(({ title, value, dot }) => (
                 <div
                   key={title}
-                  className="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-text-dark/15 dark:bg-charcoal lg:block lg:p-6"
+                  className="flex min-h-14 items-center justify-between gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2 dark:border-text-dark/15 dark:bg-charcoal lg:block lg:p-6"
                 >
-                  <dt className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-text-dark min-[360px]:text-xs lg:text-sm">
+                  <dt className="flex min-w-0 items-center gap-1 text-[11px] font-medium leading-5 text-slate-600 dark:text-text-dark min-[360px]:text-xs lg:text-sm">
                     <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dot}`} />
-                    <span className="truncate">{title}</span>
+                    <span className="whitespace-normal">{title}</span>
                   </dt>
                   <dd className="shrink-0 text-right text-xl font-bold tabular-nums lg:mt-3 lg:text-3xl">
                     {faDigits(String(value))}

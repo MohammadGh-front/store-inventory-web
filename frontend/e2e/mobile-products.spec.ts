@@ -51,10 +51,7 @@ for (const width of [320, 390]) {
         await expect(page.getByText(products[0]!.name, { exact: true })).toBeVisible()
         await theme(page, dark)
         const search = page.getByRole('searchbox')
-        await expect(search).toHaveAttribute(
-          'placeholder',
-          privileged ? 'نام، قیمت، کد یا تأمین‌کننده' : 'نام یا قیمت محصول',
-        )
+        await expect(search).toHaveAttribute('placeholder', 'جستجو')
         await expect(page.getByText('001-m36/آ', { exact: true })).toHaveCount(privileged ? 1 : 0)
         const rows = page.getByRole('main').getByRole('listitem')
         await expect(rows.first().getByRole('definition').last()).toHaveText('—')

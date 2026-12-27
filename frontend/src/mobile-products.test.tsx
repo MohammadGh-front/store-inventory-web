@@ -18,10 +18,7 @@ it.each([admin, superAdmin, developer, staff])(
     })
     renderApp('/products')
     const search = await screen.findByRole('searchbox')
-    expect(search).toHaveAttribute(
-      'placeholder',
-      user.role === 'staff' ? 'نام یا قیمت محصول' : 'نام، قیمت، کد یا تأمین‌کننده',
-    )
+    expect(search).toHaveAttribute('placeholder', 'جستجو')
     const bottom = within(screen.getByRole('navigation', { name: 'ناوبری پایین' }))
     expect(bottom.getAllByRole('link').map((link) => link.textContent)).toEqual(
       user.role === 'staff'

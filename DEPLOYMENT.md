@@ -7,18 +7,74 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Pending review only: mobile pages and incomplete filters (D249–D250)
+## Current production release: PR #35 (D255–D256)
 
-The combined mobile redesign and incomplete-filter branch is not deployed.
-No database migration or environment change is required. A future separately
-approved combined backend/frontend rollout changes the incomplete endpoint/export
-default to reason=price; code and supplier are explicit alternatives. The Dashboard
-KPI uses that same missing-price definition. Update both application bundles
-together so old code/supplier-only labels are not paired with the new default.
-Require green CI and owner review before merge or production rollout; preserve
-all existing data, roles, secrets and protected snapshots.
+PR #35 was marked ready and squash-merged only after the approved `a727fd5`
+head had green CI. Exact application commit
+`6cfcaaf69e3ec52c4cc2d3f2189acc2189dd054e` is live. Its
+[merged-main CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52133033240)
+passed 176 backend, 135 frontend and 126 browser/accessibility cases.
 
-## Mobile UI production release: PR #33
+The exact-source linux/amd64 production images and Git bundle were transferred
+and verified before activation. Image configuration, ordered layers, platform
+and revision match the local build. Archive SHA-256 values:
+
+- Git bundle: `3d0ba57fd57cecaf288f538d2cbde33e93d553f89acdd1cd95a7261e8ba34f42`.
+- Image archive: `6f0ac7390398634879ed84b94f6801815f4a32960e6987b92b5128cf937ad49d`.
+
+### Protected snapshot and preservation
+
+Snapshot: `/root/store-inventory-rollbacks/20261227T160621Z-pr35`.
+It contains encrypted database/media and all existing local backup files,
+verification manifests/reports, before/start/post-health fingerprints, previous
+image references/helper and a protection marker. Both archives passed decryption,
+manifest and checksum checks before checkout/image activation. Control stopped
+first, active/blocked helper jobs were excluded, the helper stopped and backend
+drained with the existing long graceful timeout. Filesystem presence and control
+locks guarded the stopped-writer snapshot.
+
+- Database/media archive SHA-256: `37c7c4dd29840e300417c4ea7b637e7b17f319e5ac7efc85486d03acd21e04b7`.
+- Existing-backups archive SHA-256: `666a7cb76142be036ba7bdc85715fd1eff5567e98945372de053e7cadaa951bb8`.
+- Private unchanged environment copy: `/root/store-inventory-secrets/20261227T160621Z-pr35/production.env`.
+
+**Retain this snapshot and every earlier protected snapshot until explicit owner
+stability confirmation.** No old archive, key or rollback image was pruned.
+Production `.env` remains root-owned mode 0600 and byte-identical; encryption/JWT
+and database secrets match their runtime fingerprints. No secrets were regenerated.
+
+All table hashes and file manifests matched before activation, after startup
+and after public health checks: 262 products (238 active, 24 soft-deleted),
+514 history rows, eight users/passwords, six sessions, five settings, 14 backup
+records, 38 media files and 29 existing backup files. Schema is
+**current = head = `0010_super_admin`**. No migration, helper reinstall or account
+mutation was needed. All three existing production Compose files were retained;
+the helper is active and only this release's owned maintenance marker was removed.
+
+### Live verification and remaining checks
+
+Both trusted HTTPS health endpoints return 200/database connected. HTTP redirects,
+HSTS/CSP, all 34 public web files and all 38 media checksums per domain pass.
+Anonymous Developer frontend, valid Developer APIs and backup-settings probes
+return 404/no-store; unauthenticated Incomplete API access returns 401.
+Those denial probes may append expected security-audit events after the
+stopped-writer preservation comparison; they do not modify inventory/accounts.
+
+Read-only deployed route functions against the real production database match
+independent SQL for all paginated results: missing price 216, code 218, supplier
+218. Default Incomplete and Dashboard KPI both equal 216; recent changes are
+limited to five. Staff serialization omits Code/Supplier/dollar price.
+
+All 28 controlled browser probes passed against actual deployed HTTPS assets with local API
+fixtures to verify all four tabs, 320/390px light/dark, identical 24×4px centered
+indicators, compact 44px bottom-right FABs, safe-inset/final-row clearance, all
+three empty messages, desktop dropdown and no Incomplete Excel button. These are
+asset/layout checks, not genuine signed-in production sessions; no production
+token/account or test inventory was fabricated. Owner signed-in UI confirmation,
+**physical-phone QR and safe-area checks**, camera/voice and real S3/Bale/recovery
+checks remain manual. Encrypted backup/settings preservation is verified, but
+provider delivery and destructive recovery were not exercised in this rollout.
+
+## Historical mobile UI production release: PR #33
 
 The owner approved dependency-order squash merges of docs PR #32 (`e1527fe`)
 and mobile PR #33. After #32, main was merged into the mobile branch to resolve

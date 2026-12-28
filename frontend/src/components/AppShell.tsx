@@ -86,7 +86,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
             className={`${immersive ? 'hidden lg:block' : ''} sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal`}
           >
             <OfflineBanner />
-            <div className="grid min-h-[54px] grid-cols-[1fr_minmax(0,1fr)_1fr] items-center gap-1 px-3 sm:px-4 lg:px-6">
+            <div className="grid min-h-[50px] grid-cols-[1fr_minmax(0,1fr)_1fr] items-center gap-1 px-3 sm:px-4 lg:px-6">
               <div className="flex items-center">
                 <button
                   ref={triggerRef}
@@ -97,7 +97,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                   onClick={() => setDrawerRoute(location.key)}
                   className="appbar-control group lg:hidden"
                 >
-                  <span className="appbar-face -translate-x-0.5">
+                  <span className="appbar-face -translate-x-[3px]">
                     <Menu size={18} aria-hidden="true" />
                   </span>
                 </button>
@@ -106,7 +106,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                   aria-label={`پروفایل کاربر، ${user.display_name}`}
                   className="appbar-control group lg:w-auto"
                 >
-                  <span className="appbar-face translate-x-0.5 gap-2 lg:w-auto lg:translate-x-0 lg:px-2">
+                  <span className="appbar-face translate-x-[3px] gap-2 lg:w-auto lg:translate-x-0 lg:px-2">
                     <UserRound size={18} aria-hidden="true" />
                     <span className="hidden max-w-40 truncate text-sm font-medium lg:inline">
                       {user.display_name}

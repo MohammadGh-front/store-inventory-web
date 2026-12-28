@@ -56,14 +56,25 @@ for (const width of [320, 390]) {
               json: {
                 total_products: 315,
                 changes_today: 336,
-                ...(privileged ? { incomplete_products: 229, bale_outbox: { pending: 0 } } : {}),
+                ...(privileged
+                  ? {
+                      incomplete_products: 229,
+                      bale_outbox: {
+                        pending: 23,
+                        processing: 5,
+                        sent: 1234,
+                        failed: 12,
+                        ignored: 9876,
+                      },
+                    }
+                  : {}),
                 recent_changes: Array.from({ length: 7 }, (_, index) => ({
                   id: index + 1,
                   product_name:
                     index === 0
                       ? 'نام محصول بسیار طولانی برای آزمون چیدمان '.repeat(4)
                       : products[index]!.name,
-                  actor: index === 0 ? 'کاربر آزمایشی با نام نمایشی طولانی'.repeat(2) : 'امیر',
+                  actor: index === 0 ? 'Admin' : index === 1 ? 'Staff' : 'امیر',
                   action: 'updated',
                   created_at: '2026-12-21T07:00:00Z',
                 })),
@@ -119,9 +130,9 @@ for (const width of [320, 390]) {
             document.documentElement.style.setProperty('--app-safe-right', '12px')
           })
         const header = page.getByRole('banner')
-        expect((await header.boundingBox())!.height).toBe(55)
+        expect((await header.boundingBox())!.height).toBe(51)
         for (const face of await header.locator('.appbar-face').all()) {
-          expect((await face.boundingBox())!.width).toBe(34)
+          expect((await face.boundingBox())!.width).toBe(32)
           expect((await face.boundingBox())!.height).toBe(34)
         }
         if (scenario.path === '/products') {
@@ -198,7 +209,7 @@ for (const width of [320, 390]) {
         if (scenario.path === '/') {
           await expect(
             page.getByRole('region', { name: 'خلاصه موجودی' }).getByRole('definition'),
-          ).toHaveCount(privileged ? 4 : 2)
+          ).toHaveCount(privileged ? 3 : 2)
           await expect(
             page.getByRole('region', { name: 'آخرین تغییرات' }).getByRole('listitem'),
           ).toHaveCount(5)
@@ -207,8 +218,14 @@ for (const width of [320, 390]) {
             .locator('dl > div')
             .all()
           for (const card of cards)
-            expect((await card.boundingBox())!.height).toBeLessThanOrEqual(64)
+            expect((await card.boundingBox())!.height).toBeLessThanOrEqual(88)
           for (const card of cards) {
+            expect(await card.locator('dd').evaluate((el) => getComputedStyle(el).fontWeight)).toBe(
+              '800',
+            )
+            expect(await card.locator('dd').evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+              '24px',
+            )
             expect(await card.locator('dd').evaluate((el) => getComputedStyle(el).flexShrink)).toBe(
               '0',
             )
@@ -218,6 +235,39 @@ for (const width of [320, 390]) {
                 .first()
                 .evaluate((el) => getComputedStyle(el).flexShrink),
             ).toBe('0')
+          }
+          const actors = page.getByRole('region', { name: 'آخرین تغییرات' }).locator('bdi')
+          await expect(actors.nth(0)).toHaveText('Admin')
+          await expect(actors.nth(1)).toHaveText('Staff')
+          await expect(actors.nth(0)).toHaveAttribute('dir', 'auto')
+          if (privileged) {
+            const queue = page.getByRole('region', { name: 'وضعیت سیستم' })
+            const ignored = queue.getByRole('term').filter({ hasText: 'نادیده‌گرفته‌شده' })
+            const pending = queue.getByRole('term').filter({ hasText: 'در انتظار ارسال' })
+            expect(
+              await ignored
+                .locator('span')
+                .first()
+                .evaluate((el) => getComputedStyle(el).backgroundColor),
+            ).not.toBe(
+              await pending
+                .locator('span')
+                .first()
+                .evaluate((el) => getComputedStyle(el).backgroundColor),
+            )
+            const queueItems = queue.locator('dl > div')
+            expect((await queueItems.nth(0).boundingBox())!.y).toBe(
+              (await queueItems.nth(1).boundingBox())!.y,
+            )
+            for (const item of await queueItems.all()) {
+              const label = item.locator('dt > span').last()
+              const labelBox = (await label.boundingBox())!
+              const valueBox = (await item.locator('dd').boundingBox())!
+              expect(labelBox.x).toBeGreaterThanOrEqual(valueBox.x + valueBox.width + 3)
+              expect(
+                await label.evaluate((el) => el.scrollWidth - el.clientWidth),
+              ).toBeLessThanOrEqual(1)
+            }
           }
           if (privileged) {
             const label = page

@@ -57,7 +57,7 @@
   }
 
   .appbar-face {
-    @apply inline-flex size-[34px] shrink-0 items-center justify-center rounded-[10px] border border-slate-300/70 group-hover:bg-charcoal/10 dark:border-text-dark/15 dark:group-hover:bg-text-dark/10;
+    @apply inline-flex h-[34px] w-8 shrink-0 items-center justify-center rounded-[10px] border border-slate-300/50 group-hover:bg-charcoal/10 dark:border-text-dark/10 dark:group-hover:bg-text-dark/10;
   }
 
   .toolbar-icon {

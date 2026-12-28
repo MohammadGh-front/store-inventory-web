@@ -33,11 +33,11 @@ for (const width of [320, 390])
       const header = page.getByRole('banner')
       const theme = header.getByRole('button', { name: 'حالت تاریک' })
       if ((await theme.getAttribute('aria-pressed')) !== String(dark)) await theme.click()
-      expect((await header.boundingBox())!.height).toBe(55)
+      expect((await header.boundingBox())!.height).toBe(51)
       const title = (await header.getByText('مدیریت کاربران', { exact: true }).boundingBox())!
       expect(Math.abs(title.x + title.width / 2 - width / 2)).toBeLessThanOrEqual(1)
       for (const face of await header.locator('.appbar-face').all())
-        expect((await face.boundingBox())!.width).toBe(34)
+        expect((await face.boundingBox())!.width).toBe(32)
       const admin = page.getByRole('button', { name: 'ایجاد ادمین', exact: true })
       const staff = page.getByRole('button', { name: 'ایجاد کاربر معمولی', exact: true })
       for (const [selected, other, label] of [

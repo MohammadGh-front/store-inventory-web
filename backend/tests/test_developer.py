@@ -165,6 +165,29 @@ def test_dashboard_is_real_role_filtered_and_contains_no_backups(
         assert ("bale_outbox" in data) == (role == "admin")
 
 
+def test_dashboard_activity_uses_each_actor_username_not_display_name(
+    client: TestClient, db: Database
+) -> None:
+    db.make_user("Admin", "admin")
+    db.make_user("Staff", "staff")
+    login(client, "Admin")
+    created = client.post("/api/products", json={"name": "آزمون نام کاربری", "retail_price": 1000})
+    assert created.status_code == 201
+    product = created.json()
+    login(client, "Staff")
+    updated = client.patch(
+        f"/api/products/{product['id']}",
+        json={"retail_price": 1100, "version": product["version"]},
+    )
+    assert updated.status_code == 200
+    for viewer in ("Admin", "Staff"):
+        login(client, viewer)
+        recent = client.get("/api/dashboard").json()["recent_changes"]
+        assert [row["actor"] for row in recent] == ["Staff", "Admin"]
+        assert [row["action"] for row in recent] == ["updated", "created"]
+        assert db.user(viewer).display_name != viewer
+
+
 def test_dashboard_recent_changes_limited_to_5_and_role_filtered(
     client: TestClient, db: Database
 ) -> None:

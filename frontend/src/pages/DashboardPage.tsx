@@ -30,6 +30,13 @@ const queueLabels: Record<string, string> = {
   failed: 'ناموفق',
   ignored: 'نادیده‌گرفته‌شده',
 }
+const queueDots: Record<string, string> = {
+  pending: 'bg-slate-400',
+  processing: 'bg-blue-400',
+  sent: 'bg-emerald-400',
+  failed: 'bg-rose-400',
+  ignored: 'bg-teal-400',
+}
 export function DashboardPage() {
   const query = useQuery({
     queryKey: ['dashboard'],
@@ -44,15 +51,6 @@ export function DashboardPage() {
           ? []
           : [{ title: 'محصولات ناقص', value: data.incomplete_products, dot: 'bg-accent' }]),
         { title: 'تغییرات امروز', value: data.changes_today, dot: 'bg-emerald-500' },
-        ...(data.bale_outbox
-          ? [
-              {
-                title: 'صف بله',
-                value: (data.bale_outbox.pending ?? 0) + (data.bale_outbox.processing ?? 0),
-                dot: 'bg-blue-500',
-              },
-            ]
-          : []),
       ]
     : []
   return (
@@ -88,17 +86,19 @@ export function DashboardPage() {
       {data ? (
         <>
           <section aria-label="خلاصه موجودی">
-            <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
+            <dl
+              className={`grid ${statistics.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-2 lg:gap-3`}
+            >
               {statistics.map(({ title, value, dot }) => (
                 <div
                   key={title}
-                  className="flex min-h-14 items-center justify-between gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2 dark:border-text-dark/15 dark:bg-charcoal lg:block lg:p-6"
+                  className="flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2 dark:border-text-dark/15 dark:bg-charcoal lg:p-5"
                 >
-                  <dt className="flex min-w-0 items-center gap-1 text-[11px] font-medium leading-5 text-slate-600 dark:text-text-dark min-[360px]:text-xs lg:text-sm">
+                  <dt className="order-2 flex min-w-0 items-center justify-center gap-1 text-center text-[10px] font-medium leading-4 text-slate-600 dark:text-text-dark min-[360px]:text-[11px] lg:text-sm">
                     <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dot}`} />
                     <span className="whitespace-normal">{title}</span>
                   </dt>
-                  <dd className="shrink-0 text-right text-xl font-bold tabular-nums lg:mt-3 lg:text-3xl">
+                  <dd className="order-1 shrink-0 text-center text-2xl font-extrabold tabular-nums leading-7 text-charcoal dark:text-slate-50 lg:text-3xl lg:leading-9">
                     {faDigits(String(value))}
                   </dd>
                 </div>
@@ -128,9 +128,12 @@ export function DashboardPage() {
                         </p>
                         <p className="inline-flex min-w-0 max-w-[48%] shrink-0 items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-accent/15 dark:text-accent">
                           <Pencil size={12} aria-hidden="true" className="shrink-0" />
-                          <span className="min-w-0 truncate">
-                            {actions[row.action] ?? 'تغییر محصول'}: {row.actor ?? 'سامانه'}
+                          <span dir="rtl" className="shrink-0 whitespace-nowrap">
+                            {actions[row.action] ?? 'تغییر محصول'}:
                           </span>
+                          <bdi dir="auto" className="min-w-0 truncate">
+                            {row.actor ?? 'سامانه'}
+                          </bdi>
                         </p>
                       </div>
                       <time
@@ -157,12 +160,21 @@ export function DashboardPage() {
                 aria-label="وضعیت سیستم"
                 className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-text-dark/15 dark:bg-charcoal lg:p-5"
               >
-                <h2 className="text-base font-bold lg:text-lg">صف بله</h2>
-                <dl className="mt-4 space-y-3">
+                <h2 className="text-base font-bold lg:text-lg">وضعیت صف بله</h2>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
                   {Object.entries(queueLabels).map(([key, label]) => (
-                    <div key={key} className="flex justify-between gap-4 text-sm">
-                      <dt>{label}</dt>
-                      <dd className="tabular-nums">
+                    <div
+                      key={key}
+                      className="flex min-w-0 items-center justify-between gap-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[11px] dark:bg-text-dark/5 lg:text-sm"
+                    >
+                      <dt className="flex min-w-0 items-center gap-1">
+                        <span
+                          aria-hidden="true"
+                          className={`size-2 shrink-0 rounded-full ${queueDots[key]}`}
+                        />
+                        <span className="min-w-0 break-words">{label}</span>
+                      </dt>
+                      <dd className="shrink-0 font-bold tabular-nums">
                         {faDigits(String(data.bale_outbox?.[key] ?? 0))}
                       </dd>
                     </div>

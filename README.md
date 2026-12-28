@@ -1,8 +1,8 @@
 # store-inventory-web
 
-> **Current review work (D257):** [Draft PR #37](https://github.com/MohammadGh-front/store-inventory-web/pull/37) implements the five UI refinements plus the owner's compact Incomplete filter clarification. Filter pills have 32px visuals/11px labels inside 44px targets and a 54px row. Preserve RTL/palette/navigation/RBAC and unrelated components. No merge or production deployment is authorized. Production remains PR #35's `6cfcaaf`; its deployment handoff is documented in [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36).
+> **Current work (D257–D261):** PR #37 contains the compact UI/filters, three-column Dashboard, clearer digits, username activity pills, balanced queue and 50px AppBar revision. Local gates pass 177 backend and 136 frontend tests, plus 32 final mobile/reference/accessibility cases. The owner approved merge/deployment after latest-head CI and a fresh verified protected encrypted snapshot (D260), superseding earlier review-only holds. Production currently remains PR #35's `6cfcaaf`; its prior handoff is separately documented in PR #36.
 
-> **Previous application release:** PR #35 is merged and deployed as `6cfcaaf`. Its deployment/snapshot record is in documentation PR #36. The new D257 UI refinements are review-only and do not alter production.
+> **Previous application release:** PR #35 is merged and deployed as `6cfcaaf`. Its deployment/snapshot record is in documentation PR #36. D260 authorizes releasing the current PR #37 only after fresh CI and a verified protected snapshot.
 
 > **Previous UI scope:** D249–D254 shipped through PR #35. Earlier review-only holds below are historical; D257 now defines the current feature-branch work.
 
@@ -519,6 +519,9 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] D259/D261 final UI and username attribution: three privileged KPI columns, clearer digits, isolated account usernames, two-column queue/teal ignored dot, 50px AppBar and 32×34px visuals. Local lint/format/types/build and 177 backend/136 frontend tests pass; all 32 final 320/390px light/dark mobile/reference cases pass, including four-digit queue label/value separation. No production activation yet.
+- [ ] D260 owner-approved release: require latest-head CI before merging PR #37 and protected-backup production rollout. PR #35 is already deployed; keep all prior snapshots and unrelated draft docs separate.
+
 - [x] D258 compact Incomplete filter pills: 32px visual height, 11px labels and 54px row, retaining 44px touch targets and existing reason selection/desktop behavior. Require the updated four viewport/theme checks and latest PR CI.
 
 - [x] D257 five UI refinements implemented with local frontend unit/lint/type/build checks; require responsive screenshots, browser/accessibility verification and latest green PR CI before owner review. No production work.
@@ -587,6 +590,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 12. Completed tasks
 
+- D259/D261 implements three privileged/two Staff Dashboard stats, real Vazirmatn 800-weight high-contrast values, full labels, exact account usernames isolated with `bdi`, a symmetrical two-column queue and teal ignored dot. Shared AppBar content is now 50px with 32×34px icon faces and separate 44px targets. Bottom navigation and FAB positioning remain unchanged. Local CI gates pass 177 backend/136 frontend tests; 32 final mobile/reference cases pass, including queue overlap checks with four-digit counts. Latest-head full CI remains required before D260 release; an earlier browser run interrupted by rebuilding its preview is invalid and is not counted as a complete pass.
 - D258 follows the owner's filter-button screenshot clarification in PR #37. Only the mobile pill presentation/row spacing changes; selected reason, count, paging, empty messages and desktop dropdown retain their existing behavior.
 
 - D257 removes only row status badges from Incomplete and retains filters/completion. Dashboard KPI labels wrap fully while values/dots do not shrink. Products alone gets a compact toolbar and generic search placeholder; search/voice/export behavior is preserved. Account role buttons derive visual/pressed state from the same role used by the form. Authenticated AppBars share a 54px content height plus safe inset, smaller centered title and 34px/10px-radius icon faces, with separate 44px hit areas and a 6px visual right-control gap. Catalog/login theme controls and bottom navigation remain unchanged. Unit coverage includes repeated role switching and credential clearing.
@@ -767,7 +771,7 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
-- **D257:** finish latest-head CI and owner review of the new five-refinement PR. No merge/deployment is authorized. Preserve deployed PR #35 and its protected snapshot; PR #36 separately records that production handoff.
+- **D257–D260:** finish final checks and latest-head CI on PR #37, then perform the authorized squash merge and protected-backup release. Retain all earlier snapshots and preserve data/secrets; PR #36 remains a separate historical documentation handoff.
 
 - **D249–D254:** implementation is in [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35). Finish latest-head CI and wait for owner review of the revised mobile reference and shared navigation/FAB. This request does not authorize merge, production access, migration or deployment.
 
@@ -818,9 +822,11 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 
 ## 14. Open questions
 
+D259: owner confirmed the existing ignored queue category keeps its label/meaning and only its dot becomes teal. No approval status is introduced. D260's “continue and after that” deployment request follows these current refinements; PR #35 is already merged/deployed, so the current application release is PR #37. Do not separately merge unrelated draft documentation PR #36 as part of this application merge.
+
 The owner's follow-up screenshot explicitly requests smaller Incomplete filter buttons as part of D257: reduce pill visuals to 32px, labels to 11px and the row to 54px, preserving independent 44px touch targets and the existing desktop dropdown/filter semantics.
 
-D257's five refinements are explicitly specified. Use compact visual AppBar controls without sacrificing separate 44px touch targets. Both role forms retain their existing fields and backend permissions; only selection styling/heading follows the current role. No deployment approval is implied.
+D257's five refinements are explicitly specified. Use compact visual AppBar controls without sacrificing separate 44px touch targets. Both role forms retain their existing fields and backend permissions; only selection styling/heading follows the current role. D260 subsequently authorizes the release after its verification gates.
 
 D254 explicitly authorizes uniform active indicators and compact bottom-right FABs across all authenticated mobile tabs. Use shared dimensions and safe-area formulas while preserving Staff's restricted tabs. No further requirement question is needed; no merge or deployment is authorized.
 
@@ -1169,6 +1175,10 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D258 | Owner supplied a screenshot saying the Incomplete price/code/supplier buttons are too big. Extend PR #37 with 32px pill visuals, 11px text, reduced horizontal padding/gaps and a 54px filter row, preserving separate 44px touch targets, accessible selected state, filter/list/count/empty behavior and desktop dropdown. Verify 320/390px light/dark and include this in the same review-only PR. No merge or deployment. |
 
+| D259 | Owner refined the current PR #37 design: three privileged Dashboard KPI columns (Staff retains two), full labels and clearer larger/heavier/high-contrast Persian digits with fixed values/dots; unchanged raw actor names such as Admin/Staff isolated with bdi and separate RTL action/punctuation; symmetrical two-column Bale queue. Owner explicitly confirmed retaining the ignored category's current label/meaning and changing only its dot to teal. Compact the shared header to 50px content with 32×34px icon faces, retaining current layout, safe-area/44px targets, FAB position and bottom navigation. Prior badge removal, generic compact search and exclusive account-role controls remain. |
+| D260 | After the latest refinements, the owner requested merging and production deployment with the same protected encrypted snapshot/secret/data-preservation protocol. The pasted PR #35 identifier is historical: it is already deployed as 6cfcaaf; the surrounding “continue and after that” request refers to the current PR #37 refinements. Finish latest-head CI first, then squash-merge the application PR, update main, build/transfer the exact merged commit and take/verify a fresh held DB/media/all-existing-backups snapshot before activation. Preserve .env, keys, records/media/settings/sessions and existing backups; use all three HTTPS/Developer Compose files, migrate only if needed, verify both domains/filter-KPI agreement and mobile layout, and retain physical-phone QR/safe-area checks as manual. No unrelated draft documentation merge or account mutation is implied. |
+| D261 | Owner clarified that Dashboard activity pills must show the username of the account that made each change. Select User.username through the existing actor_id join instead of display_name; retain exact stored spelling/case and BiDi isolation, existing role filters/order/limit and null-actor fallback. Add a real Admin-create/Staff-edit API regression with distinct display names. No account/history rewrite, schema migration or change to unrelated history screens. Include this correction in the approved PR #37 release after fresh checks. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1193,7 +1203,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** complete D257 review delivery from `feat/ui-five-refinements`: five UI changes, responsive screenshots/tests and latest-head green CI, with no merge/deployment. PR #35 is already deployed as `6cfcaaf`; its protected snapshot and manual checks remain recorded in documentation PR #36. Keep production and all secrets/data untouched.
+**Current next step:** finish D257–D259 checks in PR #37, require latest-head green CI, then execute the owner-approved D260 merge/release using exact merged source and a fresh verified protected encrypted snapshot. PR #35 is already deployed as `6cfcaaf`; do not attempt to merge it again or merge unrelated draft docs. Preserve all environment/keys/data and prior snapshots; keep physical-phone QR/safe-area checks pending and report the new release evidence.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

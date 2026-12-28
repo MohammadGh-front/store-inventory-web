@@ -8,7 +8,7 @@ import logging
 from collections.abc import AsyncIterator
 from datetime import date, datetime
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, Response
@@ -372,10 +372,26 @@ async def _page(
     role: Role,
     cursor: str | None,
     limit: int,
+    sort: Literal["recent", "name"] = "recent",
 ) -> dict[str, Any]:
     """Most recently changed first (D142). `next_cursor` loads the following page (D144)."""
-    statement = statement.order_by(Product.updated_at.desc(), Product.id.desc())
-    if cursor is not None:
+    if sort == "name":
+        name = Product.name_normalized.collate(_PERSIAN)
+        statement = statement.order_by(name, Product.id)
+        if cursor is not None:
+            id_text, separator, last_name = cursor.partition("|")
+            try:
+                last_id = _cursor_id(id_text)
+                if not separator or not last_name:
+                    raise ValueError
+            except ValueError:
+                raise api_error(422, "invalid_cursor") from None
+            statement = statement.where(
+                or_(name > last_name, and_(name == last_name, Product.id > last_id))
+            )
+    else:
+        statement = statement.order_by(Product.updated_at.desc(), Product.id.desc())
+    if cursor is not None and sort == "recent":
         moment, last_id = _parse_cursor(cursor)
         statement = statement.where(
             or_(
@@ -388,7 +404,13 @@ async def _page(
     return {
         "items": [product_out(product, role, detail=False) for product in page],
         "next_cursor": (
-            f"{page[-1].updated_at.isoformat()}|{page[-1].id}" if len(products) > limit else None
+            (
+                f"{page[-1].id}|{page[-1].name_normalized}"
+                if sort == "name"
+                else f"{page[-1].updated_at.isoformat()}|{page[-1].id}"
+            )
+            if len(products) > limit
+            else None
         ),
     }
 
@@ -400,6 +422,7 @@ async def list_products(
     q: Annotated[str | None, Query(max_length=_SEARCH_MAX_LENGTH)] = None,
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
+    sort: Literal["recent", "name"] = "recent",
 ) -> dict[str, Any]:
     """`q` narrows the list to products that match every word of the search."""
     role = Role(user.role)
@@ -408,7 +431,7 @@ async def list_products(
         # ponytail: unindexed substring scan, fine for a single store's catalog.
         # Add a pg_trgm index on the folded name if the product count reaches tens of thousands.
         statement = statement.where(*_search_conditions(q, role))
-    return await _page(session, statement, role, cursor, limit)
+    return await _page(session, statement, role, cursor, limit, sort)
 
 
 # Declared before `/products/{product_id}`, which would otherwise take the word as an id.
@@ -488,7 +511,7 @@ async def public_products(
         statement = statement.where(
             or_(
                 name > last_name,
-                and_(Product.name_normalized == last_name, Product.id > last_id),
+                and_(name == last_name, Product.id > last_id),
             )
         )
     products = (await session.scalars(statement.limit(limit + 1))).all()

@@ -23,7 +23,7 @@ const fieldLabels: Record<string, string> = {
   name: 'نام',
   code: 'کد',
   supplier: 'تأمین‌کننده',
-  dollar_price: 'قیمت دلاری',
+  dollar_price: 'قیمت دلار',
   image: 'تصویر',
   ...Object.fromEntries(PRICES.map((price) => [`${price}_price`, priceLabels[price]])),
   purchase_price_date: 'تاریخ قیمت خرید',
@@ -151,7 +151,7 @@ export function ProductDetailPage() {
           <dl className={`${card} divide-y divide-slate-200 dark:divide-text-dark/15`}>
             {sees('dollar_price') ? (
               <div className="flex items-center justify-between gap-4 px-5 py-4">
-                <dt className="text-sm text-slate-600 dark:text-text-dark">قیمت دلاری</dt>
+                <dt className="text-sm text-slate-600 dark:text-text-dark">قیمت دلار</dt>
                 <dd className="min-w-0 flex-1 text-end text-sm font-bold [overflow-wrap:anywhere]">
                   {faPrice(product.dollar_price)}
                 </dd>

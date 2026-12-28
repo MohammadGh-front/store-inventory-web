@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useQueryClient, useMutation } from '@tanstack/react-query'
 import { ChevronLeft, FileSpreadsheet, PackageOpen, Plus, RefreshCw, SearchX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
@@ -31,7 +31,10 @@ export function Skeleton() {
 
 const SEARCH_DELAY = 300 // milliseconds of quiet typing before the search runs (D153)
 const SEARCH_MAX = 100 // the API's limit for `q`
-const address = (search: string): Record<string, string> => (search ? { q: search } : {})
+const address = (search: string, sort: string): Record<string, string> => ({
+  ...(search ? { q: search } : {}),
+  ...(sort === 'name' ? { sort } : {}),
+})
 // Marks an address change made by the search box, as opposed to a link or the back button.
 const fromSearchBox = { replace: true, state: { fromSearchBox: true } }
 
@@ -42,13 +45,15 @@ const voiceProblems: Record<VoiceProblem, string> = {
 }
 
 export function ProductsPage() {
+  const queryClient = useQueryClient()
   const { can } = useAuth()
   // The search lives in the address (`?q=`), so the browser's back button returns to it.
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
+  const sort = params.get('sort') === 'name' ? 'name' : 'recent'
   const [text, setText] = useState(search)
   const [voiceProblem, setVoiceProblem] = useState<VoiceProblem | null>(null)
-  const query = useProducts(search)
+  const query = useProducts(search, sort)
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
   const exportMutation = useMutation({ mutationFn: () => exportProducts(search) })
 
@@ -67,9 +72,9 @@ export function ProductsPage() {
   useEffect(() => {
     const typed = searchTerm(text)
     if (typed === search) return
-    const timer = setTimeout(() => setParams(address(typed), fromSearchBox), SEARCH_DELAY)
+    const timer = setTimeout(() => setParams(address(typed, sort), fromSearchBox), SEARCH_DELAY)
     return () => clearTimeout(timer)
-  }, [text, search, setParams])
+  }, [text, search, sort, setParams])
 
   return (
     <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
@@ -103,7 +108,7 @@ export function ProductsPage() {
                 // Voice search runs at once, without the typing delay (D154).
                 const said = spoken.trim().slice(0, SEARCH_MAX)
                 setText(said)
-                setParams(address(searchTerm(said)), fromSearchBox)
+                setParams(address(searchTerm(said), sort), fromSearchBox)
               }}
             />
           </div>
@@ -136,6 +141,27 @@ export function ProductsPage() {
           <p className="col-span-2 row-start-2 text-[11px] leading-4 text-slate-600 dark:text-text-dark lg:row-start-3 lg:text-xs">
             قیمت‌ها به تومان است.
           </p>
+        </div>
+        <div className="mt-1 flex items-center gap-2 text-xs">
+          <label htmlFor="products-sort" className="shrink-0">
+            مرتب‌سازی
+          </label>
+          <select
+            id="products-sort"
+            value={sort}
+            className="field-input min-h-11 w-auto min-w-0 py-1 text-xs"
+            onChange={(event) => {
+              const next = event.target.value === 'name' ? 'name' : 'recent'
+              queryClient.removeQueries({
+                queryKey: ['products', 'list', searchTerm(text), next],
+                exact: true,
+              })
+              setParams(address(searchTerm(text), next))
+            }}
+          >
+            <option value="recent">آخرین تغییرات</option>
+            <option value="name">الفبا</option>
+          </select>
         </div>
         {exportMutation.isError ? (
           <p role="alert" className="form-error mt-3">
@@ -245,7 +271,7 @@ export function ProductsPage() {
             {query.hasNextPage ? (
               <button
                 type="button"
-                disabled={query.isFetchingNextPage}
+                disabled={query.isFetchingNextPage || query.isPlaceholderData}
                 onClick={() => void query.fetchNextPage()}
                 className="secondary-button mx-auto mt-4 max-w-xs"
               >

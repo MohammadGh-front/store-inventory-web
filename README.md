@@ -1,5 +1,7 @@
 # store-inventory-web
 
+> **Current work (D266):** five-change review-only branch from latest main `98f21f7`: existing form labels/order, recent/Persian-name sorting, missing-image filter and audited account identity edits. Owner confirmed other Admin/Staff targets only; Super Admin alone sees edit controls, while Developer retains API access. Preserve sessions, RBAC, default price KPI and existing display-name activity attribution. Implemented without schema migrations; local gates pass 183 backend and 144 frontend tests. Six focused workflow cases cover mobile/desktop in both themes; the complete browser matrix is enforced before review. No merge or production deployment is authorized.
+
 > **Current work (D263):** screenshot feedback on `fix/display-names-product-spacing`: recent activity uses account display names rather than usernames, displayed product names are smaller across inventory/catalog views, Products search/voice/export/refresh share one compact row, and Code badges sit beside product names. Implemented with 177 backend/136 frontend checks passing, 50 mobile/catalog reference cases and three desktop/detail accessibility cases passing; the full browser suite is enforced by PR CI. Deliver on a separate review PR; no merge, deployment, migration, account or production data change is authorized by this feedback. PR #37 is already merged as `4ea0686`; its deployed release and preservation record are in draft [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36), which remains separate.
 
 > **Application baseline:** PR #37 is merged as `4ea0686` and recorded as deployed in PR #36. D260 applied to that completed release; it does not authorize deployment of D263. PR #35 (`6cfcaaf`) is an earlier release.
@@ -519,6 +521,9 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] D266–D268 implemented: existing-field form order/labels, stable recent/name paging, fourth missing-image filter with badge-free rows, protected audited account identity edits and grouped trailing actions. Local backend/frontend CI gates pass 183/144 tests.
+- [ ] Owner review of the draft PR after complete browser/latest-head CI; no merge/deployment.
+
 - [x] **D263 feedback implementation:** account display-name attribution, consistently smaller product names, compact Products toolbar and adjacent Code badges. Verify 320/390px light/dark geometry/accessibility plus desktop and API privacy; open a green review PR. No production action.
 
 - [x] D259/D261 final UI and username attribution: three privileged KPI columns, clearer digits, isolated account usernames, two-column queue/teal ignored dot, 50px AppBar and 32×34px visuals. Local lint/format/types/build and 177 backend/136 frontend tests pass; all 32 final 320/390px light/dark mobile/reference cases pass, including four-digit queue label/value separation. No production activation yet.
@@ -591,6 +596,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D266–D268 implemented on latest-main feature branch. Local lint/format/types/build and 183 backend/144 frontend tests pass. API regressions verify stable normalized sort/search paging, missing-image/export counts, username conflict/protection/audit and unchanged sessions/passwords. Focused 320/390/1280px light/dark workflows verify form order, image-upload return, Super Admin-only editing and trailing action grouping; full browser CI remains a release gate.
 
 - D263 feedback is explicitly requested, including the follow-up clarification to reduce all displayed product names. Reproduced the username/display-name API mismatch and the 48px split between Products actions/search before implementing fixes. Required local gates pass 177 backend and 136 frontend tests, plus 50 mobile/catalog reference cases and three desktop/detail accessibility cases. Product names use the smaller typography across all five display surfaces; no production action or migration.
 
@@ -775,6 +782,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- D266–D268 require owner review after latest-head green CI; no merge/deployment. Real camera/phone checks remain manual; browser uploads use controlled fixtures.
+
 - **D263 delivery:** require latest-head green CI and owner review for the latest screenshot corrections. Preserve all unchecked manual/provider/phone checks below; do not merge/deploy this feedback without a separate owner instruction.
 
 - **D257–D260:** finish final checks and latest-head CI on PR #37, then perform the authorized squash merge and protected-backup release. Retain all earlier snapshots and preserve data/secrets; PR #36 remains a separate historical documentation handoff.
@@ -827,6 +836,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+D266 resolved: account PATCH for Super Admin/Developer may target only other Admin/Staff; only Super Admin receives UI edit controls. Existing hierarchy/self protection remains. D267 removes the per-row missing-image badge too; all incomplete rows remain title/action only, with the filter/count/empty message retained.
 
 D263 scope is supplied by the owner: use account names (display_name), shrink displayed product names throughout the application, tighten the Products header and restore Code adjacency. No further implementation questions are needed. Deployment of these changes is not authorized by the earlier completed PR #37 approval.
 
@@ -1189,6 +1200,18 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D263 | Owner screenshot feedback (2026-12-28) supersedes D261 username attribution: recent changes must show each actor account display_name through the existing actor_id join, with BiDi isolation, null fallback, role filtering, ordering and five-entry limit unchanged. The follow-up clarifies smaller product names throughout the display views: 13px compact list/recent/incomplete text, 14px wider Product/catalog text, and 20px/24px detail headings; input text remains readable at its existing size. Products search, voice, export and refresh share one row, with a compact currency note and reduced mobile list spacing. Restore Code beside the product name by removing name flex-fill while bounding long names/codes; keep Code hidden for Staff/Guest. Add real API and geometry/font/touch/accessibility regressions, run required checks and deliver a review PR. No merge, production deployment, migration or account/data mutation. D262 is reserved by the separate PR #36 production handoff and must be retained during later integration. |
 
+| D262 | Production execution: PR #37 latest d9509a3 passed 177 backend/136 frontend/130 browser CI, was marked ready and squash-merged as `4ea06868066644436c89c3ca766559ef6e3b798c`; merged-main CI and fresh local full 130 browser tests also pass. Exact source/images verified by bundle/archive checksums, image config/ordered layers/platform/revision. Stopped writers and verified fresh encrypted DB/media/all-31-existing-backups snapshot `/root/store-inventory-rollbacks/20261228T024105Z-pr37` with protected hold and separate unchanged private environment copy. Schema current=head 0010_super_admin; no migration/helper/account/session change. All tables, 385 products (361 active/24 deleted), 882 history, 8 users/passwords, 7 sessions, 5 settings, 38 media and 31 backup files preserve hashes; environment/runtime secrets unchanged. Both trusted HTTPS health endpoints and 40 web/38 media hashes per domain pass. Live read-only filter totals price307/code309/supplier315 match SQL; default/KPI307, recent5 and exact actor usernames verified. All 32 controlled deployed-asset 320/390px light/dark mobile checks pass; genuine sessions, physical QR/camera/voice/safe-area and real provider/recovery checks remain manual. Only the owned maintenance marker was removed. Retain every safety snapshot until explicit owner stability confirmation; PR #36 documentation updated separately and remains draft/unmerged. |
+
+| D264 | Owner approved PR #38 and explicitly authorized latest-green-CI squash merge, local main update, a fresh verified protected encrypted database/media/existing-backups safety snapshot, preservation of every existing environment/key/setting/record, production rollout using the existing HTTPS/Developer Compose configuration, migrations only if needed, and post-deploy health/display-name/typography/toolbar/Code/privacy/data checks. This supersedes D263 review/deployment holds; keep pending manual/phone checks and all existing safety holds. No unrelated draft documentation merge or account mutation is implied. |
+
+| D265 | PR #38 deployment (2026-12-28): latest 997869f and merged main CI pass 177 backend/136 frontend/130 browser tests. Squash-merged application `98f21f7f7868e31d712012b6a3e5bfd57deac51e` built/transferred with verified bundle/image checksums and image runtime/config/ordered layer/platform/revision fingerprints. Control/helper stopped with active/blocked jobs excluded, backend drained, filesystem presence/request locks held for verified fresh encrypted DB/media/all-31-existing-backups snapshot `/root/store-inventory-rollbacks/20261228T114614Z-pr38`. Private unchanged environment copy retained separately. Current=head 0010_super_admin; no migration or helper/account/session change. All table hashes, 455 products (431 active), 968 history, 8 users/passwords, 9 sessions, 5 settings, 50 media and 31 original backup files match before/start/public-health; environment inode/mode/content and both runtime secret fingerprints unchanged. Both trusted HTTPS health endpoints, 40 web/50 media hashes per domain, security/cache/Guest-404/public-field checks pass. Actual DB recent activity matches display_name independently for 20 rows/four roles, with Staff serialization/search privacy intact. All 52 deployed browser cases pass: 48 controlled role/layout cases plus 4 real public Catalog cases; smaller names across five views, compact toolbar and Code adjacency verified. Actual control UID10001 reads helper status at the new commit; no maintenance block remains and only this release marker was removed. No production test account/session/inventory or notification was fabricated. Retain every protected snapshot; genuine signed-in, physical-phone and real provider/recovery checks remain manual. Update existing draft PR #36 separately without merging it or redeploying docs. |
+
+| D266 | Owner requested five changes on a new branch from latest main: remove optional label text without changing nullability; order name/code/supplier/purchase date (تاریخ)/existing dollar_price (قیمت دلار)/purchase/retail/wholesale/image, keeping date validation/RBAC and consistent dollar labels. Add Products recent(default)/Persian normalized-name sorting with stable cursor/search/paging and compact accessible UI. Add image missing/trim-empty reason using existing image column, consistent count/export/edit-return/empty state and new missing-image badge; keep other status pills removed and default Dashboard price KPI unchanged. Allow audited trimmed/normalized-unique username/display-name PATCH only, rejecting password/role fields, self and protected-role targets; preserve existing sessions/login/passwords. Owner confirmed other Admin/Staff targets only and Super Admin-only frontend controls; Developer retains API access. Keep current D263 display-name activity semantics. No schema migration expected. Require local CI-equivalent checks, browser/accessibility coverage and latest green CI; open draft PR and wait for owner review without merge, production access or deployment. |
+
+| D267 | Owner follow-up removes the per-row missing-image pill. Keep the new image filter, accurate count/empty message and edit-to-removal flow; all incomplete rows contain only title and Complete action. This supersedes D266’s initial missing-image badge request. Update regressions/screenshots in the same review-only PR; no merge/deployment. |
+
+| D268 | Owner screenshot follow-up groups account Edit/Delete controls together at the end of each account item, left-aligned in RTL. Keep the two actions together when wrapping below details on mobile; preserve existing role visibility and action semantics. Add mobile/desktop geometry screenshots in the same review-only PR. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1213,7 +1236,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** review the D263 screenshot-feedback branch/PR and latest CI; await owner approval before any merge or deployment. PR #37 is already merged/deployed as `4ea0686` per separate draft PR #36; do not repeat that rollout or merge unrelated draft docs. Keep this feedback unmerged/undeployed until separately approved, preserve all protected snapshots/environment/data and retain every pending manual check.
+**Current next step:** implement/test D266 and open a green draft PR for review. PR #38 (`98f21f7`) is the application baseline; prior release records remain historical. Do not merge/deploy or alter production data/secrets. Preserve separate draft docs PR #36 and all protected snapshots.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

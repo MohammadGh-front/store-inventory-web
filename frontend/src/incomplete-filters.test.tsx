@@ -129,7 +129,7 @@ it.each([
   {
     reason: 'price',
     field: 'wholesale_price',
-    label: 'قیمت عمده – اختیاری',
+    label: 'قیمت عمده',
     empty: 'قیمت خرید، تک و عمده همه محصولات کامل است.',
   },
   { reason: 'code', field: 'code', label: 'کد', empty: 'همه محصولات کد دارند.' },

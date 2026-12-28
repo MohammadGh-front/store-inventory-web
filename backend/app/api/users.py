@@ -31,6 +31,12 @@ class DeleteAccount(BaseModel):
     confirmed: Literal[True]
 
 
+class EditAccount(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str | None = Field(default=None, min_length=1, max_length=64)
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+
+
 def account_out(user: User) -> dict[str, object]:
     return {
         "id": user.id,
@@ -95,6 +101,56 @@ async def create_account(
         details={"target_id": user.id, "target_username": user.username, "target_role": user.role},
     )
     result = account_out(user)
+    await session.commit()
+    return result
+
+
+@router.patch("/{user_id}")
+async def edit_account(
+    user_id: int, body: EditAccount, actor: Manager, session: SessionDep, request: Request
+) -> dict[str, object]:
+    target = await session.scalar(select(User).where(User.id == user_id).with_for_update())
+    if target is None:
+        raise api_error(404, "account_not_found")
+    if target.id == actor.id or target.role not in ("admin", "staff"):
+        raise api_error(403, "protected_account")
+    if not body.model_fields_set or any(
+        getattr(body, field) is None for field in body.model_fields_set
+    ):
+        raise api_error(422, "account_fields_required")
+    username = body.username if body.username is not None else target.username
+    try:
+        normalized = validate_username(username)
+    except ValueError:
+        raise api_error(422, "invalid_username") from None
+    name = (body.display_name if body.display_name is not None else target.display_name).strip()
+    if not name:
+        raise api_error(422, "display_name_required")
+    existing = await find_user(session, username)
+    if existing is not None and existing.id != target.id:
+        raise api_error(409, "username_taken")
+    changes = {
+        field: {"old": getattr(target, field), "new": value}
+        for field, value in {"username": username.strip(), "display_name": name}.items()
+        if getattr(target, field) != value
+    }
+    try:
+        async with session.begin_nested():
+            target.username = username.strip()
+            target.username_normalized = normalized
+            target.display_name = name
+            await session.flush()
+    except IntegrityError:
+        raise api_error(409, "username_taken") from None
+    if changes:
+        record_event(
+            session,
+            "account_updated",
+            user=actor,
+            source=request.client.host if request.client else "",
+            details={"target_id": target.id, "changed_fields": changes},
+        )
+    result = account_out(target)
     await session.commit()
     return result
 

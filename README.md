@@ -1,8 +1,8 @@
 # store-inventory-web
 
-> **Current work (D257–D261):** PR #37 contains the compact UI/filters, three-column Dashboard, clearer digits, username activity pills, balanced queue and 50px AppBar revision. Local gates pass 177 backend and 136 frontend tests, plus 32 final mobile/reference/accessibility cases. The owner approved merge/deployment after latest-head CI and a fresh verified protected encrypted snapshot (D260), superseding earlier review-only holds. Production currently remains PR #35's `6cfcaaf`; its prior handoff is separately documented in PR #36.
+> **Current work (D263):** screenshot feedback on `fix/display-names-product-spacing`: recent activity uses account display names rather than usernames, displayed product names are smaller across inventory/catalog views, Products search/voice/export/refresh share one compact row, and Code badges sit beside product names. Implemented with 177 backend/136 frontend checks passing, 50 mobile/catalog reference cases and three desktop/detail accessibility cases passing; the full browser suite is enforced by PR CI. Deliver on a separate review PR; no merge, deployment, migration, account or production data change is authorized by this feedback. PR #37 is already merged as `4ea0686`; its deployed release and preservation record are in draft [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36), which remains separate.
 
-> **Previous application release:** PR #35 is merged and deployed as `6cfcaaf`. Its deployment/snapshot record is in documentation PR #36. D260 authorizes releasing the current PR #37 only after fresh CI and a verified protected snapshot.
+> **Application baseline:** PR #37 is merged as `4ea0686` and recorded as deployed in PR #36. D260 applied to that completed release; it does not authorize deployment of D263. PR #35 (`6cfcaaf`) is an earlier release.
 
 > **Previous UI scope:** D249–D254 shipped through PR #35. Earlier review-only holds below are historical; D257 now defines the current feature-branch work.
 
@@ -519,6 +519,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] **D263 feedback implementation:** account display-name attribution, consistently smaller product names, compact Products toolbar and adjacent Code badges. Verify 320/390px light/dark geometry/accessibility plus desktop and API privacy; open a green review PR. No production action.
+
 - [x] D259/D261 final UI and username attribution: three privileged KPI columns, clearer digits, isolated account usernames, two-column queue/teal ignored dot, 50px AppBar and 32×34px visuals. Local lint/format/types/build and 177 backend/136 frontend tests pass; all 32 final 320/390px light/dark mobile/reference cases pass, including four-digit queue label/value separation. No production activation yet.
 - [ ] D260 owner-approved release: require latest-head CI before merging PR #37 and protected-backup production rollout. PR #35 is already deployed; keep all prior snapshots and unrelated draft docs separate.
 
@@ -589,6 +591,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D263 feedback is explicitly requested, including the follow-up clarification to reduce all displayed product names. Reproduced the username/display-name API mismatch and the 48px split between Products actions/search before implementing fixes. Required local gates pass 177 backend and 136 frontend tests, plus 50 mobile/catalog reference cases and three desktop/detail accessibility cases. Product names use the smaller typography across all five display surfaces; no production action or migration.
 
 - D259/D261 implements three privileged/two Staff Dashboard stats, real Vazirmatn 800-weight high-contrast values, full labels, exact account usernames isolated with `bdi`, a symmetrical two-column queue and teal ignored dot. Shared AppBar content is now 50px with 32×34px icon faces and separate 44px targets. Bottom navigation and FAB positioning remain unchanged. Local CI gates pass 177 backend/136 frontend tests; 32 final mobile/reference cases pass, including queue overlap checks with four-digit counts. Latest-head full CI remains required before D260 release; an earlier browser run interrupted by rebuilding its preview is invalid and is not counted as a complete pass.
 - D258 follows the owner's filter-button screenshot clarification in PR #37. Only the mobile pill presentation/row spacing changes; selected reason, count, paging, empty messages and desktop dropdown retain their existing behavior.
@@ -771,6 +775,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- **D263 delivery:** require latest-head green CI and owner review for the latest screenshot corrections. Preserve all unchecked manual/provider/phone checks below; do not merge/deploy this feedback without a separate owner instruction.
+
 - **D257–D260:** finish final checks and latest-head CI on PR #37, then perform the authorized squash merge and protected-backup release. Retain all earlier snapshots and preserve data/secrets; PR #36 remains a separate historical documentation handoff.
 
 - **D249–D254:** implementation is in [draft PR #35](https://github.com/MohammadGh-front/store-inventory-web/pull/35). Finish latest-head CI and wait for owner review of the revised mobile reference and shared navigation/FAB. This request does not authorize merge, production access, migration or deployment.
@@ -821,6 +827,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+D263 scope is supplied by the owner: use account names (display_name), shrink displayed product names throughout the application, tighten the Products header and restore Code adjacency. No further implementation questions are needed. Deployment of these changes is not authorized by the earlier completed PR #37 approval.
 
 D259: owner confirmed the existing ignored queue category keeps its label/meaning and only its dot becomes teal. No approval status is introduced. D260's “continue and after that” deployment request follows these current refinements; PR #35 is already merged/deployed, so the current application release is PR #37. Do not separately merge unrelated draft documentation PR #36 as part of this application merge.
 
@@ -1179,6 +1187,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 | D260 | After the latest refinements, the owner requested merging and production deployment with the same protected encrypted snapshot/secret/data-preservation protocol. The pasted PR #35 identifier is historical: it is already deployed as 6cfcaaf; the surrounding “continue and after that” request refers to the current PR #37 refinements. Finish latest-head CI first, then squash-merge the application PR, update main, build/transfer the exact merged commit and take/verify a fresh held DB/media/all-existing-backups snapshot before activation. Preserve .env, keys, records/media/settings/sessions and existing backups; use all three HTTPS/Developer Compose files, migrate only if needed, verify both domains/filter-KPI agreement and mobile layout, and retain physical-phone QR/safe-area checks as manual. No unrelated draft documentation merge or account mutation is implied. |
 | D261 | Owner clarified that Dashboard activity pills must show the username of the account that made each change. Select User.username through the existing actor_id join instead of display_name; retain exact stored spelling/case and BiDi isolation, existing role filters/order/limit and null-actor fallback. Add a real Admin-create/Staff-edit API regression with distinct display names. No account/history rewrite, schema migration or change to unrelated history screens. Include this correction in the approved PR #37 release after fresh checks. |
 
+| D263 | Owner screenshot feedback (2026-12-28) supersedes D261 username attribution: recent changes must show each actor account display_name through the existing actor_id join, with BiDi isolation, null fallback, role filtering, ordering and five-entry limit unchanged. The follow-up clarifies smaller product names throughout the display views: 13px compact list/recent/incomplete text, 14px wider Product/catalog text, and 20px/24px detail headings; input text remains readable at its existing size. Products search, voice, export and refresh share one row, with a compact currency note and reduced mobile list spacing. Restore Code beside the product name by removing name flex-fill while bounding long names/codes; keep Code hidden for Staff/Guest. Add real API and geometry/font/touch/accessibility regressions, run required checks and deliver a review PR. No merge, production deployment, migration or account/data mutation. D262 is reserved by the separate PR #36 production handoff and must be retained during later integration. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1203,7 +1213,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** finish D257–D259 checks in PR #37, require latest-head green CI, then execute the owner-approved D260 merge/release using exact merged source and a fresh verified protected encrypted snapshot. PR #35 is already deployed as `6cfcaaf`; do not attempt to merge it again or merge unrelated draft docs. Preserve all environment/keys/data and prior snapshots; keep physical-phone QR/safe-area checks pending and report the new release evidence.
+**Current next step:** review the D263 screenshot-feedback branch/PR and latest CI; await owner approval before any merge or deployment. PR #37 is already merged/deployed as `4ea0686` per separate draft PR #36; do not repeat that rollout or merge unrelated draft docs. Keep this feedback unmerged/undeployed until separately approved, preserve all protected snapshots/environment/data and retain every pending manual check.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

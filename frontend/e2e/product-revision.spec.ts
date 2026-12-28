@@ -139,6 +139,11 @@ test('camera capture shares validated preview/upload; free-text Code and purchas
   await page.screenshot({ path: testInfo.outputPath('camera-form-320.png'), fullPage: true })
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  expect(
+    await page
+      .getByRole('heading', { name, exact: true })
+      .evaluate((el) => getComputedStyle(el).fontSize),
+  ).toBe('20px')
   const id = page.url().split('/').pop()!
   const product = (await (await page.request.get(`/api/products/${id}`)).json()) as Record<
     string,

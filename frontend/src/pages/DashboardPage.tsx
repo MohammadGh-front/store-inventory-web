@@ -123,7 +123,7 @@ export function DashboardPage() {
                   {data.recent_changes.slice(0, 5).map((row) => (
                     <li key={row.id} className="space-y-1 py-3">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="min-w-0 flex-1 truncate text-sm font-bold">
+                        <p className="min-w-0 flex-1 truncate text-[13px] font-bold leading-5">
                           {row.product_name}
                         </p>
                         <p className="inline-flex min-w-0 max-w-[48%] shrink-0 items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-accent/15 dark:text-accent">

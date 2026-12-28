@@ -155,7 +155,7 @@ export function IncompleteProductsPage() {
                   className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-1 dark:border-text-dark/15 dark:bg-charcoal"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold">{product.name}</p>
+                    <p className="truncate text-[13px] font-bold leading-5">{product.name}</p>
                   </div>
                   {/* The existing edit form completes the product, then returns here (D160). */}
                   <Link

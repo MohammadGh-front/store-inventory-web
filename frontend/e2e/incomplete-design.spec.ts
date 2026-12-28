@@ -44,6 +44,7 @@ for (const width of [320, 390]) {
         ['تأمین‌کننده', 'supplier', 'همه محصولات تأمین‌کننده دارند'],
       ] as const) {
         const pill = bar.getByRole('button', { name: label, exact: true })
+        expect((await pill.locator('span').boundingBox())!.height).toBe(32)
         if (reason !== 'price') {
           await pill.focus()
           await page.keyboard.press('Space')
@@ -64,11 +65,14 @@ for (const width of [320, 390]) {
           expect(box.y).toBe(boxes[0]!.y)
         }
         await noOverflow(page)
+        expect((await bar.boundingBox())!.height).toBe(54)
         await page.screenshot({ path: testInfo.outputPath(`${reason}-empty.png`) })
       }
       await expect(page.getByRole('button', { name: 'خروجی اکسل' })).toHaveCount(0)
       const toggle = page.getByRole('banner').getByRole('button', { name: 'حالت تاریک' })
-      expect(await toggle.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px')
+      expect(
+        await toggle.locator('span').evaluate((el) => getComputedStyle(el).borderTopWidth),
+      ).toBe('1px')
       const nav = page.getByRole('navigation', { name: 'ناوبری پایین' })
       await expect(nav.getByRole('link')).toHaveCount(4)
       await expect(nav.getByRole('link', { name: 'محصولات ناقص' })).toHaveAttribute(

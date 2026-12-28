@@ -42,7 +42,7 @@ const voiceProblems: Record<VoiceProblem, string> = {
 }
 
 export function ProductsPage() {
-  const { can, sees } = useAuth()
+  const { can } = useAuth()
   // The search lives in the address (`?q=`), so the browser's back button returns to it.
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
@@ -77,20 +77,20 @@ export function ProductsPage() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="sr-only font-bold lg:not-sr-only lg:text-3xl">محصولات</h1>
-            <p className="flex min-h-11 items-center text-xs leading-6 text-slate-600 dark:text-text-dark lg:mt-2 lg:text-sm">
+            <p className="flex min-h-11 items-center text-[11px] leading-5 text-slate-600 dark:text-text-dark lg:mt-2 lg:text-xs">
               قیمت‌ها به تومان است.
             </p>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 gap-1">
             {can('product:export') ? (
               <button
                 type="button"
                 aria-label="خروجی اکسل"
                 disabled={exportMutation.isPending}
                 onClick={() => exportMutation.mutate()}
-                className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
+                className="toolbar-icon"
               >
-                <FileSpreadsheet size={20} aria-hidden="true" />
+                <FileSpreadsheet size={18} aria-hidden="true" />
               </button>
             ) : null}
             <button
@@ -98,10 +98,10 @@ export function ProductsPage() {
               aria-label="تازه‌سازی فهرست"
               disabled={query.isFetching}
               onClick={() => void query.refetch()}
-              className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 hover:bg-charcoal/10 disabled:opacity-60 dark:border-text-dark/25 dark:hover:bg-text-dark/10"
+              className="toolbar-icon"
             >
               <RefreshCw
-                size={20}
+                size={18}
                 aria-hidden="true"
                 className={query.isFetching ? 'animate-spin motion-reduce:animate-none' : undefined}
               />
@@ -114,7 +114,7 @@ export function ProductsPage() {
           </p>
         ) : null}
 
-        <div role="search" className="mt-4 flex gap-2">
+        <div role="search" className="mt-1 flex gap-1.5">
           <label htmlFor="product-search" className="sr-only">
             جستجوی محصول
           </label>
@@ -126,10 +126,11 @@ export function ProductsPage() {
             maxLength={SEARCH_MAX}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder={sees('code') ? 'نام، قیمت، کد یا تأمین‌کننده' : 'نام یا قیمت محصول'}
-            className="field-input"
+            placeholder="جستجو"
+            className="field-input min-h-11 rounded-[10px] px-3 py-1.5"
           />
           <VoiceButton
+            compact
             onProblem={setVoiceProblem}
             onText={(spoken) => {
               // Voice search runs at once, without the typing delay (D154).

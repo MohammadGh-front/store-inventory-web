@@ -5,18 +5,13 @@ import { faDigits } from '../format'
 import {
   incompleteReason,
   useIncompleteProducts,
-  PRICES,
   PRODUCTS_KEY,
-  priceShortLabels,
   type IncompleteReason,
 } from '../products'
 import { Skeleton } from './ProductsPage'
 
 const panel =
   'mt-6 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal'
-const badge = 'rounded-md px-2 py-0.5 text-[11px] font-medium'
-const amber = `${badge} bg-amber-50 text-amber-800 dark:bg-accent/15 dark:text-accent`
-const red = `${badge} bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-200`
 const filters: Record<IncompleteReason, { label: string; summary: string; empty: string }> = {
   price: {
     label: 'قیمت ناقص',
@@ -63,18 +58,22 @@ export function IncompleteProductsPage() {
       <div
         role="group"
         aria-label="نمایش محصولات ناقص"
-        className="flex min-h-[68px] items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-text-dark/15 dark:bg-charcoal sm:px-6 lg:hidden"
+        className="flex min-h-[54px] items-center gap-1 border-b border-slate-200 bg-white px-4 py-1 dark:border-text-dark/15 dark:bg-charcoal sm:px-6 lg:hidden"
       >
-        <span className="text-xs text-slate-600 dark:text-text-dark">نمایش:</span>
+        <span className="text-[11px] text-slate-600 dark:text-text-dark">نمایش:</span>
         {(Object.keys(filters) as IncompleteReason[]).map((value) => (
           <button
             key={value}
             type="button"
             aria-pressed={reason === value}
             onClick={() => selectReason(value)}
-            className={`focus-ring min-h-11 min-w-11 rounded-xl border px-3 text-xs font-medium ${reason === value ? 'border-amber-400 bg-amber-400 text-on-accent' : 'border-slate-300 bg-white text-charcoal hover:bg-slate-50 dark:border-text-dark/25 dark:bg-charcoal dark:text-text-dark dark:hover:bg-text-dark/10'}`}
+            className="focus-ring group inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] text-[11px] font-medium"
           >
-            {mobileLabels[value]}
+            <span
+              className={`inline-flex h-8 min-w-8 items-center justify-center rounded-[10px] border px-2.5 ${reason === value ? 'border-amber-400 bg-amber-400 text-on-accent' : 'border-slate-300 bg-white text-charcoal group-hover:bg-slate-50 dark:border-text-dark/25 dark:bg-charcoal dark:text-text-dark dark:group-hover:bg-text-dark/10'}`}
+            >
+              {mobileLabels[value]}
+            </span>
           </button>
         ))}
       </div>
@@ -153,21 +152,10 @@ export function IncompleteProductsPage() {
               {products.map((product) => (
                 <li
                   key={product.id}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-text-dark/15 dark:bg-charcoal"
+                  className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-1 dark:border-text-dark/15 dark:bg-charcoal"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{product.name}</p>
-                    <p className="mt-1 flex flex-wrap gap-1">
-                      {product.code?.trim() ? null : <span className={red}>بدون کد</span>}
-                      {product.supplier?.trim() ? null : (
-                        <span className={amber}>بدون تأمین‌کننده</span>
-                      )}
-                      {PRICES.filter((price) => product[`${price}_price`] == null).map((price) => (
-                        <span key={price} className={amber}>
-                          بدون قیمت {priceShortLabels[price]}
-                        </span>
-                      ))}
-                    </p>
                   </div>
                   {/* The existing edit form completes the product, then returns here (D160). */}
                   <Link

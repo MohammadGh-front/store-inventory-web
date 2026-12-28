@@ -18,6 +18,7 @@ interface Props {
   onText: (text: string) => void
   /** Called with null when a new attempt starts. */
   onProblem: (problem: VoiceProblem | null) => void
+  compact?: boolean
 }
 
 /**
@@ -25,7 +26,7 @@ interface Props {
  * this app never records or uploads audio. Renders nothing where the browser has no
  * speech recognition.
  */
-export function VoiceButton({ onText, onProblem }: Props) {
+export function VoiceButton({ onText, onProblem, compact = false }: Props) {
   const [recognizer, setRecognizer] = useState<Recognizer | null>(null)
   // Stop listening when the recognizer is replaced or the page is left.
   useEffect(() => () => recognizer?.abort(), [recognizer])
@@ -66,7 +67,7 @@ export function VoiceButton({ onText, onProblem }: Props) {
       aria-label={listening ? 'توقف جستجوی صوتی' : 'جستجوی صوتی'}
       aria-pressed={listening}
       onClick={toggle}
-      className={`focus-ring flex size-12 shrink-0 items-center justify-center rounded-xl border ${
+      className={`focus-ring flex ${compact ? 'size-11 rounded-[10px]' : 'size-12 rounded-xl'} shrink-0 items-center justify-center border ${
         listening
           ? 'border-accent bg-accent text-on-accent'
           : 'border-slate-300 hover:bg-charcoal/10 dark:border-text-dark/25 dark:hover:bg-text-dark/10'

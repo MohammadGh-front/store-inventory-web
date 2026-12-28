@@ -87,7 +87,8 @@ export function UsersPage() {
       <div className="mt-5 flex flex-wrap gap-3">
         <button
           type="button"
-          className="primary-button w-auto"
+          className={`${role === 'admin' ? 'primary-button' : 'secondary-button'} w-auto`}
+          aria-pressed={role === 'admin'}
           disabled={creating}
           onClick={() => start('admin')}
         >
@@ -95,7 +96,8 @@ export function UsersPage() {
         </button>
         <button
           type="button"
-          className="secondary-button w-auto"
+          className={`${role === 'staff' ? 'primary-button' : 'secondary-button'} w-auto`}
+          aria-pressed={role === 'staff'}
           disabled={creating}
           onClick={() => start('staff')}
         >

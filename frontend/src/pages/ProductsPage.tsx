@@ -1,5 +1,13 @@
 import { useQueryClient, useMutation } from '@tanstack/react-query'
-import { ChevronLeft, FileSpreadsheet, PackageOpen, Plus, RefreshCw, SearchX } from 'lucide-react'
+import {
+  ArrowDownUp,
+  ChevronLeft,
+  FileSpreadsheet,
+  PackageOpen,
+  Plus,
+  RefreshCw,
+  SearchX,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useAuth } from '../auth-context'
@@ -79,13 +87,13 @@ export function ProductsPage() {
   return (
     <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
       <section>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1 lg:gap-x-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-0 gap-y-1 lg:gap-x-3">
           <h1 className="sr-only font-bold lg:not-sr-only lg:col-span-2 lg:row-start-1 lg:text-3xl">
             محصولات
           </h1>
           <div
             role="search"
-            className="col-start-1 row-start-1 flex min-w-0 gap-1 lg:row-start-2 lg:gap-1.5"
+            className="col-start-1 row-start-1 flex min-w-0 gap-0 lg:row-start-2 lg:gap-1.5"
           >
             <label htmlFor="product-search" className="sr-only">
               جستجوی محصول
@@ -112,7 +120,31 @@ export function ProductsPage() {
               }}
             />
           </div>
-          <div className="col-start-2 row-start-1 flex shrink-0 gap-1 lg:row-start-2">
+          <div className="col-start-2 row-start-1 flex shrink-0 gap-0 lg:row-start-2 lg:gap-1">
+            <div className="toolbar-icon rounded-[10px] focus-within:ring-2 focus-within:ring-charcoal dark:focus-within:ring-accent">
+              <label htmlFor="products-sort" className="sr-only">
+                مرتب‌سازی
+              </label>
+              <select
+                id="products-sort"
+                value={sort}
+                aria-describedby="products-sort-caption"
+                title={`مرتب‌سازی: ${sort === 'name' ? 'الفبا' : 'آخرین تغییرات'}`}
+                className="absolute inset-0 z-10 size-11 cursor-pointer appearance-none rounded-[10px] bg-transparent text-transparent outline-none [&>option]:bg-white [&>option]:text-charcoal dark:[&>option]:bg-charcoal dark:[&>option]:text-text-dark"
+                onChange={(event) => {
+                  const next = event.target.value === 'name' ? 'name' : 'recent'
+                  queryClient.removeQueries({
+                    queryKey: ['products', 'list', searchTerm(text), next],
+                    exact: true,
+                  })
+                  setParams(address(searchTerm(text), next))
+                }}
+              >
+                <option value="recent">آخرین تغییرات</option>
+                <option value="name">الفبا</option>
+              </select>
+              <ArrowDownUp size={18} aria-hidden="true" className="pointer-events-none" />
+            </div>
             {can('product:export') ? (
               <button
                 type="button"
@@ -138,30 +170,10 @@ export function ProductsPage() {
               />
             </button>
           </div>
-          <p className="col-span-2 row-start-2 text-[11px] leading-4 text-slate-600 dark:text-text-dark lg:row-start-3 lg:text-xs">
-            قیمت‌ها به تومان است.
+          <p className="col-span-2 row-start-2 flex items-center justify-between gap-2 text-[11px] leading-4 text-slate-600 dark:text-text-dark lg:row-start-3 lg:text-xs">
+            <span>قیمت‌ها به تومان است.</span>
+            <span id="products-sort-caption">{sort === 'name' ? 'الفبا' : 'آخرین تغییرات'}</span>
           </p>
-        </div>
-        <div className="mt-1 flex items-center gap-2 text-xs">
-          <label htmlFor="products-sort" className="shrink-0">
-            مرتب‌سازی
-          </label>
-          <select
-            id="products-sort"
-            value={sort}
-            className="field-input min-h-11 w-auto min-w-0 py-1 text-xs"
-            onChange={(event) => {
-              const next = event.target.value === 'name' ? 'name' : 'recent'
-              queryClient.removeQueries({
-                queryKey: ['products', 'list', searchTerm(text), next],
-                exact: true,
-              })
-              setParams(address(searchTerm(text), next))
-            }}
-          >
-            <option value="recent">آخرین تغییرات</option>
-            <option value="name">الفبا</option>
-          </select>
         </div>
         {exportMutation.isError ? (
           <p role="alert" className="form-error mt-3">

@@ -125,8 +125,8 @@ describe('پوسته برنامه', () => {
     await screen.findByText('۴۲')
     const summary = within(screen.getByRole('region', { name: 'خلاصه موجودی' }))
     const values = summary.getAllByRole('definition')
-    expect(values).toHaveLength(4)
-    expect(values.map((value) => value.textContent)).toEqual(['۴۲', '۳', '۵', '۲'])
+    expect(values).toHaveLength(3)
+    expect(values.map((value) => value.textContent)).toEqual(['۴۲', '۳', '۵'])
   })
 
   it('مسیر ناشناخته را با پیوند بازگشت نمایش می‌دهد', async () => {
@@ -139,8 +139,8 @@ describe('پوسته برنامه', () => {
     const changes = Array.from({ length: 7 }, (_, index) => ({
       id: 7 - index,
       product_name: `محصول ${index + 1}`,
-      actor: 'امیر',
-      action: index === 6 ? 'created' : 'updated',
+      actor: index % 2 === 0 ? 'Admin' : 'Staff',
+      action: index === 0 || index === 6 ? 'created' : index === 1 ? 'deleted' : 'updated',
       created_at: `2026-12-18T10:0${6 - index}:00+00:00`,
     }))
     serve({
@@ -160,6 +160,16 @@ describe('پوسته برنامه', () => {
     const section = await screen.findByRole('region', { name: 'آخرین تغییرات' })
     const items = within(section).getAllByRole('listitem')
     expect(items).toHaveLength(5)
+    expect(Array.from(section.querySelectorAll('bdi')).map((el) => el.textContent)).toEqual([
+      'Admin',
+      'Staff',
+      'Admin',
+      'Staff',
+      'Admin',
+    ])
+    for (const actor of section.querySelectorAll('bdi'))
+      expect(actor).toHaveAttribute('dir', 'auto')
+    expect(within(items[0]!).getByText('ثبت:')).toBeInTheDocument()
     expect(items.map((item) => item.querySelector('p')?.textContent)).toEqual([
       'محصول 1',
       'محصول 2',
@@ -173,7 +183,6 @@ describe('پوسته برنامه', () => {
       '۴۲',
       '۳',
       '۱۲',
-      '۲',
     ])
   })
 

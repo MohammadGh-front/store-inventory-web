@@ -243,6 +243,26 @@ it.each([
   expect(deleted).toEqual({ confirmed: true })
 })
 
+it('keeps account role buttons mutually exclusive and updates the form heading', async () => {
+  serve({ 'GET /auth/me': ok(developer), 'GET /users': ok([]) })
+  renderApp('/users')
+  const adminButton = await screen.findByRole('button', { name: 'ایجاد ادمین' })
+  const staffButton = screen.getByRole('button', { name: 'ایجاد کاربر معمولی' })
+  for (const [selected, other, title] of [
+    [adminButton, staffButton, 'ایجاد ادمین'],
+    [staffButton, adminButton, 'ایجاد کاربر معمولی'],
+    [adminButton, staffButton, 'ایجاد ادمین'],
+  ] as const) {
+    fireEvent.click(selected)
+    expect(selected).toHaveAttribute('aria-pressed', 'true')
+    expect(other).toHaveAttribute('aria-pressed', 'false')
+    expect(selected).toHaveClass('primary-button')
+    expect(other).toHaveClass('secondary-button')
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
+    expect(screen.getByLabelText('رمز عبور موقت')).toHaveValue('')
+  }
+})
+
 it('keeps failed account credentials out of query/mutation caches', async () => {
   serve({
     'GET /auth/me': ok(developer),

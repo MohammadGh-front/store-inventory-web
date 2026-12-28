@@ -197,7 +197,7 @@ describe('جستجوی محصول', () => {
     serve({ ...me(staff), 'GET /products': searchable(searches, milk, yogurt) })
     renderApp('/products')
     await screen.findByText('ماست')
-    expect(box()).toHaveAttribute('placeholder', 'نام یا قیمت محصول')
+    expect(box()).toHaveAttribute('placeholder', 'جستجو')
     // This browser has no speech recognition, so there is no microphone button (D92).
     expect(screen.queryByRole('button', { name: 'جستجوی صوتی' })).not.toBeInTheDocument()
 
@@ -261,7 +261,7 @@ describe('جستجوی محصول', () => {
 
     expect(await screen.findByText('شیر کم چرب')).toBeInTheDocument()
     expect(box()).toHaveValue('شیر کم')
-    expect(box()).toHaveAttribute('placeholder', 'نام، قیمت، کد یا تأمین‌کننده')
+    expect(box()).toHaveAttribute('placeholder', 'جستجو')
     expect(searches).toEqual(['شیر کم'])
   })
 
@@ -350,11 +350,11 @@ describe('محصولات ناقص', () => {
 
     expect(await screen.findByText('۲ محصول بدون کد')).toBeInTheDocument()
     const row = screen.getByText('ماست').closest('li')!
-    expect(within(row).getByText('بدون کد')).toBeInTheDocument()
+    expect(within(row).queryByText('بدون کد')).not.toBeInTheDocument()
     expect(within(row).queryByText('بدون تأمین‌کننده')).not.toBeInTheDocument()
     const other = screen.getByText('دوغ').closest('li')!
-    expect(within(other).getByText('بدون کد')).toBeInTheDocument()
-    expect(within(other).getByText('بدون تأمین‌کننده')).toBeInTheDocument()
+    expect(within(other).queryByText('بدون کد')).not.toBeInTheDocument()
+    expect(within(other).queryByText('بدون تأمین‌کننده')).not.toBeInTheDocument()
 
     fireEvent.click(within(row).getByRole('link', { name: 'تکمیل ماست' }))
     expect(await screen.findByLabelText('نام محصول')).toHaveValue('ماست')
@@ -386,7 +386,7 @@ describe('محصولات ناقص', () => {
     await screen.findByText('ماست')
     fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
     const row = (await screen.findByText('پنیر')).closest('li')!
-    expect(within(row).getByText('بدون تأمین‌کننده')).toBeInTheDocument()
+    expect(within(row).queryByText('بدون تأمین‌کننده')).not.toBeInTheDocument()
     expect(screen.getByText('۲ محصول با قیمت ناقص')).toBeInTheDocument()
 
     empty = true

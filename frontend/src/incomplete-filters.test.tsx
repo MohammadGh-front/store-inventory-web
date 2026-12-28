@@ -93,7 +93,7 @@ it('defaults to price and resets pagination/count when switching reasons', async
   const select = await screen.findByRole('combobox', { name: 'نمایش' })
   await screen.findByText('۲ محصول با قیمت ناقص')
   expect(select).toHaveValue('price')
-  expect(screen.getByText('بدون قیمت عمده')).toBeInTheDocument()
+  expect(screen.queryByText('بدون قیمت عمده')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'نمایش بیشتر' }))
   await waitFor(() => expect(requests.some((value) => value.cursor === 'price-next')).toBe(true))
   fireEvent.change(select, { target: { value: 'code' } })

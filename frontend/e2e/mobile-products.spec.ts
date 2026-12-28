@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { noOverflow, theme } from './helpers'
+import { noOverflow, speech, theme } from './helpers'
 
 for (const width of [320, 390]) {
   for (const dark of [false, true]) {
@@ -18,8 +18,13 @@ for (const width of [320, 390]) {
         ]
         const products = Array.from({ length: 16 }, (_, index) => ({
           id: index + 1,
-          name: index === 0 ? 'سوزن چرخ خانگی ارگان' : `محصول آزمایشی ${index + 1}`,
-          ...(privileged ? { code: index === 0 ? '001-m36/آ' : null } : {}),
+          name:
+            index === 0
+              ? 'سوزن چرخ خانگی ارگان'
+              : index === 1
+                ? 'مداد'
+                : `محصول آزمایشی ${index + 1}`,
+          ...(privileged ? { code: index === 0 ? '001-m36/آ' : index === 1 ? 'm4' : null } : {}),
           purchase_price: index === 1 ? 'قیمت خرید پس از استعلام از فروشنده' : '45000',
           retail_price: index === 2 ? '1234567890123456789012345678901234567890' : '65000',
           wholesale_price: null,
@@ -28,6 +33,7 @@ for (const width of [320, 390]) {
           version: 1,
         }))
         await page.setViewportSize({ width, height: 760 })
+        await speech(page)
         await page.route('**/api/**', async (route) => {
           const path = new URL(route.request().url()).pathname
           if (path === '/api/auth/me') {
@@ -50,10 +56,38 @@ for (const width of [320, 390]) {
         await page.goto('/products')
         await expect(page.getByText(products[0]!.name, { exact: true })).toBeVisible()
         await theme(page, dark)
+        await page.evaluate(() => document.fonts.ready)
         const search = page.getByRole('searchbox')
         await expect(search).toHaveAttribute('placeholder', 'جستجو')
+        const searchBox = (await search.boundingBox())!
+        for (const name of ['خروجی اکسل', 'تازه‌سازی فهرست', 'جستجوی صوتی']) {
+          const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+          expect(Math.abs(box.y - searchBox.y)).toBeLessThanOrEqual(1)
+          expect(box.width).toBeGreaterThanOrEqual(44)
+          expect(box.height).toBeGreaterThanOrEqual(44)
+        }
+        expect(searchBox.width).toBeGreaterThanOrEqual(100)
         await expect(page.getByText('001-m36/آ', { exact: true })).toHaveCount(privileged ? 1 : 0)
         const rows = page.getByRole('main').getByRole('listitem')
+        expect((await rows.first().boundingBox())!.y - searchBox.y).toBeLessThanOrEqual(88)
+        const shortName = rows.nth(1).getByText('مداد', { exact: true })
+        expect(await shortName.evaluate((el) => getComputedStyle(el).fontSize)).toBe('13px')
+        if (privileged) {
+          const nameBox = (await shortName.boundingBox())!
+          const codeBox = (await rows
+            .nth(1)
+            .getByText('m4', { exact: true })
+            .locator('..')
+            .boundingBox())!
+          const inkWidth = await shortName.evaluate((el) => {
+            const range = document.createRange()
+            range.selectNodeContents(el)
+            return range.getBoundingClientRect().width
+          })
+          expect(nameBox.width - inkWidth).toBeLessThanOrEqual(1)
+          expect(nameBox.x - codeBox.x - codeBox.width).toBeGreaterThanOrEqual(4)
+          expect(nameBox.x - codeBox.x - codeBox.width).toBeLessThanOrEqual(10)
+        }
         await expect(rows.first().getByRole('definition').last()).toHaveText('—')
         const header = page.getByRole('banner')
         const menu = (await header

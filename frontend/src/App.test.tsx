@@ -139,7 +139,7 @@ describe('پوسته برنامه', () => {
     const changes = Array.from({ length: 7 }, (_, index) => ({
       id: 7 - index,
       product_name: `محصول ${index + 1}`,
-      actor: index % 2 === 0 ? 'Admin' : 'Staff',
+      actor: index % 2 === 0 ? 'مدیر فروشگاه' : 'کارمند فروش',
       action: index === 0 || index === 6 ? 'created' : index === 1 ? 'deleted' : 'updated',
       created_at: `2026-12-18T10:0${6 - index}:00+00:00`,
     }))
@@ -161,11 +161,11 @@ describe('پوسته برنامه', () => {
     const items = within(section).getAllByRole('listitem')
     expect(items).toHaveLength(5)
     expect(Array.from(section.querySelectorAll('bdi')).map((el) => el.textContent)).toEqual([
-      'Admin',
-      'Staff',
-      'Admin',
-      'Staff',
-      'Admin',
+      'مدیر فروشگاه',
+      'کارمند فروش',
+      'مدیر فروشگاه',
+      'کارمند فروش',
+      'مدیر فروشگاه',
     ])
     for (const actor of section.querySelectorAll('bdi'))
       expect(actor).toHaveAttribute('dir', 'auto')

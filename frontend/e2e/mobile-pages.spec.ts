@@ -74,7 +74,7 @@ for (const width of [320, 390]) {
                     index === 0
                       ? 'نام محصول بسیار طولانی برای آزمون چیدمان '.repeat(4)
                       : products[index]!.name,
-                  actor: index === 0 ? 'Admin' : index === 1 ? 'Staff' : 'امیر',
+                  actor: index === 0 ? 'مدیر فروشگاه' : index === 1 ? 'همکار فروش' : 'امیر',
                   action: 'updated',
                   created_at: '2026-12-21T07:00:00Z',
                 })),
@@ -140,6 +140,14 @@ for (const width of [320, 390]) {
           expect((await page.getByRole('searchbox').boundingBox())!.height).toBe(44)
         }
         if (scenario.path === '/incomplete-products') {
+          expect(
+            await page
+              .getByRole('main')
+              .getByRole('listitem')
+              .first()
+              .locator('p')
+              .evaluate((el) => getComputedStyle(el).fontSize),
+          ).toBe('13px')
           await expect(page.getByRole('main').getByRole('listitem').locator('span')).toHaveCount(0)
           expect(
             (await page.getByRole('main').getByRole('listitem').first().boundingBox())!.height,
@@ -237,9 +245,14 @@ for (const width of [320, 390]) {
             ).toBe('0')
           }
           const actors = page.getByRole('region', { name: 'آخرین تغییرات' }).locator('bdi')
-          await expect(actors.nth(0)).toHaveText('Admin')
-          await expect(actors.nth(1)).toHaveText('Staff')
+          await expect(actors.nth(0)).toHaveText('مدیر فروشگاه')
+          await expect(actors.nth(1)).toHaveText('همکار فروش')
           await expect(actors.nth(0)).toHaveAttribute('dir', 'auto')
+          const productName = page
+            .getByRole('region', { name: 'آخرین تغییرات' })
+            .locator('li > div > p')
+            .first()
+          expect(await productName.evaluate((el) => getComputedStyle(el).fontSize)).toBe('13px')
           if (privileged) {
             const queue = page.getByRole('region', { name: 'وضعیت سیستم' })
             const ignored = queue.getByRole('term').filter({ hasText: 'نادیده‌گرفته‌شده' })

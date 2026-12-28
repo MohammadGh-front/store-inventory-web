@@ -7,7 +7,86 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Current production release: PR #37 (D257–D262)
+## Current production release: PR #38 (D263–D265)
+
+Owner-approved PR #38 had all latest-head checks green, then was squash-merged
+as exact application commit `98f21f7f7868e31d712012b6a3e5bfd57deac51e`.
+Local main was updated. PR CI and merged-main run
+[52287691158](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52287691158)
+pass 177 backend, 136 frontend and 130 browser/accessibility tests.
+
+The exact-source linux/amd64 production images were built locally and transferred
+with the complete approved main bundle because the private origin remains
+unavailable to the server. Normal pull was attempted before the verified bundle
+was imported and the checkout fast-forwarded. No GitHub credential, SSH
+authorization, environment or encryption key was installed/replaced. SHA-256:
+
+- Source bundle: `e13c92538bdcb2f698838ecdd4f6b320cf83a7e8df36bab0800d68abd78be443`.
+- Image archive: `0dae2af25474de8c6aa4ee1a7b87d78a4d06d5f089fd1823ac9e0859c93e180a`.
+
+Loaded image runtime configuration, ordered layers, architecture and revision
+fingerprints match the local build. Backend, control and nginx all carry the exact
+application revision label and run with the existing three production Compose
+files. No development override or helper upgrade was used.
+
+### Protected safety snapshot and preservation
+
+Fresh snapshot: `/root/store-inventory-rollbacks/20261228T114614Z-pr38`.
+Separate unchanged key/environment copy:
+`/root/store-inventory-secrets/20261228T114614Z-pr38/production.env`.
+Both root-private locations and every earlier safety hold remain retained until
+explicit owner stability confirmation. Rollback image tags end in
+`rollback-pr38-20261228T114614Z`; no older tag/archive was pruned.
+
+Control was stopped first, active/blocked operations excluded, helper stopped,
+and backend writers gracefully drained. The helper unit removes its runtime
+directory on stop; the standard root/group-10001 directory and request-lock
+permissions were recreated for this release's owned maintenance marker. Request
+and filesystem-presence locks guarded the snapshot. Before checkout/image alias
+changes, both encrypted archives passed decryption, manifests and all file checks:
+
+- Database/media: `67adf7e745ca17f491d6592d21c08704b9974eb7ea02b4c1db42b467347ae42d`.
+- Existing backups: `54535e2627f62dbd7aaa91a7a5caab9e1c83107209520aba21a47ab758d6acab`.
+
+All public database table fingerprints match before activation, after startup
+and after public health checks: 455 products (431 active/24 deleted), 968 history
+rows, 8 users/passwords, 9 existing sessions, 5 settings, 15 backup records,
+36 Bale outbox rows and 46 Staff change events. All 50 media files and all 31
+existing backup files keep their hashes. The environment file's inode, ownership,
+mode and bytes are unchanged, as are both backend/control secret fingerprints.
+No production test inventory/account/session was created or revoked.
+
+Schema remains **current = head = `0010_super_admin`**. There were no new
+migrations, so no upgrade/downgrade was run. Backend/control/db are healthy, nginx
+configuration passes and the unchanged helper is active. Actual control UID 10001
+can read helper status at the new commit. Only this release's maintenance marker
+was removed; no pre-existing block or protection hold was cleared.
+
+### Post-deploy verification
+
+- Trusted apex/www health endpoints return 200/database connected independently
+  from the server and development machine. HTTPS redirects, HSTS, CSP and
+  noncached HTML remain in place. All 40 public web files and 50 media files
+  match expected content hashes on both domains.
+- Independent read-only SQL verifies 20 recent rows across Developer, Super
+  Admin, Admin and Staff: each actor is the account display name, not username.
+  Staff serialization/search exclude Code, Supplier and dollar price; Guest
+  catalog fields keep the exact allowlist and privileged routes remain 404.
+  Denial probes append expected security audit entries after preservation checks.
+- All 52 deployed browser cases pass: 48 controlled role/layout probes use the
+  actual HTTPS HTML/JS/CSS with synthetic API responses local to the browser,
+  and four public Catalog cases use real public responses. At 320/390px in both
+  themes they verify smaller names across Dashboard/Products/Incomplete/Catalog/
+  Detail, the same-row search/voice/Excel/refresh toolbar with currency note below,
+  adjacent Code badges, role-safe views, touch/overflow/FAB geometry and Axe checks.
+
+Controlled probes are not genuine authenticated production-session checks.
+Those, physical-phone camera/QR/voice/safe-area behavior and real S3/Bale/recovery
+checks remain documented manual work. No secrets, private database content or
+encrypted production archives were downloaded locally. This record extends the
+existing draft PR #36 separately; do not merge it or redeploy docs without review.
+
+## Historical production release: PR #37 (D257–D262)
 
 Owner-approved PR #37 was marked ready after latest-head CI, then squash-merged
 as `4ea06868066644436c89c3ca766559ef6e3b798c`. Local main was updated. Both

@@ -11,7 +11,7 @@ import { exportProducts, PRICES, priceShortLabels, useProducts } from '../produc
 import { searchTerm } from '../search'
 
 const panel =
-  'mt-6 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal'
+  'mt-3 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal lg:mt-6'
 
 export function Skeleton() {
   return (
@@ -74,14 +74,40 @@ export function ProductsPage() {
   return (
     <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
       <section>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="sr-only font-bold lg:not-sr-only lg:text-3xl">محصولات</h1>
-            <p className="flex min-h-11 items-center text-[11px] leading-5 text-slate-600 dark:text-text-dark lg:mt-2 lg:text-xs">
-              قیمت‌ها به تومان است.
-            </p>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1 lg:gap-x-3">
+          <h1 className="sr-only font-bold lg:not-sr-only lg:col-span-2 lg:row-start-1 lg:text-3xl">
+            محصولات
+          </h1>
+          <div
+            role="search"
+            className="col-start-1 row-start-1 flex min-w-0 gap-1 lg:row-start-2 lg:gap-1.5"
+          >
+            <label htmlFor="product-search" className="sr-only">
+              جستجوی محصول
+            </label>
+            <input
+              id="product-search"
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              maxLength={SEARCH_MAX}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="جستجو"
+              className="field-input min-h-11 min-w-0 flex-1 rounded-[10px] px-3 py-1.5"
+            />
+            <VoiceButton
+              compact
+              onProblem={setVoiceProblem}
+              onText={(spoken) => {
+                // Voice search runs at once, without the typing delay (D154).
+                const said = spoken.trim().slice(0, SEARCH_MAX)
+                setText(said)
+                setParams(address(searchTerm(said)), fromSearchBox)
+              }}
+            />
           </div>
-          <div className="flex shrink-0 gap-1">
+          <div className="col-start-2 row-start-1 flex shrink-0 gap-1 lg:row-start-2">
             {can('product:export') ? (
               <button
                 type="button"
@@ -107,6 +133,9 @@ export function ProductsPage() {
               />
             </button>
           </div>
+          <p className="col-span-2 row-start-2 text-[11px] leading-4 text-slate-600 dark:text-text-dark lg:row-start-3 lg:text-xs">
+            قیمت‌ها به تومان است.
+          </p>
         </div>
         {exportMutation.isError ? (
           <p role="alert" className="form-error mt-3">
@@ -114,32 +143,6 @@ export function ProductsPage() {
           </p>
         ) : null}
 
-        <div role="search" className="mt-1 flex gap-1.5">
-          <label htmlFor="product-search" className="sr-only">
-            جستجوی محصول
-          </label>
-          <input
-            id="product-search"
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            maxLength={SEARCH_MAX}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="جستجو"
-            className="field-input min-h-11 rounded-[10px] px-3 py-1.5"
-          />
-          <VoiceButton
-            compact
-            onProblem={setVoiceProblem}
-            onText={(spoken) => {
-              // Voice search runs at once, without the typing delay (D154).
-              const said = spoken.trim().slice(0, SEARCH_MAX)
-              setText(said)
-              setParams(address(searchTerm(said)), fromSearchBox)
-            }}
-          />
-        </div>
         {voiceProblem ? (
           <p role="alert" className="form-error mt-3">
             {voiceProblems[voiceProblem]}
@@ -202,7 +205,7 @@ export function ProductsPage() {
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] lg:gap-3 lg:px-4 lg:py-3"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-bold lg:text-base">
+                    <span className="min-w-0 truncate text-[13px] font-bold leading-5 lg:text-sm">
                       {product.name}
                     </span>
                     {product.code != null ? (

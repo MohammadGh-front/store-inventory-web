@@ -325,7 +325,7 @@ export function CatalogPage() {
                     <div
                       className={`${view === 'grid' ? 'mt-3' : ''} flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]`}
                     >
-                      <h2 className="line-clamp-2 text-sm font-bold leading-6 text-charcoal dark:text-white sm:text-base">
+                      <h2 className="line-clamp-2 text-[13px] font-bold leading-5 text-charcoal dark:text-white sm:text-sm">
                         {product.name}
                       </h2>
                       <div className="mt-auto pt-2.5">

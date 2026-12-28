@@ -165,7 +165,7 @@ def test_dashboard_is_real_role_filtered_and_contains_no_backups(
         assert ("bale_outbox" in data) == (role == "admin")
 
 
-def test_dashboard_activity_uses_each_actor_username_not_display_name(
+def test_dashboard_activity_uses_each_actor_display_name_not_username(
     client: TestClient, db: Database
 ) -> None:
     db.make_user("Admin", "admin")
@@ -183,7 +183,10 @@ def test_dashboard_activity_uses_each_actor_username_not_display_name(
     for viewer in ("Admin", "Staff"):
         login(client, viewer)
         recent = client.get("/api/dashboard").json()["recent_changes"]
-        assert [row["actor"] for row in recent] == ["Staff", "Admin"]
+        assert [row["actor"] for row in recent] == [
+            db.user("Staff").display_name,
+            db.user("Admin").display_name,
+        ]
         assert [row["action"] for row in recent] == ["updated", "created"]
         assert db.user(viewer).display_name != viewer
 

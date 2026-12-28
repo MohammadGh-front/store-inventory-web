@@ -107,6 +107,12 @@ for (const width of [320, 390, 768, 1024, 1280]) {
         expect(noteBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height)
         const grid = page.getByRole('list', { name: 'محصولات کاتالوگ' })
         await expect(grid.getByRole('listitem').first()).toBeVisible()
+        expect(
+          await grid
+            .getByRole('heading')
+            .first()
+            .evaluate((el) => getComputedStyle(el).fontSize),
+        ).toBe(width < 640 ? '13px' : '14px')
         const gridBox = (await grid.boundingBox())!
         expect(gridBox.y).toBeLessThan(page.viewportSize()!.height)
         const columns = await grid.evaluate(

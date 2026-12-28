@@ -118,7 +118,7 @@ export function ProductDetailPage() {
         <ArrowRight size={18} aria-hidden="true" />
         فهرست محصولات
       </Link>
-      <h1 className="mt-2 text-2xl font-bold leading-tight lg:text-3xl">{product.name}</h1>
+      <h1 className="mt-2 text-xl font-bold leading-tight lg:text-2xl">{product.name}</h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-text-dark">قیمت‌ها به تومان</p>
 
       {notice === 'image_failed' || notice === 'image_backup_busy' ? (

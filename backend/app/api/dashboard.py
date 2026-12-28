@@ -58,7 +58,7 @@ async def dashboard(user: Reader, session: SessionDep) -> dict[str, Any]:
         result["bale_outbox"] = dict(counts.all())
     rows = (
         await session.execute(
-            select(ProductHistory, Product.name, User.username)
+            select(ProductHistory, Product.name, User.display_name)
             .join(Product, Product.id == ProductHistory.product_id)
             .outerjoin(User, User.id == ProductHistory.actor_id)
             .where(visible)

@@ -10,10 +10,10 @@ export interface Product {
   /** Absent, not null, for accounts that may not see it. */
   code?: string | null
   supplier?: string | null
-  purchase_price: string | number | null
-  purchase_price_date: string | null
+  purchase_price?: string | number | null
+  purchase_price_date?: string | null
   dollar_price?: string | null
-  retail_price: string | number
+  retail_price: string | number | null
   wholesale_price: string | number | null
   image: string | null
   version: number

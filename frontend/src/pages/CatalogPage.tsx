@@ -17,6 +17,7 @@ import { OfflineBanner } from '../components/OfflineBanner'
 import { VoiceButton, type VoiceProblem } from '../components/VoiceButton'
 import { faPrice } from '../format'
 import { priceShortLabels } from '../prices'
+import { defaultContacts, phoneHref, type CatalogContacts } from '../catalog-contacts'
 import { searchTerm } from '../search'
 
 /** Exactly what the public API returns (D88). */
@@ -24,26 +25,17 @@ interface CatalogProduct {
   id: number
   name: string
   image: string | null
-  retail_price: string | number
+  retail_price: string | number | null
   wholesale_price: string | number | null
 }
 
 interface CatalogProducts {
+  contacts?: CatalogContacts
   items: CatalogProduct[]
   next_cursor: string | null
 }
 
-const TITLE = 'کاتالوگ محصولات'
 const PRICE_NOTICE = 'قیمت محصولات به تومان می‌باشد'
-const ADDRESS = 'بازار ۱۵ خرداد، سرای حاج حسن، راهرو دوم'
-const MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`
-const INSTAGRAM_URL = 'https://www.instagram.com/kharazi.azzin'
-const BALE_URL = 'https://ble.ir/kharazi_azin'
-const PHONES = [
-  { display: '۰۲۱-۵۵۵۹۴۷۲۱', href: 'tel:+982155594721' },
-  { display: '۰۹۳۵۸۰۹۲۶۰۹', href: 'tel:+989358092609' },
-  { display: '۰۹۱۲۳۰۴۲۶۱۷', href: 'tel:+989123042617' },
-]
 const SEARCH_DELAY = 300 // milliseconds of quiet typing before the search runs
 const SEARCH_MAX = 100 // the API's limit for `q`
 const notice = 'flex min-h-64 flex-col items-center justify-center px-6 py-10 text-center'
@@ -79,6 +71,13 @@ export function CatalogPage() {
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const query = useCatalog(search)
+  const contacts = query.data?.pages[0]?.contacts ?? defaultContacts
+  const TITLE = contacts.title
+  const ADDRESS = contacts.address
+  const MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`
+  const INSTAGRAM_URL = contacts.instagram_url
+  const BALE_URL = contacts.bale_url
+  const PHONES = contacts.phones.map((display) => ({ display, href: phoneHref(display) }))
   const products = query.data?.pages.flatMap((page) => page.items) ?? []
   function chooseView(value: 'grid' | 'list') {
     setView(value)
@@ -91,7 +90,7 @@ export function CatalogPage() {
 
   useEffect(() => {
     document.title = TITLE
-  }, [])
+  }, [TITLE])
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchTerm(text)), SEARCH_DELAY)
     return () => clearTimeout(timer)
@@ -153,12 +152,11 @@ export function CatalogPage() {
           <div className="mt-3 flex flex-col gap-2 text-sm text-slate-700 sm:flex-row sm:items-start sm:justify-between">
             <section aria-labelledby="catalog-store-title" className="min-w-0 max-w-full sm:flex-1">
               <h2 id="catalog-store-title" className="text-base font-bold leading-6">
-                فروشگاه آنلاین خرازی آذین
+                {contacts.store_title}
               </h2>
               <div className="mt-1">
                 <p className="text-xs leading-5 text-slate-700 sm:text-sm sm:leading-6">
-                  خرازی آذین | فروش انواع دکمه، زیپ، قیچی و سایر ابزارآلات خیاطی — خرید آنلاین و
-                  حضوری
+                  {contacts.description}
                 </p>
                 <a
                   href={MAP_URL}
@@ -186,31 +184,35 @@ export function CatalogPage() {
             </section>
 
             <div className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0">
-              <a
-                href={INSTAGRAM_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="صفحه اینستاگرام آذین شاپ (باز شدن در برگه جدید)"
-                className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white px-3 py-1.5 font-medium transition-colors hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
-              >
-                <span className="text-pink-800">
-                  <InstagramIcon />
-                </span>
-                <span>صفحه اینستاگرام</span>
-              </a>
+              {INSTAGRAM_URL ? (
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="صفحه اینستاگرام آذین شاپ (باز شدن در برگه جدید)"
+                  className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white px-3 py-1.5 font-medium transition-colors hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+                >
+                  <span className="text-pink-800">
+                    <InstagramIcon />
+                  </span>
+                  <span>صفحه اینستاگرام</span>
+                </a>
+              ) : null}
 
-              <a
-                href={BALE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="کانال بله آذین شاپ (باز شدن در برگه جدید)"
-                className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white px-3 py-1.5 font-medium transition-colors hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
-              >
-                <span className="text-pink-800">
-                  <BaleIcon />
-                </span>
-                <span>کانال بله</span>
-              </a>
+              {BALE_URL ? (
+                <a
+                  href={BALE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="کانال بله آذین شاپ (باز شدن در برگه جدید)"
+                  className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-pink-200 bg-white px-3 py-1.5 font-medium transition-colors hover:bg-pink-50 dark:focus-visible:ring-charcoal dark:focus-visible:ring-offset-pink-100"
+                >
+                  <span className="text-pink-800">
+                    <BaleIcon />
+                  </span>
+                  <span>کانال بله</span>
+                </a>
+              ) : null}
             </div>
           </div>
         </div>

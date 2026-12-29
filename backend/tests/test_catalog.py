@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import config
+from app.core.catalog_contacts import Contacts
 from app.core.config import Settings
 from app.models import SecurityEvent
 from tests.conftest import Database, login
@@ -54,6 +55,10 @@ def test_only_the_admin_reads_and_changes_settings(
     # Hidden on a fresh install (D163), no QR address until the Developer sets one (D169),
     # and Bale unconfigured (P7 Q&A batch) - all defaults for a database with no settings rows.
     unset = {
+        "hide_purchase_price_from_staff": False,
+        "staff_editing_locked": False,
+        "staff_daily_limit": db.settings.staff_daily_product_change_limit,
+        "catalog_contacts": Contacts().model_dump(),
         "catalog_enabled": False,
         "catalog_url": None,
         "bale_enabled": False,

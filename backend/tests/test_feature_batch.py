@@ -192,7 +192,7 @@ def test_atomic_form_and_standalone_images_count_once_and_failures_roll_back(
         client.put(
             image_path, content=picture(20, 20), headers={"Content-Type": "image/png"}
         ).status_code
-        == 429
+        == 403
     )
     assert event_count(db) == 4
 
@@ -207,7 +207,7 @@ def test_staff_thirty_combined_successes_failures_and_next_tehran_day(
     product = create(client)
     assert patch(client, product["id"], version=999, name="invalid").status_code == 409
     assert patch(client, product["id"], version=1, dollar_price="secret").status_code == 403
-    assert client.post("/api/products", json={"name": "failed"}).status_code == 422
+    assert client.post("/api/products", json={"name": ""}).status_code == 422
     assert event_count(db) == 1
     for version in range(1, 29):
         assert (
@@ -219,7 +219,7 @@ def test_staff_thirty_combined_successes_failures_and_next_tehran_day(
     assert client.delete(f"/api/products/{product['id']}").status_code == 204
     assert event_count(db) == 30
     denied = client.post("/api/products", json={"name": "blocked", "retail_price": "تماس"})
-    assert denied.status_code == 429
+    assert denied.status_code == 403
     assert denied.json()["detail"]["limit"] == 30
     assert "۳۰" in denied.json()["detail"]["message"]
     assert event_count(db) == 30
@@ -262,7 +262,7 @@ def test_staff_budget_is_atomic_per_user_under_concurrency(
                     await session.commit()
                     return True
                 except Exception as error:
-                    assert getattr(error, "status_code", None) == 429
+                    assert getattr(error, "status_code", None) == 403
                     await session.rollback()
                     return False
 

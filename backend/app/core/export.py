@@ -53,9 +53,11 @@ def _row(product: Product) -> dict[str, Any]:
     }
 
 
-def build_workbook(products: list[Product], role: Role) -> bytes:
+def build_workbook(
+    products: list[Product], role: Role, *, hidden: frozenset[str] | None = None
+) -> bytes:
     """One row per product, columns filtered by `role`'s hidden fields (D126, D175)."""
-    hidden = hidden_fields(role)
+    hidden = hidden_fields(role) | (hidden or frozenset())
     columns = [column for column in _COLUMNS if column[0] not in hidden]
 
     workbook = Workbook()

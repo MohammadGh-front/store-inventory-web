@@ -9,7 +9,8 @@ from sqlalchemy import func, or_, select
 
 from app.api.deps import SessionDep, require
 from app.core.incomplete import incomplete_condition
-from app.core.policy import Action, Role, can, hidden_fields
+from app.core.policy import Action, Role, can
+from app.core.product_access import product_hidden
 from app.core.security import now_utc
 from app.models import BaleOutbox, Product, ProductHistory, User
 
@@ -20,7 +21,10 @@ Reader = Annotated[User, Depends(require(Action.PRODUCT_READ))]
 @router.get("")
 async def dashboard(user: Reader, session: SessionDep) -> dict[str, Any]:
     role = Role(user.role)
-    visible = or_(ProductHistory.field.is_(None), ProductHistory.field.not_in(hidden_fields(role)))
+    visible = or_(
+        ProductHistory.field.is_(None),
+        ProductHistory.field.not_in(await product_hidden(session, role)),
+    )
     day = datetime.combine(
         now_utc().astimezone(ZoneInfo("Asia/Tehran")).date(),
         time.min,

@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   FileSpreadsheet,
   Info,
+  ImageOff,
   PackageOpen,
   RefreshCw,
   Search,
@@ -17,6 +18,7 @@ import { PullToRefresh } from '../components/PullToRefresh'
 import { faPrice } from '../format'
 import { exportProducts, PRICES, priceShortLabels, useProducts } from '../products'
 import { searchTerm } from '../search'
+import { staffNotice } from '../staff-access'
 
 const panel =
   'mt-3 rounded-2xl border border-slate-200 bg-white dark:border-text-dark/15 dark:bg-charcoal lg:mt-6'
@@ -54,7 +56,7 @@ const voiceProblems: Record<VoiceProblem, string> = {
 
 export function ProductsPage() {
   const queryClient = useQueryClient()
-  const { can } = useAuth()
+  const { can, sees, state, staffAccess } = useAuth()
   // The search lives in the address (`?q=`), so the browser's back button returns to it.
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
@@ -178,11 +180,20 @@ export function ProductsPage() {
               />
             </button>
           </div>
-          <div className="col-span-2 row-start-2 flex justify-start lg:row-start-3">
+          <div className="col-span-2 row-start-2 flex items-center justify-between gap-2 lg:row-start-3">
             <p className="inline-flex items-center gap-1 rounded-md bg-cream/40 px-2 py-0.5 text-[11px] leading-4 text-slate-600 dark:bg-accent/10 dark:text-text-dark">
               <Info size={12} aria-hidden="true" />
               قیمت‌ها به تومان است.
             </p>
+            {state.status === 'authenticated' && state.user.role === 'staff' ? (
+              <p
+                role="status"
+                aria-label={staffNotice(staffAccess)}
+                className="shrink-0 text-[10px] leading-4 text-slate-600 dark:text-text-dark"
+              >
+                {staffNotice(staffAccess, true)}
+              </p>
+            ) : null}
           </div>
         </div>
         {exportMutation.isError ? (
@@ -247,13 +258,14 @@ export function ProductsPage() {
                 // One layout for every width: stacked on phones, one line from `lg` up.
                 <li
                   key={product.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] lg:gap-3 lg:px-4 lg:py-3"
+                  className={`grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 ${sees('purchase_price') ? 'lg:grid-cols-[36px_minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]' : 'lg:grid-cols-[36px_minmax(0,2fr)_repeat(2,minmax(0,1fr))_auto]'} lg:gap-3 lg:px-4 lg:py-3`}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
+                  <ProductThumbnail key={product.image} image={product.image} />
+                  <div className="col-start-2 flex min-w-0 items-center gap-2 lg:col-start-auto">
                     <span className="min-w-0 truncate text-[13px] font-bold leading-5 lg:text-sm">
                       {product.name}
                     </span>
-                    {product.code != null ? (
+                    {sees('code') && product.code != null ? (
                       <span className="min-w-0 max-w-[50%] shrink-0 rounded-md bg-cream px-2 py-0.5 text-xs font-medium text-charcoal dark:bg-accent/15 dark:text-accent">
                         <span className="sr-only">کد </span>
                         <bdi className="[overflow-wrap:anywhere]">{product.code}</bdi>
@@ -264,13 +276,13 @@ export function ProductsPage() {
                   <Link
                     to={`/products/${product.id}`}
                     aria-label={`جزئیات ${product.name}`}
-                    className="focus-ring col-start-2 row-span-2 row-start-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-2 text-sm font-medium text-accent-strong hover:bg-charcoal/10 dark:text-accent dark:hover:bg-text-dark/10 lg:order-last lg:col-start-auto lg:row-span-1 lg:row-start-auto"
+                    className="focus-ring col-start-3 row-span-2 row-start-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-2 text-sm font-medium text-accent-strong hover:bg-charcoal/10 dark:text-accent dark:hover:bg-text-dark/10 lg:order-last lg:col-start-auto lg:row-span-1 lg:row-start-auto"
                   >
                     <span className="hidden sm:inline">جزئیات</span>
                     <ChevronLeft size={20} aria-hidden="true" />
                   </Link>
-                  <dl className="col-start-1 flex min-w-0 flex-wrap gap-1 lg:contents">
-                    {PRICES.map((price) => (
+                  <dl className="col-start-2 flex min-w-0 flex-wrap gap-1 lg:contents">
+                    {PRICES.filter((price) => sees(`${price}_price`)).map((price) => (
                       <div
                         key={price}
                         className="inline-flex min-w-0 max-w-full items-baseline gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] dark:bg-text-dark/10 lg:block lg:bg-transparent lg:p-0 lg:dark:bg-transparent"
@@ -301,5 +313,30 @@ export function ProductsPage() {
         )}
       </section>
     </PullToRefresh>
+  )
+}
+
+function ProductThumbnail({ image }: { image: string | null }) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <div
+      aria-hidden="true"
+      className="col-start-1 row-span-2 row-start-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-slate-500 dark:bg-text-dark/10 dark:text-text-dark/70 lg:row-span-1"
+    >
+      {image && !failed ? (
+        <img
+          src={image}
+          alt=""
+          width={36}
+          height={36}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <ImageOff size={18} />
+      )}
+    </div>
   )
 }

@@ -1,6 +1,8 @@
 # store-inventory-web
 
-> **Current work (D271):** final mobile Products reference implemented on `feat/products-mobile-reference` from latest main `9d48d2a`: Products-only mobile Menu/title/theme header with Profile in the drawer, integrated search/microphone and square Sort/Excel/Refresh controls, cream currency notice, centered action-free empty card and one pill FAB. Preserve existing sorting/search/export, desktop behavior and role-filtered navigation (four privileged tabs, two Staff tabs). Local gates pass 184 backend and 145 frontend tests, plus 62 focused browser cases and the final desktop/viewport regression. Full browser CI and owner review gate delivery; no merge, production access, deployment or migration is authorized. The existing PR #39 release record remains in separate draft PR #36.
+> **Current work (D274–D276):** six-change review-only branch `feat/product-settings-staff-controls` from approved main `b58e5ad`: name-only required products; configurable Staff purchase-price concealment; compact list thumbnails; browser-side camera/gallery compression; editable catalog contacts; and Staff write lock/configurable quota/reset/unlimited controls. Preserve RBAC, atomic saves, accessibility, data/settings/secrets and existing manual-check holds. D275 resolves daily per-account quotas plus manual reset and independent locking. Implementation and isolated migration tests are complete; 193 backend and 154 frontend tests pass, with full browser/CI verification pending. No merge, production access, deployment or production migration is authorized. The completed PR #40 release and reserved D272–D273 records remain in separate draft PR #36.
+
+> **Historical implementation (D271; shipped through PR #40):** final mobile Products reference implemented on `feat/products-mobile-reference` from latest main `9d48d2a`: Products-only mobile Menu/title/theme header with Profile in the drawer, integrated search/microphone and square Sort/Excel/Refresh controls, cream currency notice, centered action-free empty card and one pill FAB. Preserve existing sorting/search/export, desktop behavior and role-filtered navigation (four privileged tabs, two Staff tabs). Local gates pass 184 backend and 145 frontend tests, plus 62 focused browser cases and the final desktop/viewport regression. Full browser CI and owner review gate delivery; no merge, production access, deployment or migration is authorized. The existing PR #39 release record remains in separate draft PR #36.
 
 > **Previous feature batch (D266):** five-change review-only branch from latest main `98f21f7`: existing form labels/order, recent/Persian-name sorting, missing-image filter and audited account identity edits. Owner confirmed other Admin/Staff targets only; Super Admin alone sees edit controls, while Developer retains API access. Preserve sessions, RBAC, default price KPI and existing display-name activity attribution. Implemented without schema migrations; local gates pass 183 backend and 144 frontend tests. Twenty-two focused layout/workflow cases pass across roles and mobile/desktop in both themes; the complete browser matrix is enforced before review. No merge or production deployment is authorized.
 
@@ -86,7 +88,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
 
 ## 3. Requirements
 
-**Current feature policy (D235–D242, deployed D245):** Developer is highest privilege; Super Admin adds Admin/Staff account management to ordinary Admin permissions. Backups/S3/system operations and `/developer` remain Developer-only. Staff has a per-account 30/day change budget; privileged roles are unlimited. Prices are trimmed text, and private dollar prices follow Code/Supplier privacy. This supersedes historical numeric-price, CLI-only account management and text-only guest-search wording below.
+**Feature policy (D274–D275, review branch only; not deployed):** Developer is highest privilege; Super Admin adds Admin/Staff account management to ordinary Admin permissions. Backups/S3/system operations and `/developer` remain Developer-only. Staff has an Admin-configured independent daily N/unlimited allowance (default 30), lazy Asia/Tehran date rollover and audited per-Staff manual reset. A separate global Staff write lock overrides the quota; privileged roles are unaffected. Admin/Super Admin may also hide Staff purchase prices/dates across every API/UI/search/export/history/shared-message surface. Prices are trimmed text, and private dollar prices follow Code/Supplier privacy. This supersedes historical numeric-price, CLI-only account management and text-only guest-search wording below.
 
 ### 3.1 Functional
 
@@ -97,7 +99,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
    - **Admin (Manager):** full product access including Code and Supplier, Catalog/Bale settings, the real inventory dashboard and Incomplete Products. No backup/S3, system-maintenance or Developer-panel access.
    - **Staff:** view, add, edit, and delete products within the daily budget. **Never** sees or edits Code, Supplier or dollar price.
    - **Guest:** unauthenticated, read-only public catalog. No session or token. Code, Supplier and dollar price are never public.
-3. **Products:** create/read/edit/soft-delete with an optional image and trimmed text purchase/retail/wholesale prices. Retail is required; optional blanks become NULL. Privileged roles also see/edit private dollar price in forms/detail, never product lists. Staff never receives that field. Numeric-looking text retains grouped display/exact normalized search; other text remains literal, including safe text Excel cells. Only Purchase Price has an active Jalali date: default today when changed, allow historical override, reject future dates and clear with empty Purchase Price. Legacy sale-date columns/history remain stored and inactive (D234, D236–D237).
+3. **Products:** create/read/edit/soft-delete with an optional image and trimmed text purchase/retail/wholesale prices. Only name is required; every price, including retail, is nullable and trimmed blanks become NULL (D274). Privileged roles also see/edit private dollar price in forms/detail, never product lists. Staff never receives that field. Numeric-looking text retains grouped display/exact normalized search; other text remains literal, including safe text Excel cells. Only Purchase Price has an active Jalali date: default today when changed, allow historical override, reject future dates and clear with empty Purchase Price. Legacy sale-date columns/history remain stored and inactive (D234, D236–D237).
 4. **Field-level confidentiality (Code, Supplier):** hidden from Staff **everywhere** and never exposed to Guest:
    - API: fields are omitted from JSON responses for Staff/Guest (not just hidden in the UI) and a Staff request that sends them is rejected as a whole (D126).
    - UI: no columns, inputs, filters, or placeholders.
@@ -105,7 +107,7 @@ Explicitly **not** carried over: offline activation codes, local recovery keys a
    - Search: Staff queries never match Code or Supplier. Numeric queries match only visible numeric fields (e.g. prices).
    - Bale messages: never include Code or Supplier (Staff may be in the Bale group).
    - Change history: changes to Code or Supplier are filtered out of Staff's view.
-5. **Incomplete Products (D250, pending review/deployment):** privileged page with `reason=price|code|supplier`, default `price`. Missing price means NULL in any purchase/retail/wholesale price; Code/Supplier filters mean NULL or trim-empty in that field. Dollar price is excluded. Soft-deleted products are omitted. List/count/export and the default Dashboard KPI share one SQL definition; recent-first 50-item paging and selected reason survive edit/save/cancel. A completed product disappears only when it no longer matches the selected reason. No schema migration or retail-price constraint relaxation.
+5. **Incomplete Products (D250, pending review/deployment):** privileged page with `reason=price|code|supplier`, default `price`. Missing price means NULL in any purchase/retail/wholesale price; Code/Supplier filters mean NULL or trim-empty in that field. Dollar price is excluded. Soft-deleted products are omitted. List/count/export and the default Dashboard KPI share one SQL definition; recent-first 50-item paging and selected reason survive edit/save/cancel. A completed product disappears only when it no longer matches the selected reason. The earlier D250 scope did not relax retail; D274 now deliberately makes it nullable through migration 0011.
 6. **Search:** one word or several. Each word is a partial (substring) match, so «عس» finds «عسلی»; with several words, every word must match, so «شیر کم» finds «شیر کم چرب». An empty query browses the list. The frontend ignores input shorter than two trimmed characters: no request, no message, and the full list stays (D209). Applies to product lists, catalog, and filtered Excel export (D208, superseding D200). Multi-word queries (e.g. «شیر کم چرب»). Every keyword must match. Persian/Arabic character and digit normalization.
 7. **Voice search:** authenticated products and public catalog use browser Web Speech recognition (`fa-IR`) on supported secure origins; Persian permission/network errors, immediate recognized-text search and the minimum-two-character rule apply. Audio never goes to this application server (D238).
 8. **Excel export:** role-aware columns (see item 4).
@@ -340,10 +342,10 @@ CI runs the same commands in an **E2E and Accessibility** job with a 20-minute c
 | `name` | text | **Required**, trimmed, non-empty | All |
 | `code` | text | Optional (blank becomes NULL), letters/digits/symbols and leading zeros preserved, duplicates allowed | Admin, Developer |
 | `supplier` | text | Optional (NULL allowed), free text | **Admin only** |
-| `purchase_price` | text | Optional; trimmed input preserved, blank becomes NULL | Admin, Super Admin, Developer, Staff |
-| `purchase_price_date` | Jalali date | NULL while the price is empty; updated only when `purchase_price` changes | Admin, Staff |
+| `purchase_price` | text | Optional; trimmed input preserved, blank becomes NULL | Privileged roles; Staff only when the hide setting is off |
+| `purchase_price_date` | Jalali date | NULL while price is empty; purchase-only date behavior unchanged | Privileged roles; Staff only when the hide setting is off |
 | `dollar_price` | text | Optional; no product-list or shared-message display | Admin, Super Admin, Developer only |
-| `retail_price` | text | **Required**, trimmed non-empty input preserved | All |
+| `retail_price` | nullable text | Optional; trimmed input preserved, blank becomes NULL | All |
 | `retail_price_date` | nullable date (legacy) | Stored old values preserved, never updated or returned | Internal only |
 | `wholesale_price` | text | Optional; trimmed input preserved, blank becomes NULL | All |
 | `wholesale_price_date` | nullable date (legacy) | Stored old values preserved, never updated or returned | Internal only |
@@ -355,13 +357,14 @@ Rules:
 - When Staff creates a product, `code` and `supplier` are stored as NULL with no validation errors.
 - "Incomplete" = `code IS NULL OR trim(code) = '' OR supplier IS NULL OR trim(supplier) = ''`.
 - Prices store trimmed text exactly. Numeric text is normalized only for search/display; long numeric text avoids JS/Excel precision loss. Non-numeric/formula-like Excel values remain literal strings. Price and role migrations preserve historical/soft-deleted rows and refuse lossy downgrades.
-- Only the retail price is required. An empty purchase or wholesale price is stored as NULL with a NULL date and shown as «—» everywhere, including the public catalog; its date is set when the price is first entered (D140).
+- Only name is required. Empty prices become NULL and display as «—»; Excel leaves missing amounts blank, as for wholesale. Only purchase has a date, which remains NULL without a purchase price. D274 supersedes the earlier retail-required rule; no visible «اختیاری» labels are added.
 - Deleting a product is a soft delete: `deleted_at` is set, and the record, image, and history are kept. Every normal query (lists, detail, public catalog, search, export, incomplete products) excludes deleted products through one shared filter; only the Developer restore path reads them (D139).
 - Product names need not be unique. On create and on rename, the form warns when another live product has the same name (compared in a normalized form) and lets the user save anyway (D141).
 - The product list is ordered by most recently changed first (D142).
 - Only the purchase date is active (D234), with Jalali UI/input and Gregorian storage. It defaults to today on a changed purchase price, allows historical override, rejects future dates and clears with a NULL purchase price. Old retail/wholesale dates remain stored without being used.
+- Camera and gallery selections are locally decoded/re-encoded to 1080px longest side, preserving aspect ratio, with WebP quality 0.8/JPEG fallback and no copied EXIF/GPS. Preparation/upload states are announced. Replacement/cancel invalidates stale preparation; selection alone never uploads. Unsupported compression falls back to the original only within existing client/server validation. Product list thumbnails reserve a rounded 36px square with an absent/broken-image placeholder.
 - Exactly one optional image per product. Accept `.jpg`, `.jpeg`, `.png`, `.webp` up to 5 MB; Pillow resizes/compresses to at most 1080×1080 and emits WebP (or optimized JPEG if needed). Store under a generated UUID filename, never the client filename; show a placeholder if absent.
-- Product history records actor, timestamp, field, old value, and new value. Keep indefinitely and show on product detail. Admin and Staff can see purchase-price history; Staff receives no Code/Supplier history entries; Guest receives no history.
+- Product history records actor, timestamp, field, old value, and new value. Keep indefinitely and show on product detail. Privileged roles and permitted Staff can see purchase-price history; Staff receives no Code/Supplier history entries; Guest receives no history.
 
 ### Other entities (to be detailed)
 - `User` (username in Persian or Latin letters, display name, password hash, role, active flag, must-change-password flag, timestamps; D118–D119)
@@ -425,9 +428,9 @@ Rules:
   3. search (hidden fields excluded from query construction),
   4. Excel export columns,
   5. history filtering,
-  6. Bale message templates (Code and Supplier are never included; Purchase Price may be included).
+  6. Bale message templates (Code/Supplier/dollar never appear; hidden purchase fields are also excluded from shared messages. Queued edits use a purchase-free variant; legacy edits without safe redaction are ignored while the hide setting is on).
 - **Developer-only configuration:** password complexity, failed-login threshold and lockout duration, JWT secret, and database credentials are set through `.env`/backend configuration, never the App Admin UI.
-- **Operational settings:** Admin manages Bale token/chat ID and catalog visibility. Developer alone manages backup schedule/retention and S3 endpoint/bucket/access credentials. These settings are persisted in the database. S3 credentials are encrypted with Fernet using a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory and mask saved secrets in the UI.
+- **Operational settings:** Admin/Super Admin manage catalog contacts/title/description/phones/HTTPS social links, visibility, Bale configuration, Staff purchase concealment, independent write lock and daily N/unlimited, plus per-Staff reset. Changes/resets are audited. Defaults preserve the existing public contacts and permissions; missing new DB settings require no seed or key regeneration. Developer alone manages backup schedule/retention and S3 endpoint/bucket/access credentials. These settings are persisted in the database. S3 credentials are encrypted with Fernet using a separate Developer-managed `SETTINGS_ENCRYPTION_KEY`; decrypt only in memory and mask saved secrets in the UI.
 - **Transport:** use self-signed HTTPS by server IP until a domain is available; browsers will show a certificate warning. Never silently send authenticated traffic over plain HTTP. Once a domain exists, use a trusted certificate as described in [§4.2](#42-adding-a-domain-and-https-later); secure headers via Nginx; CORS restricted.
 - **Cookie security:** use `Secure`, `HttpOnly`, and `SameSite=Lax` attributes. Because cookies authenticate requests automatically, protect state-changing endpoints against CSRF with an `Origin` check and a required custom request header (D124).
 - **Secrets:** never committed. A `.env.example` documents the variables.
@@ -523,6 +526,9 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] D274–D276: implemented all six changes with D275 daily quota policy, nullable retail migration and isolated preservation/RBAC tests.
+- [ ] Finish full browser/CI verification and deliver the new review PR. Require backend/frontend/browser/accessibility gates, safe migration round trips, 320/390px light/dark screenshots and green PR CI; do not merge/deploy.
+
 - [x] **D271 implementation:** final Products mobile reference, preserved behavior/RBAC and 44px targets, 320/390px light/dark screenshots and desktop regression. Require latest green CI and owner review; no merge/deployment.
 
 - [x] D266–D268 implemented: existing-field form order/labels, stable recent/name paging, fourth missing-image filter with badge-free rows, protected audited account identity edits and grouped trailing actions. Local backend/frontend CI gates pass 183/144 tests.
@@ -600,6 +606,10 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D276 implementation gates: 193 backend tests, 154 frontend tests, lint/format/mypy/TypeScript and production build pass. New API/migration tests cover nullable prices, preserved populated data, transactional budgets, Tehran rollover, resets, lock/unlimited, privileged exemptions and hidden purchase fields including queued Bale delivery. Native browser tests cover real large-image compression and server-decoded uploads, contacts and Staff bypass denial. [Mobile screenshots](docs/screenshots/staff-controls/README.md) include Products, Add form and Settings at 320/390px in both themes. Full latest-head browser/CI remains the review-delivery gate; no production action.
+
+- D274 preparation: recorded the owner's six-change scope, inspected the knowledge graph and existing product/settings/media/Staff policy, and created `feat/product-settings-staff-controls` from latest main `b58e5ad`. Existing Staff allowance is per-account 30/day, image/form saves already count atomically, and retail price has both API and database required constraints. This preparation preceded D275 approval and D276 implementation; no production change.
 
 - D271 reference implementation and local verification: 184 backend/145 frontend tests and required lint/format/types/build gates pass; 62 focused role/layout/workflow cases and the final five-case screenshot/desktop check pass. The new empty-card regression failed before implementation. Updated screenshots: [320 light](docs/screenshots/products-reference/320-light.png), [320 dark](docs/screenshots/products-reference/320-dark.png), [390 light](docs/screenshots/products-reference/390-light.png), [390 dark](docs/screenshots/products-reference/390-dark.png). No production action or migration.
 
@@ -788,6 +798,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- D274–D276: the six supplied changes are implemented; finish combined browser/CI verification and review delivery. D275 resolved the quota model. Keep the existing manual camera/voice/QR/Bale/S3/accessibility and real-session checklist open; isolated tests do not complete physical/provider checks. Deliver one new review PR with green CI, without merge or production access.
+
 - **D271 delivery:** require latest-head green CI and owner review of the final Products reference. Keep all existing manual/phone/provider checks and protection holds unchanged. Do not merge or deploy this design until explicitly approved.
 
 - D266–D268 require owner review after latest-head green CI; no merge/deployment. Real camera/phone checks remain manual; browser uploads use controlled fixtures.
@@ -825,6 +837,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ### Pending Manual Tests
 
+- [ ] **D274 real-device follow-up (after approved deployment):** confirm camera/gallery compression speed and visual quality on the actual slow-network phones; verify unsupported-image fallback, Staff read-only/remaining quota, purchase hiding, per-account reset and editable contacts with genuine sessions. Automated disposable HTTPS checks do not mark these or provider tests complete.
+
 - [ ] **Camera capture (D231):** on a real HTTPS phone, capture from Add/Edit, preview, replace/remove, cancel, reject oversized/unsupported images and verify the stored resized WebP. Automated capture-input/upload tests cannot operate physical camera hardware.
 
 Review this checklist before P10. Complete HTTPS-dependent phone testing during P10 before production release. Automated coverage does not mark a manual check complete.
@@ -844,6 +858,14 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+**D275 resolves the D274 quota question:** each Staff account has an independent daily allowance; Admin/Super Admin configure N (default 30) or unlimited. Reset lazily at Asia/Tehran midnight, plus a per-Staff manual reset in Settings. Global lock is independent and overrides remaining quota. Only committed successful changes count, including one atomic form/image save; privileged actions and failed requests do not count. Audit lock/unlock, limit changes and resets. Test rollover, concurrency, failures, direct API bypass, reset/unlimited and privileged exemptions. Implementation of the supplied six-change scope is authorized; no further approval gate is pending before code/testing/review PR.
+
+### Six-change batch (D274)
+
+1. **Resolved (D275):** configurable per-Staff daily quota, automatic Tehran-midnight reset plus per-Staff manual reset, and independent global lock. Default N remains the configured 30/day; unlimited is explicit. No implementation questions remain for this batch.
+
+The other supplied requirements are recorded in D274. Browser compression targets 1080px longest side with preserved aspect ratio and WebP quality 0.8/JPEG fallback; retain the original only when compression is unavailable/unsuccessful and it passes the unchanged server-limit contract. No upload occurs on selection, cancellation or replacement. Purchase-price concealment must be enforced server-side across all surfaces, including shared Bale messages, not just visually hidden. Existing Code/Supplier/dollar confidentiality and backup write guards remain authoritative.
 
 D271 supplies the complete Products mobile design and review-only delivery scope. Header changes apply to the Products route; Profile remains in the drawer and desktop header. Existing role permissions remain authoritative: four core tabs for authorized privileged accounts, two authorized tabs for Staff. Native recent/name sorting and secure-context/unsupported-browser voice behavior remain intact. No additional implementation questions are needed.
 
@@ -1224,6 +1246,12 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D271 | Owner final-reference request (2026-12-29): implement the supplied mobile Products empty-state mockup on a new branch/PR without merge or production deployment. On Products mobile only, remove the direct Profile control while keeping drawer/desktop access; center the bold title between matching rounded-square Menu/theme buttons with 44px targets. Integrate the microphone/divider into a magnifier search control with exact «جستجو», followed by compact native Sort, Excel and Refresh squares in one non-overflowing row. Preserve recent/name URL/query/cache/paging behavior, voice, export and server-side private-field filtering. Remove the visible sort/«آخرین تغییرات» caption and retain only the info/cream «قیمت‌ها به تومان است.» notice. Center the rounded white/appropriate-dark empty card with amber package tile and bold exact empty message, without an inner add action; keep one compact pill FAB above the existing permission-filtered four-core-tab navigation. Preserve Staff restrictions, keyboard/focus, touch/safe areas and desktop behavior. Verify 320/390px light/dark and provide four screenshots; require all CI gates before review. No API/business/schema change is needed; add combined API sort/search/export privacy coverage. D269–D270 production history is reserved in the separate PR #36 handoff and must be retained during integration. |
 
+| D274 | Owner requested six changes in a new branch/review PR, without merge/deployment: only name required (including nullable retail with non-destructive migration and graceful missing-price display/export/history); Admin/Super Admin persisted hide_purchase_price_from_staff setting with server-enforced purchase/date read/write/search/history/export/Bale confidentiality and unchanged privileged access; compact rounded product-list image/placeholder; browser camera/gallery resize/compression with metadata removal, preparation/upload feedback, fallback and cancel/replace safety while preserving Pillow/WebP/1080/5MB validation; DB-managed public catalog contacts/title/description with defaults and validated clickable links; and Admin/Super Admin Staff lock/configurable successful-operation quota/reset/unlimited with atomic counting and privileged exemption. Preserve all existing security, accessibility, production data/settings/secrets and manual-check holds. Require backend/frontend/E2E/accessibility/migration tests, updated 320/390px light/dark screenshots and green CI. Existing 30/day quota conflicts with an unspecified new period/scope, so §14 asks per-account-until-reset versus daily versus shared; no missing policy is assumed. D272–D273 remain reserved in separate draft PR #36 and must be retained during integration. |
+
+| D275 | Owner resolved quota semantics: independent per-Staff daily N/default30 or unlimited, reliable lazy Asia/Tehran midnight reset, Admin/Super Admin per-account reset restoring today's entire quota, independent global lock overriding quota, backend 403/423 Persian rejection, read-only/remaining-budget frontend state and security audit for policy changes/resets. Preserve successful-transaction-only accounting and privileged exemptions. Tests must cover Tehran rollover/manual reset/exhaustion/unlimited/lock/API bypass and concurrency. The complete D274 six-change implementation is now authorized on its review branch; no merge/production access/deployment. |
+
+| D276 | Implemented D274/D275 on feat/product-settings-staff-controls from main b58e5ad. Migration 0011_staff_controls only relaxes retail nullability and adds per-user usage_date/change_count, backfilling today's existing Staff events without changing historical events, products, image paths, settings, passwords or sessions. It refuses lossy downgrade. Atomic advisory/row locks serialize Staff claims/resets and global policy changes; failures roll back counters and product data. Server-side current-field policy covers auth/list/detail/write/search/Excel/history/dashboard; shared Bale uses purchase-free queued variants and suppresses unsafe legacy edits. Public contacts use a validated allowlist/default fallback. Client pixel compression uses 1080px/WebP0.8/JPEG fallback with stale-selection cancellation, and list thumbnails remain 36px. Local gates pass 193 backend/154 frontend tests; full browser/CI verification and screenshots gate delivery. No production access/migration, merge or deployment. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1248,7 +1276,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** review the D271 Products-reference PR and latest CI; await owner approval before any merge or deployment. PR #39 (`9d48d2a`) is the application baseline per separate draft PR #36. Keep all manual/phone/provider checks and protection holds; do not merge unrelated draft docs or alter production data/secrets.
+**Current next step:** complete full browser/CI verification and deliver the implemented D274–D276 six-change review PR on `feat/product-settings-staff-controls` from main `b58e5ad`. Preserve the PR #40 reference layout and D272–D273 handoff in separate draft PR #36. Run all required gates and provide screenshots/a new review PR; do not merge, deploy, access production or alter production data/secrets.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

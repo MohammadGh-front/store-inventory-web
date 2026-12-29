@@ -27,7 +27,9 @@ from app.core.backup_policy import S3_ALERT_ACTIVE, S3_ALERT_DELIVERED, S3_ALERT
 from app.core.config import Settings
 from app.core.crypto import decrypt, encrypt
 from app.core.prices import display_price
+from app.core.product_access import HIDE_PURCHASE
 from app.core.security import now_utc
+from app.core.staff_limits import policy_lock
 from app.models import BaleOutbox, Product, User
 
 logger = logging.getLogger(__name__)
@@ -162,13 +164,23 @@ async def enqueue_product_event(
     configured, _, _ = await _is_configured(session, settings)
     if not configured:
         return
-    message = _product_message(event_type, actor, product, changes or [])
+    public_changes = [
+        change
+        for change in (changes or [])
+        if change[0] not in {"purchase_price", "purchase_price_date"}
+    ]
+    public_message = _product_message(event_type, actor, product, public_changes)
+    message = (
+        public_message
+        if await get_flag(session, HIDE_PURCHASE)
+        else _product_message(event_type, actor, product, changes or [])
+    )
     if message is None:
         return
     session.add(
         BaleOutbox(
             event_type=event_type,
-            payload={"text": message},
+            payload={"text": message, "public_text": public_message},
             priority=_PRIORITY_NORMAL,
             status="pending",
         )
@@ -245,8 +257,20 @@ async def _run_outbox_tick_locked(session: AsyncSession, settings: Settings) -> 
         if claimed is None:
             continue
         await session.commit()
+        message = row.payload["text"]
+        if row.event_type.startswith("product_"):
+            await policy_lock(session)
+        if row.event_type.startswith("product_") and await get_flag(session, HIDE_PURCHASE):
+            # Legacy queued edits have no trustworthy structured redaction; never replay them.
+            message = (
+                row.payload.get("public_text") if row.event_type == "product_updated" else message
+            )
+            if not message:
+                row.status = "ignored"
+                await session.commit()
+                continue
         try:
-            await _send(token, chat_id, f"{row.payload['text']}\n[شناسه: {_short_id(row.id)}]")
+            await _send(token, chat_id, f"{message}\n[شناسه: {_short_id(row.id)}]")
         except httpx.HTTPError:
             logger.warning("Bale delivery failed for outbox row %s", row.id)
             row.retry_count += 1

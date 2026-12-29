@@ -4,6 +4,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
     ACCESS_COOKIE,
@@ -15,7 +16,8 @@ from app.api.deps import (
 )
 from app.core.accounts import find_user, record_event, revoke_sessions, start_session
 from app.core.config import Settings
-from app.core.policy import PERMISSIONS, Role, hidden_fields
+from app.core.policy import PERMISSIONS, Role
+from app.core.product_access import product_hidden
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -52,14 +54,14 @@ class UserOut(BaseModel):
     hidden_fields: list[str]
 
 
-def _user_out(user: User) -> UserOut:
+async def _user_out(user: User, session: AsyncSession) -> UserOut:
     return UserOut(
         username=user.username,
         display_name=user.display_name,
         role=user.role,
         must_change_password=user.must_change_password,
         permissions=sorted(PERMISSIONS[Role(user.role)]),
-        hidden_fields=sorted(hidden_fields(Role(user.role))),
+        hidden_fields=sorted(await product_hidden(session, Role(user.role))),
     )
 
 
@@ -160,7 +162,7 @@ async def login(
     user.locked_until = None
     device, refresh_token = await start_session(session, user, settings)
     record_event(session, "login_success", user=user, source=source)
-    result = _user_out(user)
+    result = await _user_out(user, session)
     access_token = create_access_token(user.id, device.id, settings)
     await session.commit()
     _set_cookies(
@@ -192,7 +194,7 @@ async def refresh(
         raise api_error(status.HTTP_401_UNAUTHORIZED, "not_authenticated")
     device.last_used_at = now
     device.expires_at = now + timedelta(days=settings.refresh_token_days)
-    result = _user_out(user)
+    result = await _user_out(user, session)
     access_token = create_access_token(user.id, device.id, settings)
     await session.commit()
     # ponytail: the refresh token is not rotated, so two tabs refreshing at once cannot
@@ -223,8 +225,8 @@ async def logout(
 
 
 @router.get("/me")
-async def me(auth: AuthDep) -> UserOut:
-    return _user_out(auth.user)
+async def me(auth: AuthDep, session: SessionDep) -> UserOut:
+    return await _user_out(auth.user, session)
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)

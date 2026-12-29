@@ -50,7 +50,7 @@ function describe(entry: HistoryEntry): string {
 
 export function ProductDetailPage() {
   const id = Number(useParams().id)
-  const { can, sees } = useAuth()
+  const { can, sees, writeBlocked } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const notice = (useLocation().state as { notice?: string } | null)?.notice
@@ -91,13 +91,14 @@ export function ProductDetailPage() {
       // Someone else already deleted it: the outcome the user wanted.
       if (errorDetail(error).code !== 'product_not_found') {
         setDeleteFailed(
-          errorDetail(error).code === 'staff_daily_limit'
+          ['staff_daily_limit', 'staff_editing_locked'].includes(errorDetail(error).code)
             ? (errorDetail(error).message ??
                 'سقف تغییرات روزانه محصولات تکمیل شده است. فردا دوباره تلاش کنید.')
             : errorDetail(error).code === 'backup_in_progress'
               ? BACKUP_IN_PROGRESS_MESSAGE
               : 'حذف انجام نشد. دوباره تلاش کنید.',
         )
+        void queryClient.invalidateQueries({ queryKey: ['staff-access'] })
         setDeleting(false)
         return
       }
@@ -107,6 +108,7 @@ export function ProductDetailPage() {
     queryClient.removeQueries({ queryKey: [...PRODUCTS_KEY, 'detail', product.id] })
     queryClient.removeQueries({ queryKey: [...PRODUCTS_KEY, 'history', product.id] })
     void queryClient.invalidateQueries({ queryKey: [...PRODUCTS_KEY, 'list'] })
+    void queryClient.invalidateQueries({ queryKey: ['staff-access'] })
   }
 
   return (
@@ -178,7 +180,7 @@ export function ProductDetailPage() {
                 </dd>
               </div>
             ) : null}
-            {PRICES.map((price) => (
+            {PRICES.filter((price) => sees(`${price}_price`)).map((price) => (
               <div key={price} className="flex items-center justify-between gap-4 px-5 py-4">
                 <dt className="shrink-0 text-sm text-slate-600 dark:text-text-dark">
                   {priceLabels[price]}
@@ -199,7 +201,14 @@ export function ProductDetailPage() {
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
             {can('product:write') ? (
-              <Link to={`/products/${product.id}/edit`} className="primary-button sm:w-auto">
+              <Link
+                to={`/products/${product.id}/edit`}
+                aria-disabled={writeBlocked}
+                onClick={(event) => {
+                  if (writeBlocked) event.preventDefault()
+                }}
+                className="primary-button sm:w-auto"
+              >
                 <Pencil size={20} aria-hidden="true" />
                 ویرایش
               </Link>
@@ -207,6 +216,7 @@ export function ProductDetailPage() {
             {can('product:delete') && !confirming ? (
               <button
                 type="button"
+                disabled={writeBlocked}
                 onClick={() => setConfirming(true)}
                 className="secondary-button sm:w-auto"
               >
@@ -221,7 +231,7 @@ export function ProductDetailPage() {
               <div className="mt-3 flex gap-3">
                 <button
                   type="button"
-                  disabled={deleting}
+                  disabled={deleting || writeBlocked}
                   onClick={() => void remove()}
                   className="focus-ring min-h-11 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-60"
                 >
@@ -264,6 +274,7 @@ export function ProductDetailPage() {
               {history.data
                 .filter(
                   (entry) =>
+                    (!entry.field || sees(entry.field)) &&
                     !['retail_price_date', 'wholesale_price_date'].includes(entry.field ?? ''),
                 )
                 .map((entry) => (

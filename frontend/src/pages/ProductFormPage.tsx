@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Camera, ImageOff, X } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Camera, ImageOff, LoaderCircle, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { BACKUP_IN_PROGRESS_MESSAGE, errorDetail } from '../api'
 import { useAuth } from '../auth-context'
 import { DateField } from '../components/DateField'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { todayJalali } from '../jalali'
+import { prepareImage } from '../image-compression'
+import { staffNotice } from '../staff-access'
 import { incompleteProductsPath } from '../navigation'
 import {
   PRICES,
@@ -95,7 +97,7 @@ interface ProductFormProps {
 }
 
 function ProductForm({ initial, onReload }: ProductFormProps) {
-  const { sees } = useAuth()
+  const { sees, writeBlocked, staffAccess, state } = useAuth()
   const navigate = useNavigate()
   const fromIncomplete = useCameFromIncomplete()
   const incompleteReturnPath = useIncompleteReturnPath()
@@ -147,8 +149,23 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
       : today
   }
 
-  function chooseImage(chosen: File | undefined) {
+  const [preparing, setPreparing] = useState(false)
+  const imageGeneration = useRef(0)
+  useEffect(
+    () => () => {
+      imageGeneration.current++
+    },
+    [],
+  )
+
+  async function chooseImage(chosen: File | undefined) {
     if (!chosen) return
+    const generation = ++imageGeneration.current
+    setPreparing(true)
+    const prepared = await prepareImage(chosen)
+    if (generation !== imageGeneration.current) return
+    setPreparing(false)
+    chosen = prepared
     if (chosen.size > MAX_IMAGE_BYTES) {
       setErrors((current) => ({ ...current, image: 'حجم تصویر بیش از ۵ مگابایت است.' }))
       return
@@ -167,10 +184,10 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
   }
 
   async function save(confirmDuplicate: boolean) {
+    if (preparing || writeBlocked) return
     const trimmedName = name.trim()
     const found: Record<string, string> = {}
     if (!trimmedName) found.name = 'نام محصول را وارد کنید.'
-    if (!prices.retail.amount.trim()) found.retail_price = 'قیمت تک را وارد کنید.'
     setErrors(found)
     setProblem(null)
     if (Object.keys(found).length > 0) return
@@ -187,6 +204,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
       changes.dollar_price = dollarPrice.trim() || null
     }
     for (const price of PRICES) {
+      if (!sees(`${price}_price`)) continue
       const amount = toAmount(prices[price].amount)
       const current = product?.[`${price}_price`]
       if (amount !== (current == null ? null : String(current))) changes[`${price}_price`] = amount
@@ -213,10 +231,11 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
       else
         setErrors({
           form:
-            errorCode === 'staff_daily_limit' && message
+            ['staff_daily_limit', 'staff_editing_locked'].includes(errorCode) && message
               ? message
               : (saveErrors[errorCode] ?? 'ذخیره انجام نشد. دوباره تلاش کنید.'),
         })
+      void queryClient.invalidateQueries({ queryKey: ['staff-access'] })
       setBusy(false)
       return
     }
@@ -230,14 +249,16 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
       else if (!atomic && imageRemoved && product?.image) await removeImage(saved.id)
     } catch (error) {
       const detail = errorDetail(error)
-      if (detail.code === 'staff_daily_limit') {
+      if (['staff_daily_limit', 'staff_editing_locked'].includes(detail.code)) {
         setErrors({ form: detail.message ?? saveErrors.staff_daily_limit! })
+        void queryClient.invalidateQueries({ queryKey: ['staff-access'] })
         setBusy(false)
         return
       }
       imageFailed = true
       imageBusy = errorDetail(error).code === 'backup_in_progress'
     }
+    await queryClient.invalidateQueries({ queryKey: ['staff-access'] })
     await queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY })
     // A failed image is reported on the product's own page, so go there in that case.
     navigate(fromIncomplete && !imageFailed ? incompleteReturnPath : `/products/${saved.id}`, {
@@ -262,7 +283,15 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
-      <div className="mx-auto w-full max-w-xl flex-1 space-y-5 px-4 py-6">
+      {state.status === 'authenticated' && state.user.role === 'staff' ? (
+        <p role="status" className="mx-auto w-full max-w-xl px-4 pt-3 text-sm">
+          {staffNotice(staffAccess)}
+        </p>
+      ) : null}
+      <fieldset
+        disabled={busy || writeBlocked}
+        className="mx-auto w-full min-w-0 max-w-xl flex-1 space-y-5 px-4 py-6"
+      >
         <div>
           <label htmlFor="name" className="field-label">
             نام محصول
@@ -308,19 +337,21 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
           </div>
         ) : null}
 
-        <div>
-          <label htmlFor="purchase_price_date" className="field-label">
-            تاریخ
-          </label>
-          <DateField
-            id="purchase_price_date"
-            value={dateOfPurchase() || today}
-            onChange={(date) => {
-              setPurchaseDate(date)
-              setDateTouched(true)
-            }}
-          />
-        </div>
+        {sees('purchase_price_date') ? (
+          <div>
+            <label htmlFor="purchase_price_date" className="field-label">
+              تاریخ
+            </label>
+            <DateField
+              id="purchase_price_date"
+              value={dateOfPurchase() || today}
+              onChange={(date) => {
+                setPurchaseDate(date)
+                setDateTouched(true)
+              }}
+            />
+          </div>
+        ) : null}
         {sees('dollar_price') ? (
           <div>
             <label htmlFor="dollar_price" className="field-label">
@@ -336,7 +367,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
           </div>
         ) : null}
 
-        {PRICES.map((price) => (
+        {PRICES.filter((price) => sees(`${price}_price`)).map((price) => (
           <fieldset key={price} className="space-y-3">
             <legend className="sr-only">{priceLabels[price]}</legend>
             <div>
@@ -346,7 +377,6 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
               <input
                 id={`${price}_price`}
                 type="text"
-                required={price === 'retail'}
                 value={prices[price].amount}
                 onChange={(event) => setPrice(price, { amount: event.target.value })}
                 className="field-input"
@@ -410,6 +440,8 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
                 <button
                   type="button"
                   onClick={() => {
+                    imageGeneration.current++
+                    setPreparing(false)
                     setFile(null)
                     setImageRemoved(true)
                   }}
@@ -420,6 +452,26 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
               ) : null}
             </div>
           </div>
+          {preparing ? (
+            <p role="status" className="mt-2 flex items-center gap-2 text-sm">
+              <LoaderCircle
+                size={16}
+                aria-hidden="true"
+                className="animate-spin motion-reduce:animate-none"
+              />
+              در حال آماده‌سازی و فشرده‌سازی تصویر...
+            </p>
+          ) : null}
+          {busy && file ? (
+            <p role="status" className="mt-2 flex items-center gap-2 text-sm">
+              <LoaderCircle
+                size={16}
+                aria-hidden="true"
+                className="animate-spin motion-reduce:animate-none"
+              />
+              در حال بارگذاری تصویر…
+            </p>
+          ) : null}
           {fieldError('image')}
         </div>
 
@@ -434,7 +486,7 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
             <div className="mt-3 flex flex-wrap gap-3">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || preparing || writeBlocked}
                 onClick={() => void save(true)}
                 className="focus-ring min-h-11 rounded-xl border border-current px-4 text-sm font-bold"
               >
@@ -468,10 +520,14 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
             </button>
           </div>
         ) : null}
-      </div>
+      </fieldset>
 
       <div className="sticky bottom-0 border-t border-slate-200 bg-surface-light px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 dark:border-text-dark/15 dark:bg-charcoal">
-        <button type="submit" disabled={busy} className="primary-button mx-auto max-w-xl">
+        <button
+          type="submit"
+          disabled={busy || preparing || writeBlocked}
+          className="primary-button mx-auto max-w-xl"
+        >
           {busy ? 'در حال ذخیره…' : 'ذخیره'}
         </button>
       </div>

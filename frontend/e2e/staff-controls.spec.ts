@@ -72,7 +72,11 @@ for (const width of [320, 390])
             return Reflect.apply(append, this, args)
           }
         })
+        const sessionCheck = page.waitForResponse((response) =>
+          response.url().endsWith('/api/auth/me'),
+        )
         await page.goto('/products/new')
+        expect((await sessionCheck).status()).toBe(200)
         await theme(page, dark)
         await page.getByLabel('نام محصول', { exact: true }).fill('دکمه تصویردار')
         await expect(page.getByLabel('قیمت تک', { exact: true })).not.toHaveAttribute('required')
@@ -137,7 +141,7 @@ for (const width of [320, 390])
             Math.max(img.naturalWidth, img.naturalHeight),
           ),
         ).toBeLessThanOrEqual(1080)
-        await page.goto('/products')
+        await page.getByRole('link', { name: 'فهرست محصولات', exact: true }).click()
         await expect(page.getByText(product.name, { exact: true })).toBeVisible()
         const row = page.getByText(product.name, { exact: true }).locator('xpath=ancestor::li')
         await expect(row.locator('img')).toHaveAttribute('width', '36')
@@ -150,7 +154,10 @@ for (const width of [320, 390])
           ).violations,
         ).toEqual([])
         await capture(page, testInfo.outputPath('products.png'))
-        await page.goto('/settings')
+        await page
+          .getByRole('navigation', { name: 'ناوبری پایین' })
+          .getByRole('link', { name: 'تنظیمات', exact: true })
+          .click()
         await page.getByLabel('نشانی فروشگاه', { exact: true }).fill('نشانی آزمایشی فروشگاه')
         await page.getByRole('button', { name: 'ذخیره اطلاعات تماس', exact: true }).click()
         await expect(page.getByText('اطلاعات تماس ذخیره شد.')).toBeVisible()

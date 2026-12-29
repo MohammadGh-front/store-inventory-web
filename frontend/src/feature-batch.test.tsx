@@ -63,7 +63,7 @@ describe('free-text prices and Staff budget feedback', () => {
     const message = 'سقف ۲ تغییر روزانه محصولات تکمیل شده است.'
     serve({
       'GET /auth/me': ok(staff),
-      'POST /products': { status: 429, data: { detail: { code: 'staff_daily_limit', message } } },
+      'POST /products': { status: 403, data: { detail: { code: 'staff_daily_limit', message } } },
     })
     renderApp('/products/new')
     fireEvent.change(await screen.findByLabelText('نام محصول'), { target: { value: 'نام جدید' } })
@@ -95,6 +95,7 @@ describe('free-text prices and Staff budget feedback', () => {
     fireEvent.change(screen.getByLabelText('انتخاب تصویر'), {
       target: { files: [new File(['image'], 'photo.png', { type: 'image/png' })] },
     })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ذخیره' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
     await screen.findByRole('heading', { name: product.name })
     expect(payload).toEqual({

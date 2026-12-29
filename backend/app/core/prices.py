@@ -11,7 +11,9 @@ def numeric_price(value: str | int) -> str | None:
     return None
 
 
-def display_price(value: str | int) -> str:
+def display_price(value: str | int | None) -> str:
+    if value is None:
+        return "—"
     number = numeric_price(value)
     if number is None:
         return str(value)

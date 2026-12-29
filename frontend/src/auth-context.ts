@@ -19,6 +19,8 @@ export type AuthState =
   | { status: 'authenticated'; user: User }
 
 export interface AuthValue {
+  staffAccess?: StaffAccess
+  writeBlocked?: boolean
   state: AuthState
   retrySession: () => void
   login: (username: string, password: string) => Promise<void>
@@ -28,6 +30,14 @@ export interface AuthValue {
   can: (permission?: string) => boolean
   /** True when the signed-in user may see and edit a product field. */
   sees: (field: string) => boolean
+}
+
+export interface StaffAccess {
+  locked: boolean
+  limit: number | null
+  used: number
+  remaining: number | null
+  hidden_fields: string[]
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)

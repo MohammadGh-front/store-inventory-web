@@ -35,6 +35,16 @@ for (const width of [320, 390]) {
                 hidden_fields: privileged ? [] : ['code', 'supplier', 'dollar_price'],
               },
             })
+          } else if (url.pathname === '/api/products/access') {
+            await route.fulfill({
+              json: {
+                locked: false,
+                limit: 30,
+                used: 0,
+                remaining: 30,
+                hidden_fields: privileged ? [] : ['code', 'supplier', 'dollar_price'],
+              },
+            })
           } else if (url.pathname === '/api/products') {
             requests.push(url.search)
             await route.fulfill({ json: { items: [], next_cursor: null } })

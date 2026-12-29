@@ -21,6 +21,7 @@ from app.api.deps import SessionDep, SettingsDep, api_error, require
 from app.core import bale, jalali
 from app.core.app_settings import CATALOG_ENABLED, get_flag
 from app.core.backup_locks import BackupBusyError, guard_product_write, image_mutation
+from app.core.catalog_contacts import read_contacts
 from app.core.config import Settings
 from app.core.export import build_workbook
 from app.core.images import (
@@ -40,8 +41,9 @@ from app.core.policy import (
     strip_hidden,
 )
 from app.core.prices import numeric_price
+from app.core.product_access import product_hidden
 from app.core.security import now_utc
-from app.core.staff_limits import claim_change
+from app.core.staff_limits import access, claim_change
 from app.core.text import normalize_name
 from app.models import Product, ProductHistory, User
 
@@ -81,9 +83,13 @@ async def _allow_write(session: AsyncSession) -> None:
         raise api_error(503, "backup_in_progress", retry_after_seconds=30) from None
 
 
-def _xlsx_response(products: list[Product], role: Role) -> Response:
+def _xlsx_response(
+    products: list[Product], role: Role, hidden: frozenset[str] | None = None
+) -> Response:
     """The filename carries no role-specific data; the client names the download itself."""
-    return Response(content=build_workbook(products, role), media_type=_XLSX_MEDIA_TYPE)
+    return Response(
+        content=build_workbook(products, role, hidden=hidden), media_type=_XLSX_MEDIA_TYPE
+    )
 
 
 class ProductFields(BaseModel):
@@ -125,7 +131,6 @@ class ProductFields(BaseModel):
 
 class ProductCreate(ProductFields):
     name: str = Field(min_length=1, max_length=200)
-    retail_price: str = Field(min_length=1)
 
 
 class ProductUpdate(ProductFields):
@@ -144,7 +149,9 @@ def _jalali(value: date | None) -> str | None:
     return None if value is None else jalali.to_jalali(value)
 
 
-def product_out(product: Product, role: Role, *, detail: bool = True) -> dict[str, Any]:
+def product_out(
+    product: Product, role: Role, *, detail: bool = True, hidden: frozenset[str] | None = None
+) -> dict[str, Any]:
     """Serialize a product for `role`; hidden fields are omitted, not nulled."""
     return strip_hidden(
         role,
@@ -163,6 +170,7 @@ def product_out(product: Product, role: Role, *, detail: bool = True) -> dict[st
             "created_at": product.created_at.isoformat(),
             "updated_at": product.updated_at.isoformat(),
         },
+        hidden=hidden,
     )
 
 
@@ -206,7 +214,7 @@ async def _apply(
     """
     sent = body.model_fields_set - {"version", "confirm_duplicate_name"}
     try:
-        reject_hidden_writes(role, sent)
+        reject_hidden_writes(role, sent, hidden=await product_hidden(session, role))
     except HiddenFieldWriteError as error:
         raise api_error(
             status.HTTP_403_FORBIDDEN, "hidden_field_write", fields=error.fields
@@ -230,8 +238,6 @@ async def _apply(
         current = getattr(product, amount_field)
         amount = getattr(body, amount_field) if amount_field in sent else current
         if price != "purchase":
-            if price == "retail" and amount is None:
-                raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "retail_price_required")
             values[amount_field] = amount
             continue
         given = getattr(body, date_field) if date_field in sent else None
@@ -321,7 +327,9 @@ def _numeric_match(column: ColumnElement[str], number: str) -> ColumnElement[boo
     return and_(numeric.op("~")("^[0-9]+$"), canonical == (number.lstrip("0") or "0"))
 
 
-def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
+def _search_conditions(
+    query: str, role: Role, hidden: frozenset[str] | None = None
+) -> list[ColumnElement[bool]]:
     """One condition per word of `query`; a product must satisfy all of them (D21).
 
     A word matches anywhere inside the name, ignoring spaces, so «کم‌چرب» and «کم چرب»
@@ -329,7 +337,7 @@ def _search_conditions(query: str, role: Role) -> list[ColumnElement[bool]]:
     Fields the role cannot see are never searched (D18), so a search cannot be used
     to probe Code or Supplier.
     """
-    hidden = hidden_fields(role)
+    hidden = hidden_fields(role) | (hidden or frozenset())
     if "\x00" in query:
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_text")
     words = normalize_name(query).split()
@@ -401,8 +409,9 @@ async def _page(
         )
     products = (await session.scalars(statement.limit(limit + 1))).all()
     page = products[:limit]
+    hidden = await product_hidden(session, role)
     return {
-        "items": [product_out(product, role, detail=False) for product in page],
+        "items": [product_out(product, role, detail=False, hidden=hidden) for product in page],
         "next_cursor": (
             (
                 f"{page[-1].id}|{page[-1].name_normalized}"
@@ -430,8 +439,20 @@ async def list_products(
     if q:
         # ponytail: unindexed substring scan, fine for a single store's catalog.
         # Add a pg_trgm index on the folded name if the product count reaches tens of thousands.
-        statement = statement.where(*_search_conditions(q, role))
+        statement = statement.where(
+            *_search_conditions(q, role, await product_hidden(session, role))
+        )
     return await _page(session, statement, role, cursor, limit, sort)
+
+
+@router.get("/products/access")
+async def product_access(
+    user: Reader, session: SessionDep, settings: SettingsDep
+) -> dict[str, Any]:
+    return {
+        **await access(session, user, settings),
+        "hidden_fields": sorted(await product_hidden(session, Role(user.role))),
+    }
 
 
 # Declared before `/products/{product_id}`, which would otherwise take the word as an id.
@@ -445,9 +466,11 @@ async def export_products(
     role = Role(user.role)
     statement = select(Product).order_by(Product.updated_at.desc(), Product.id.desc())
     if q:
-        statement = statement.where(*_search_conditions(q, role))
+        statement = statement.where(
+            *_search_conditions(q, role, await product_hidden(session, role))
+        )
     products = list(await session.scalars(statement))
-    return _xlsx_response(products, role)
+    return _xlsx_response(products, role, await product_hidden(session, role))
 
 
 # Declared before `/products/{product_id}`, which would otherwise take the word as an id.
@@ -523,6 +546,7 @@ async def public_products(
 
     return {
         "items": [item(product) for product in page],
+        "contacts": await read_contacts(session),
         "next_cursor": (
             f"{page[-1].id}|{page[-1].name_normalized}" if len(products) > limit else None
         ),
@@ -550,14 +574,20 @@ async def create_product(
     body: ProductCreate, user: Writer, session: SessionDep, settings: SettingsDep
 ) -> dict[str, Any]:
     product = await _create_record(body, user, session, settings)
-    result = product_out(product, Role(user.role))
+    result = product_out(
+        product, Role(user.role), hidden=await product_hidden(session, Role(user.role))
+    )
     await session.commit()
     return result
 
 
 @router.get("/products/{product_id}")
 async def get_product(product_id: int, user: Reader, session: SessionDep) -> dict[str, Any]:
-    return product_out(await _get_product(session, product_id), Role(user.role))
+    return product_out(
+        await _get_product(session, product_id),
+        Role(user.role),
+        hidden=await product_hidden(session, Role(user.role)),
+    )
 
 
 async def _update_record(
@@ -590,7 +620,9 @@ async def update_product(
     product_id: int, body: ProductUpdate, user: Writer, session: SessionDep, settings: SettingsDep
 ) -> dict[str, Any]:
     product = await _update_record(product_id, body, user, session, settings)
-    result = product_out(product, Role(user.role))
+    result = product_out(
+        product, Role(user.role), hidden=await product_hidden(session, Role(user.role))
+    )
     await session.commit()
     return result
 
@@ -660,7 +692,9 @@ async def save_with_image(
             )
         elif command.remove_image and previous:
             await _set_image(session, settings, product, user, None, media_dir, commit=False)
-        result = product_out(product, Role(user.role))
+        result = product_out(
+            product, Role(user.role), hidden=await product_hidden(session, Role(user.role))
+        )
         commit_started = True
         await session.commit()
     except BaseException:
@@ -748,7 +782,9 @@ async def upload_image(
     await session.commit()
     if previous:
         await _cleanup_previous_image(previous, media_dir)
-    return product_out(product, Role(user.role))
+    return product_out(
+        product, Role(user.role), hidden=await product_hidden(session, Role(user.role))
+    )
 
 
 @router.delete("/products/{product_id}/image")
@@ -766,7 +802,9 @@ async def delete_image(
         await _set_image(session, settings, product, user, None, Path(settings.media_dir))
     else:
         await session.commit()
-    return product_out(product, Role(user.role))
+    return product_out(
+        product, Role(user.role), hidden=await product_hidden(session, Role(user.role))
+    )
 
 
 @router.get("/products/{product_id}/history")
@@ -783,7 +821,7 @@ async def product_history(
         # ponytail: newest 200 entries, no paging. Add a cursor if a product outgrows it.
         .limit(_HISTORY_LIMIT)
     )
-    hidden = sorted(hidden_fields(Role(user.role)) | _LEGACY_DATES)
+    hidden = sorted(await product_hidden(session, Role(user.role)) | _LEGACY_DATES)
     if hidden:
         statement = statement.where(
             or_(ProductHistory.field.is_(None), ProductHistory.field.not_in(hidden))

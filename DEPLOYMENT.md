@@ -7,7 +7,60 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Current production release: PR #40 (D271–D273)
+## Merged on main, NOT deployed: PR #41 (D278–D279)
+
+PR #41 was marked ready and squash-merged as
+`61e9764e91c55b9fe315e482f5b62c408712590c`, after confirming its latest head
+`5cf0900d83fc0cf092a4cb7a1ed28571f2c67faa` had green Backend, Frontend, and
+E2E/Accessibility [CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52522871729)
+(193/154/159 tests). Local main is updated, the feature branch is deleted, and the
+merged tree is byte-for-byte identical to the tested PR tree.
+
+| Target | Status |
+| --- | --- |
+| Repository main | `61e9764e91c55b9fe315e482f5b62c408712590c` (PR #41) |
+| Last recorded production release | PR #40, `b58e5ad14381e6845dfc6f1a48baa110a9b4fe4a` |
+| Last verified production schema | `0010_super_admin` (prior D273 release report) |
+| Production migration `0011_staff_controls` | **UNAPPLIED / pending separate rollout approval** |
+
+**Merge-only boundary:** production was not contacted or modified in this task.
+No SSH, HTTP health probe, migration, container operation, backup operation,
+environment/key, inventory/history/media/session or settings change occurred.
+The production facts above are the retained deployment record, not a new server
+inspection. The owner explicitly forbids touching the server until a separately
+approved deployment. Do not run any server commands in this document now; the
+runbook describes future authorized operations only. Keep all existing protected
+snapshots/environment copies and manual checks held/open. Documentation PR #36
+remains separate, draft and unmerged; do not redeploy a docs-only revision.
+
+## PR #41 implementation reference (merged only; not deployed)
+
+The code is merged on main; this does not authorize or perform a production deployment. The existing release/safety-backup history is
+retained separately in draft [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36).
+Older rollout sections below are historical, not instructions to redeploy them.
+
+Future approved rollout requires the existing fresh protected encrypted snapshot
+and environment/key/data/media/settings/session-preservation protocol, using all
+three production Compose files. Apply `alembic upgrade head` only after that
+separate approval: new head `0011_staff_controls` makes retail nullable and adds
+per-Staff daily counters, preserving today's usage from existing event records.
+It does not replace settings, accounts/passwords, sessions, media or encryption
+keys. Downgrade refuses NULL retail values or spent daily counters rather than
+silently discarding data. New operational settings use DB defaults: purchase
+visible to Staff, Staff unlocked, existing configured daily limit (normally 30),
+and the current catalog contacts. No new environment variable or key is needed.
+
+Admin/Super Admin Settings can change daily N/unlimited, independently lock Staff
+writes and reset one active Staff counter. Reset affects today only and is
+audited; midnight rollover uses Asia/Tehran in the mutation transaction. Privileged
+roles are exempt. Existing operations and backup access remain Developer-only.
+Shared notifications omit purchase details while hidden, including queued edits;
+legacy queued edits without a safe redacted variant are ignored under that policy.
+
+Keep actual-phone compression/camera/QR/voice, real sessions, Bale/S3 and recovery
+checks open. No production data was generated or modified for this feature's QA.
+
+## Last recorded production release: PR #40 (D271–D273)
 
 Owner-approved [PR #40](https://github.com/MohammadGh-front/store-inventory-web/pull/40)
 was marked ready after its latest green checks and squash-merged as

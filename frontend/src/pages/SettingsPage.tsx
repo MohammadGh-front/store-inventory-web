@@ -4,8 +4,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { encode } from 'uqr'
 import { api } from '../api'
+import {
+  StaffSettings,
+  ContactSettings,
+  type OperationalValues,
+} from '../components/OperationalSettings'
 
-interface AppSettings {
+interface AppSettings extends OperationalValues {
   catalog_enabled: boolean
   /** The address inside the QR code; null until the Developer sets `PUBLIC_APP_URL` (D169). */
   catalog_url: string | null
@@ -361,6 +366,8 @@ export function SettingsPage() {
         )}
 
         {settings ? <BaleSection settings={settings} queryClient={queryClient} /> : null}
+        {settings ? <StaffSettings settings={settings} /> : null}
+        {settings ? <ContactSettings contacts={settings.catalog_contacts} /> : null}
       </div>
     </section>
   )

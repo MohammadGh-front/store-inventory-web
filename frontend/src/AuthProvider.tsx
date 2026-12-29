@@ -1,7 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, errorDetail, setSessionLostHandler } from './api'
-import { AuthContext, type AuthState, type AuthValue, type User } from './auth-context'
+import {
+  AuthContext,
+  type AuthState,
+  type AuthValue,
+  type User,
+  type StaffAccess,
+} from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -95,5 +101,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [state, retrySession, login, logout, changePassword],
   )
 
-  return <AuthContext value={value}>{children}</AuthContext>
+  return state.status === 'authenticated' && state.user.role === 'staff' ? (
+    <StaffPolicy value={value} username={state.user.username}>
+      {children}
+    </StaffPolicy>
+  ) : (
+    <AuthContext value={value}>{children}</AuthContext>
+  )
+}
+
+/** Mount only for Staff: no policy cache survives logout or exists for Guests. */
+function StaffPolicy({
+  value,
+  username,
+  children,
+}: {
+  value: AuthValue
+  username: string
+  children: ReactNode
+}) {
+  const queryClient = useQueryClient()
+  const access = useQuery({
+    queryKey: ['staff-access', username],
+    queryFn: async () => (await api.get<StaffAccess>('/products/access')).data,
+    refetchInterval: 15000,
+    refetchOnWindowFocus: 'always',
+  })
+  const policyKey = access.data?.hidden_fields.join(',')
+  const previousPolicy = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (
+      policyKey !== undefined &&
+      previousPolicy.current !== undefined &&
+      policyKey !== previousPolicy.current
+    ) {
+      void queryClient.invalidateQueries({ queryKey: ['products'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    }
+    previousPolicy.current = policyKey
+  }, [policyKey, queryClient])
+  const hidden = access.isError ? undefined : access.data?.hidden_fields
+  return (
+    <AuthContext
+      value={{
+        ...value,
+        state: access.isPending ? { status: 'loading' } : value.state,
+        staffAccess: access.data,
+        writeBlocked:
+          !access.data || access.isError || access.data.locked || access.data.remaining === 0,
+        sees: (field) =>
+          !['code', 'supplier', 'dollar_price'].includes(field) &&
+          !(hidden ?? ['purchase_price', 'purchase_price_date']).includes(field),
+      }}
+    >
+      {children}
+    </AuthContext>
+  )
 }

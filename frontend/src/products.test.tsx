@@ -535,7 +535,7 @@ describe('افزودن محصول', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
     expect(screen.getByText('نام محصول را وارد کنید.')).toBeInTheDocument()
-    expect(screen.getByText('قیمت تک را وارد کنید.')).toBeInTheDocument()
+    expect(screen.getByLabelText('قیمت تک')).not.toBeRequired()
     expect(screen.getByLabelText('نام محصول')).toHaveAttribute('aria-invalid', 'true')
     expect(bodies).toEqual([])
 
@@ -690,11 +690,13 @@ describe('ویرایش محصول', () => {
 
     const huge = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' })
     fireEvent.change(input, { target: { files: [huge] } })
-    expect(screen.getByText('حجم تصویر بیش از ۵ مگابایت است.')).toBeInTheDocument()
+    expect(await screen.findByText('حجم تصویر بیش از ۵ مگابایت است.')).toBeInTheDocument()
 
     const photo = new File(['photo'], 'photo.jpg', { type: 'image/jpeg' })
     fireEvent.change(input, { target: { files: [photo] } })
-    expect(screen.queryByText('حجم تصویر بیش از ۵ مگابایت است.')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText('حجم تصویر بیش از ۵ مگابایت است.')).not.toBeInTheDocument(),
+    )
     expect(screen.getByRole('img', { name: 'تصویر محصول' })).toHaveAttribute('src', 'blob:preview')
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
 

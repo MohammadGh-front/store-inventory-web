@@ -7,7 +7,100 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Merged on main, NOT deployed: PR #41 (D278–D279)
+## Current production release: PR #41 (D280–D281)
+
+Exact merged main **61e9764e91c55b9fe315e482f5b62c408712590c** is deployed.
+[PR CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52522871729)
+and [merged-main CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52526816018)
+pass 193 backend, 154 frontend and 159 browser/accessibility tests. The owner's
+explicit D280 request superseded the preceding merge-only restriction for this
+rollout; no additional production action is implied.
+
+### Protected safety snapshot and exact-source activation
+
+- Protected snapshot: `/root/store-inventory-rollbacks/20261229T131935Z-pr41`.
+- Separate unchanged private key/environment copy: `/root/store-inventory-secrets/20261229T131935Z-pr41/production.env`.
+- Database/media encrypted archive SHA-256: `c768439745becafd5dfe2a9494f2f7a6f44ba53c5edba87a1785ba4047c8f2d1`.
+- All-existing-backups encrypted archive SHA-256: `355e0320426e15a0c63d5b3e8541768c6dd8f83b1381d9fe3cfdd7f9083b42e3`.
+- Exact main bundle SHA-256: `5b779415c720adbc747e2091e91972d6327bd37231c6b00e9857b4adf7320575`.
+- Image archive SHA-256: `4014f9d1bf48e80737668747c09d3ef2fe7b0639fad0c2f60bc66125fbbdb8ae`.
+
+Control was stopped first, active/blocked jobs excluded, helper stopped and backend
+gracefully drained. The standard runtime-directory/lock permissions were restored
+after systemd removed its RuntimeDirectory. Request and filesystem-presence locks
+guarded the encrypted snapshot. Both archives passed decryption, manifests and all
+file hashes before code/image activation. The unchanged environment file kept its
+inode, owner/group, mode0600 and content; no encryption/auth/provider key was
+regenerated. Every older safety hold and rollback image remains retained.
+
+Normal origin pull was attempted; private-origin access is still unavailable.
+The checksum-verified complete-main bundle was imported and fast-forwarded to the
+exact approved commit, with no GitHub credential/deploy key or global Docker mirror
+installed. Loaded image config, ordered layers, architecture and revision matched
+the local linux/amd64 build. All three production HTTPS/Developer Compose files
+were used, with no development override. Nginx stayed stopped during the migration
+and initial backend/control fingerprint check, then trusted public health was
+checked before removing only this release's owned maintenance marker.
+
+### Migration and preservation
+
+**Applied 0011_staff_controls; current = head = 0011_staff_controls.** It only
+relaxes retail nullability and creates daily Staff counters. The two new rows
+correctly retain **52** already-spent changes for the Tehran day; no counter reset
+or policy change was performed. All pre-existing table fingerprints match:
+
+| Preserved baseline | Count |
+| --- | ---: |
+| Products (active / soft-deleted) | 662 (638 / 24) |
+| Product history | 1258 |
+| Users/passwords / refresh sessions | 9 / 10 |
+| App settings / backup records | 5 / 16 |
+| Bale outbox / Staff change events | 36 / 116 |
+| Security events at freeze | 204 |
+| Media files / existing backup files | 86 / 33 |
+
+Only the intended Alembic version/new counter table differ from the old schema.
+Before/start/public-health comparisons preserve all other tables, every media and
+old-backup file, and both backend/control runtime-secret fingerprints. Later
+deliberate Guest denial probes append normal security audit entries, not inventory
+or account mutations. The unchanged helper is active; actual control UID10001
+reads status at the new commit with no maintenance/block. No helper reinstall,
+password/role change or session revocation occurred. Keep the fresh snapshot and
+every previous protected archive/environment copy until explicit owner stability
+confirmation; there is no automatic rollback or lossy downgrade.
+
+### Verification and evidence boundaries
+
+- Trusted apex/www HTTPS health200/database connected; redirects/HSTS/CSP/noncached
+  HTML and all **40 web / 86 media files per domain** match expected SHA-256.
+- Read-only real DB checks preserve display-name attribution (20 recent rows/four
+  roles), both sort/cursor orders and Staff serialization/search privacy. Current
+  policy remains purchase visible, Staff unlocked and daily30. Read-only simulated
+  hidden policy also verifies list/detail/search predicates/Excel/history and
+  rejection before any real product mutation. Public contacts retain the allowlist.
+- The **deployed production image on the live host** passed real HTTP application
+  checks against a uniquely named disposable database: optional prices, hidden
+  purchase fields/Staff write denial/search/Excel/history/Bale, contacts, lock/
+  quota/unlimited/reset, Tehran midnight rollover, privileged exemptions, audit
+  events, Pillow WebP resizing and 5MB rejection. It used test-only signing/crypto
+  keys and temporary files, no schedulers and no real providers. The disposable DB
+  was dropped; existing production users/tokens/sessions/data/settings were not
+  created, changed or used for writes.
+- All **69 deployed Chromium browser cases pass**: **65 controlled-role/API
+  fixtures** load actual trusted HTTPS HTML/JS/CSS, plus **four real public Catalog
+  cases** use unmocked responses. Coverage includes 320/390px light/dark, compact
+  header/toolbar/FAB/nav and Code adjacency, thumbnails/empty cards, no required
+  retail/optional labels, true browser JPEG-to-WebP preparation for both camera
+  and gallery controls, upload feedback, Staff hidden/locked form/detail/list,
+  native44px setting controls, contact/policy forms and Axe.
+
+These are not genuine authenticated production-user UI writes or physical-phone
+hardware tests. Keep camera/QR/voice/compression quality/safe-area, genuine sessions
+and real Bale/S3/recovery checks open in README §13. All private archives/keys stay
+on the server; only nonsecret verification evidence is reported. Draft PR #36
+is a separate documentation handoff: do not merge it or redeploy docs without review.
+
+## Historical merge-only checkpoint: PR #41 (D278–D279; superseded by D280–D281)
 
 PR #41 was marked ready and squash-merged as
 `61e9764e91c55b9fe315e482f5b62c408712590c`, after confirming its latest head

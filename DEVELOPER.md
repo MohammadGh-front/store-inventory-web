@@ -1,11 +1,13 @@
 # Developer management
 
-Developer management first shipped through PRs #23/#24 (D221–D222). The current
-owner-approved mobile Products reference release is PR #40, exact application commit `b58e5ad`,
-with unchanged current/head `0010_super_admin` and matching backend/control
-images (D273). PR #31 introduced that schema and the existing helper/control
-protocol; this UI rollout needed no migration/helper upgrade or account/session
-change. Admin retains product/Catalog/Bale management without backup/S3.
+Developer management first shipped through PRs #23/#24. The current owner-approved
+production release is PR #41, exact application commit `61e9764`, schema current/head
+`0011_staff_controls` (D281). The existing helper protocol/service was retained;
+no account/password/role/session change or secret regeneration occurred. Staff
+daily counters preserve existing usage and only Admin/Super Admin/Developer may
+configure/reset the operational policy; backup/S3/system operations remain
+Developer-only. See [DEPLOYMENT.md](DEPLOYMENT.md) for the protected snapshot,
+preservation evidence and explicit manual-check boundaries.
 
 ## Roles and routes
 

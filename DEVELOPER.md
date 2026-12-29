@@ -1,9 +1,9 @@
 # Developer management
 
 Developer management first shipped through PRs #23/#24 (D221–D222). The current
-owner-approved compact UI release is PR #39, exact application commit `9d48d2a`,
+owner-approved mobile Products reference release is PR #40, exact application commit `b58e5ad`,
 with unchanged current/head `0010_super_admin` and matching backend/control
-images (D270). PR #31 introduced that schema and the existing helper/control
+images (D273). PR #31 introduced that schema and the existing helper/control
 protocol; this UI rollout needed no migration/helper upgrade or account/session
 change. Admin retains product/Catalog/Bale management without backup/S3.
 

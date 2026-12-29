@@ -144,8 +144,8 @@ describe('فهرست محصولات', () => {
 
     expect(await screen.findByText('هنوز محصولی ثبت نشده است.')).toBeInTheDocument()
     expect(
-      within(screen.getByRole('main')).getByRole('link', { name: 'افزودن محصول' }),
-    ).toHaveAttribute('href', '/products/new')
+      within(screen.getByRole('main')).queryByRole('link', { name: 'افزودن محصول' }),
+    ).not.toBeInTheDocument()
   })
 
   it('داده‌های ذخیره‌شده را هنگام خروج پاک می‌کند', async () => {

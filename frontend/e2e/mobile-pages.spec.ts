@@ -130,10 +130,10 @@ for (const width of [320, 390]) {
             document.documentElement.style.setProperty('--app-safe-right', '12px')
           })
         const header = page.getByRole('banner')
-        expect((await header.boundingBox())!.height).toBe(51)
-        for (const face of await header.locator('.appbar-face').all()) {
-          expect((await face.boundingBox())!.width).toBe(32)
-          expect((await face.boundingBox())!.height).toBe(34)
+        expect((await header.boundingBox())!.height).toBe(scenario.path === '/products' ? 65 : 51)
+        for (const face of await header.locator('.appbar-face:visible').all()) {
+          expect((await face.boundingBox())!.width).toBe(scenario.path === '/products' ? 36 : 32)
+          expect((await face.boundingBox())!.height).toBe(scenario.path === '/products' ? 36 : 34)
         }
         if (scenario.path === '/products') {
           await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder', 'جستجو')
@@ -156,21 +156,28 @@ for (const width of [320, 390]) {
         const menu = (await header
           .getByRole('button', { name: 'باز کردن منوی کاربری' })
           .boundingBox())!
-        const profile = (await header.getByRole('link', { name: /پروفایل کاربر/ }).boundingBox())!
-        const menuFace = (await header
-          .getByRole('button', { name: 'باز کردن منوی کاربری' })
-          .locator('span')
-          .boundingBox())!
-        const profileFace = (await header
-          .getByRole('link', { name: /پروفایل کاربر/ })
-          .locator('.appbar-face')
-          .boundingBox())!
-        expect(menuFace.x - profileFace.x - profileFace.width).toBe(6)
-        expect(profile.x + profile.width).toBeLessThanOrEqual(menu.x)
+        const profile =
+          scenario.path === '/products'
+            ? null
+            : (await header.getByRole('link', { name: /پروفایل کاربر/ }).boundingBox())!
+        if (profile) {
+          const menuFace = (await header
+            .getByRole('button', { name: 'باز کردن منوی کاربری' })
+            .locator('span')
+            .boundingBox())!
+          const profileFace = (await header
+            .getByRole('link', { name: /پروفایل کاربر/ })
+            .locator('.appbar-face')
+            .boundingBox())!
+          expect(menuFace.x - profileFace.x - profileFace.width).toBe(6)
+          expect(profile.x + profile.width).toBeLessThanOrEqual(menu.x)
+        } else {
+          await expect(header.getByRole('link', { name: /پروفایل کاربر/ })).toHaveCount(0)
+        }
         const toggle = (await header.getByRole('button', { name: 'حالت تاریک' }).boundingBox())!
         const title = (await header.getByText(scenario.title, { exact: true }).boundingBox())!
-        expect(menu.x).toBeGreaterThan(profile.x)
-        expect(profile.x).toBeGreaterThan(title.x)
+        expect(menu.x).toBeGreaterThan(profile?.x ?? title.x)
+        if (profile) expect(profile.x).toBeGreaterThan(title.x)
         expect(title.x).toBeGreaterThan(toggle.x)
         expect(Math.abs(title.x + title.width / 2 - width / 2)).toBeLessThanOrEqual(1)
         const heading = (await page
@@ -203,7 +210,7 @@ for (const width of [320, 390]) {
           expect(label.height).toBeLessThanOrEqual(16)
           expect(label.overflow).toBeLessThanOrEqual(1)
         }
-        for (const box of [menu, profile, toggle]) {
+        for (const box of profile ? [menu, profile, toggle] : [menu, toggle]) {
           expect(box.width).toBeGreaterThanOrEqual(44)
           expect(box.height).toBeGreaterThanOrEqual(44)
         }

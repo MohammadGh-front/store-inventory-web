@@ -7,7 +7,99 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Current production release: PR #39 (D266–D270)
+## Current production release: PR #40 (D271–D273)
+
+Owner-approved [PR #40](https://github.com/MohammadGh-front/store-inventory-web/pull/40)
+was marked ready after its latest green checks and squash-merged as
+`b58e5ad14381e6845dfc6f1a48baa110a9b4fe4a`. Local main was updated.
+[PR CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52454289519)
+and [merged-main CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52478953601)
+pass 184 backend, 145 frontend and 154 browser/accessibility tests.
+
+Exact-source linux/amd64 production images were built locally. The server's
+normal pull was attempted; private-origin access remains unavailable, so the
+verified complete-main bundle was imported and the checkout fast-forwarded to
+the exact approved commit. No repository credential, SSH authorization or global
+Docker mirror was installed. Source/archive SHA-256 values:
+
+- Git bundle: `3a9f9c2303c836516164b45313f98a411fa8c778566a9be3378ce1a191558d3f`.
+- Image archive: `db25eaa322e472aca4b6606db8364333bde489157c6d061c45660e82dfad2b33`.
+
+Loaded image configuration, ordered layers, architecture and revision matched
+the local build before production aliases changed. All three existing
+HTTPS/Developer Compose files were used; backend/control/nginx carry the exact
+merged revision. No development override was loaded.
+
+### Protected snapshot and preservation
+
+Fresh snapshot: `/root/store-inventory-rollbacks/20261229T081125Z-pr40`.
+Separate unchanged key/environment copy:
+`/root/store-inventory-secrets/20261229T081125Z-pr40/production.env`.
+Both root-private locations, this release's rollback images and all previous
+protection holds remain retained until explicit owner stability confirmation.
+
+Control was stopped first; active/blocked operations were excluded, helper
+stopped and backend gracefully drained. The helper's standard root/group-10001
+runtime directory and lock permissions were recreated after its systemd stop.
+Request and filesystem-presence locks guarded the snapshot. Before checkout or
+image activation, both encrypted archives passed decryption, manifests and all
+file checks, using the existing encryption key:
+
+- `database-and-media.tar.gz.gpg`: `cad97ffc7bcd34b7b127f08eaf708a72e9d264dbb9540ca799e40961aa74f499`.
+- `existing-backups.tar.gz.gpg`: `fd475ee068ab7368dd9e76174dde6a38ef3d89b63bb215dddb35570cde791517`.
+
+All public-table fingerprints match before activation, before startup, after
+startup and after public health checks: 609 products (585 active/24 deleted),
+1174 history rows, 9 users/passwords, 10 sessions, 5 settings, 16 backup records,
+36 Bale outbox rows, 85 Staff change events and 195 security events at the freeze.
+All 88 media files and 33 existing backup files keep their hashes. The root-owned
+mode-0600 environment file's inode, ownership, permissions and bytes are unchanged;
+both backend/control runtime-secret fingerprints match. No key was regenerated.
+Later deliberate unauthorized verification requests append expected security
+audit events; they are not inventory/account mutations.
+
+Schema remains **current = head = `0010_super_admin`**. No migration, helper
+upgrade, account/password change or session revocation was needed. Backend,
+control and DB are healthy, nginx configuration passes, and the unchanged helper
+is active. Actual control UID 10001 reads helper status at the new commit with no
+maintenance/block. Only this release's owned maintenance marker was removed.
+The private `deployment-verified.json` report remains beside the protected
+archives; production DB/media/backup archives and environment copies were not
+downloaded locally.
+
+### Live verification and boundaries
+
+- Trusted apex/www health endpoints return 200/database connected. HTTPS
+  redirects, HSTS, CSP and noncached HTML pass; all 40 public web files and
+  88 media files match expected SHA-256 on each domain.
+- Real DB read-only route checks verify 20 recent rows across all four signed-in
+  roles: attribution uses account display names rather than usernames. Recent
+  and Persian-name sorting/cursor paging match independent SQL in every role.
+  Fifty real products pass Staff serialization privacy; Staff search predicates
+  exclude Code, Supplier and dollar price. Guest catalog fields retain their
+  exact allowlist and privileged routes remain concealed with noncached 404.
+- All **69 deployed Chromium browser cases pass**: **65 controlled-role/API
+  probes** load the actual HTTPS HTML/JS/CSS, plus **four real public Catalog
+  cases** use unmocked API responses. Coverage includes 320/390px light/dark,
+  empty and populated Products, no direct mobile Profile (drawer preserved),
+  matching 44px header targets, attached voice/divider search with «جستجو»,
+  keyboard recent/name Sort, same-row Excel/Refresh, currency-only notice,
+  action-free empty card and one unobscured FAB. Existing Dashboard, Incomplete,
+  Detail, desktop Profile/add behavior, role-filtered navigation, Code adjacency,
+  typography, no horizontal overflow and Axe checks also pass.
+
+The supplied [320 light](docs/screenshots/products-reference/320-light.png),
+[320 dark](docs/screenshots/products-reference/320-dark.png),
+[390 light](docs/screenshots/products-reference/390-light.png) and
+[390 dark](docs/screenshots/products-reference/390-dark.png) reference screenshots
+remain in the release. Controlled probes are not genuine authenticated production
+session checks. No test account/session/token/product/image was fabricated or
+changed on production. Owner-session verification, physical camera/QR/voice/safe
+areas and real S3/Bale/recovery exercises remain manual in README §13.
+Documentation PR #36 stays separate, draft and unmerged; do not redeploy a
+docs-only revision.
+
+## Historical production release: PR #39 (D266–D270)
 
 Owner-approved PR #39 was marked ready after latest-head CI and squash-merged as
 `9d48d2a6eae58fdc7557bdcf0bdb8a114d2f22b0`. Local main was updated. [PR CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52379511847)

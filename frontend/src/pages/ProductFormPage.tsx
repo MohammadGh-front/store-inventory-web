@@ -308,13 +308,40 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
           </div>
         ) : null}
 
+        <div>
+          <label htmlFor="purchase_price_date" className="field-label">
+            تاریخ
+          </label>
+          <DateField
+            id="purchase_price_date"
+            value={dateOfPurchase() || today}
+            onChange={(date) => {
+              setPurchaseDate(date)
+              setDateTouched(true)
+            }}
+          />
+        </div>
+        {sees('dollar_price') ? (
+          <div>
+            <label htmlFor="dollar_price" className="field-label">
+              قیمت دلار
+            </label>
+            <input
+              id="dollar_price"
+              type="text"
+              value={dollarPrice}
+              onChange={(event) => setDollarPrice(event.target.value)}
+              className="field-input"
+            />
+          </div>
+        ) : null}
+
         {PRICES.map((price) => (
           <fieldset key={price} className="space-y-3">
             <legend className="sr-only">{priceLabels[price]}</legend>
             <div>
               <label htmlFor={`${price}_price`} className="field-label">
                 {priceLabels[price]}
-                {price === 'retail' ? '' : ' – اختیاری'}
               </label>
               <input
                 id={`${price}_price`}
@@ -327,36 +354,6 @@ function ProductForm({ initial, onReload }: ProductFormProps) {
               />
               {fieldError(`${price}_price`)}
             </div>
-            {/* A price that is not entered has no date (D140). */}
-            {price !== 'purchase' || prices.purchase.amount === '' ? null : (
-              <div>
-                <label htmlFor={`${price}_price_date`} className="field-label">
-                  تاریخ {priceLabels[price]}
-                </label>
-                <DateField
-                  id={`${price}_price_date`}
-                  value={dateOfPurchase()}
-                  onChange={(date) => {
-                    setPurchaseDate(date)
-                    setDateTouched(true)
-                  }}
-                />
-              </div>
-            )}
-            {price === 'purchase' && sees('dollar_price') ? (
-              <div>
-                <label htmlFor="dollar_price" className="field-label">
-                  قیمت دلاری – اختیاری
-                </label>
-                <input
-                  id="dollar_price"
-                  type="text"
-                  value={dollarPrice}
-                  onChange={(event) => setDollarPrice(event.target.value)}
-                  className="field-input"
-                />
-              </div>
-            ) : null}
           </fieldset>
         ))}
 

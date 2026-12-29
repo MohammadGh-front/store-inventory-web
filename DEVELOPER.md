@@ -1,13 +1,15 @@
 # Developer management
 
 Developer management first shipped through PRs #23/#24 (D221–D222). The current
-owner-approved compact UI release is PR #38, exact application commit `98f21f7`,
+owner-approved compact UI release is PR #39, exact application commit `9d48d2a`,
 with unchanged current/head `0010_super_admin` and matching backend/control
-images (D265). PR #31 introduced that schema and the existing helper/control
+images (D270). PR #31 introduced that schema and the existing helper/control
 protocol; this UI rollout needed no migration/helper upgrade or account/session
 change. Admin retains product/Catalog/Bale management without backup/S3.
 
 ## Roles and routes
+
+D266–D270 adds identity-only `PATCH /api/users/{id}` for Super Admin and Developer, targeting other Admin/Staff only. Self and protected roles are rejected; passwords/roles/sessions remain unchanged. The owner explicitly limited frontend Edit controls to Super Admin; Developer retains API access. Successful changes are audited; normalized username collisions return a clear conflict.
 
 `developer` is a distinct highest-privilege account role with access to all Admin
 pages plus `/developer`; separate Admin and Developer accounts are optional.

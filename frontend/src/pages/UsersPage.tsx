@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, errorDetail } from '../api'
+import { useUser } from '../auth-context'
 
 interface Account {
   id: number
@@ -20,6 +21,10 @@ const errors: Record<string, string> = {
 }
 
 export function UsersPage() {
+  const user = useUser()
+  const [editing, setEditing] = useState<Account | null>(null)
+  const [editUsername, setEditUsername] = useState('')
+  const [editName, setEditName] = useState('')
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: KEY,
@@ -34,6 +39,21 @@ export function UsersPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const update = useMutation({
+    mutationFn: async () =>
+      (
+        await api.patch(`/users/${editing!.id}`, {
+          username: editUsername,
+          display_name: editName,
+        })
+      ).data as Account,
+    onSuccess: async () => {
+      setEditing(null)
+      setNotice('اطلاعات حساب ذخیره شد.')
+      await queryClient.invalidateQueries({ queryKey: KEY })
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
   const remove = useMutation({
     mutationFn: async (target: Account) =>
       (await api.delete<{ outcome: string }>(`/users/${target.id}`, { data: { confirmed: true } }))
@@ -220,7 +240,7 @@ export function UsersPage() {
               key={account.id}
               className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-300 p-4 dark:border-text-dark/25"
             >
-              <div className="min-w-0 [overflow-wrap:anywhere]">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <h2 className="font-bold">{account.display_name}</h2>
                 <p className="text-sm leading-7">
                   <bdi>{account.username}</bdi> —{' '}
@@ -228,17 +248,99 @@ export function UsersPage() {
                   {account.is_active ? 'فعال' : 'غیرفعال'}
                 </p>
               </div>
-              <button
-                type="button"
-                className="secondary-button w-auto"
-                aria-label={`حذف حساب ${account.username}`}
-                onClick={() => {
-                  setConfirm(account)
-                  remove.reset()
-                }}
-              >
-                حذف
-              </button>
+              <div className="flex w-full shrink-0 justify-end gap-2 sm:ms-auto sm:w-auto">
+                {user.role === 'super_admin' ? (
+                  <button
+                    type="button"
+                    className="secondary-button w-auto"
+                    aria-label={`ویرایش حساب ${account.username}`}
+                    disabled={update.isPending}
+                    onClick={() => {
+                      setEditing(account)
+                      setEditUsername(account.username)
+                      setEditName(account.display_name)
+                      setNotice(null)
+                      setConfirm(null)
+                      update.reset()
+                    }}
+                  >
+                    ویرایش
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="secondary-button w-auto"
+                  aria-label={`حذف حساب ${account.username}`}
+                  disabled={update.isPending}
+                  onClick={() => {
+                    setConfirm(account)
+                    remove.reset()
+                  }}
+                >
+                  حذف
+                </button>
+              </div>
+              {editing?.id === account.id ? (
+                <form
+                  className="w-full space-y-3"
+                  aria-label={`ویرایش حساب ${account.username}`}
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    update.mutate()
+                  }}
+                >
+                  <label className="field-label" htmlFor="edit-account-username">
+                    نام کاربری
+                  </label>
+                  <input
+                    id="edit-account-username"
+                    className="field-input"
+                    required
+                    maxLength={32}
+                    disabled={update.isPending}
+                    value={editUsername}
+                    onChange={(event) => setEditUsername(event.target.value)}
+                  />
+                  <label className="field-label" htmlFor="edit-account-name">
+                    نام نمایشی
+                  </label>
+                  <input
+                    id="edit-account-name"
+                    className="field-input"
+                    required
+                    maxLength={100}
+                    disabled={update.isPending}
+                    value={editName}
+                    onChange={(event) => setEditName(event.target.value)}
+                  />
+                  {update.isError ? (
+                    <p role="alert" className="form-error">
+                      {errorDetail(update.error).code === 'display_name_required'
+                        ? 'نام نمایشی را وارد کنید.'
+                        : errorDetail(update.error).code === 'protected_account'
+                          ? 'ویرایش این حساب مجاز نیست.'
+                          : (errors[errorDetail(update.error).code] ??
+                            'ویرایش حساب انجام نشد. دوباره تلاش کنید.')}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <button className="primary-button w-auto" disabled={update.isPending}>
+                      ذخیره تغییرات
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button w-auto"
+                      disabled={update.isPending}
+                      onClick={() => {
+                        setEditing(null)
+                        update.reset()
+                      }}
+                    >
+                      انصراف
+                    </button>
+                  </div>
+                </form>
+              ) : null}
               {confirm?.id === account.id ? (
                 <div
                   className="w-full space-y-3"

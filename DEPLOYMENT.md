@@ -7,7 +7,75 @@ Use **all three explicit production files** for every server command below. Neve
 the development override. Preserve the existing root-owned, mode-0600 `.env` and
 the encryption keys; do not copy development credentials or regenerate keys.
 
-## Current production release: PR #38 (D263–D265)
+## Current production release: PR #39 (D266–D270)
+
+Owner-approved PR #39 was marked ready after latest-head CI and squash-merged as
+`9d48d2a6eae58fdc7557bdcf0bdb8a114d2f22b0`. Local main was updated. [PR CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52379511847)
+and [merged-main CI](https://github.com/MohammadGh-front/store-inventory-web/actions/runs/52430636245)
+pass 183 backend, 144 frontend and 137 browser/accessibility tests.
+
+Exact-source linux/amd64 production images and bundle were transferred over SSH.
+Archive checksums, image configuration, ordered layers, platform and revision
+were verified before downtime. SHA-256 values:
+
+- Git bundle: `85764109ae0701aa84929772164669594f15c5af45eaa41a5e978a60bb65db4e`.
+- Image archive: `21770c7dfaa24bd376b22e76843ef0005245099db88b15714ad2d236a587aa43`.
+
+### Protected snapshot and preservation
+
+Snapshot: `/root/store-inventory-rollbacks/20261229T022600Z-pr39`.
+Control/helper were stopped, active/blocked jobs excluded, backend gracefully
+drained and presence/request locks held. Encrypted database/media and all
+existing backup-file archives passed decryption, manifests and checksums before
+checkout/image activation. Rollback image references/helper, protection marker
+and before/start/post-health fingerprint reports are retained alongside them.
+
+- Database/media SHA-256: `a2c1cce8b9fae58f0c454026dd0ab939f09fbbfe7f4cb27b947fafa74b8c2d7f`.
+- Existing-backups archive SHA-256: `41c55c6878d82255bc26064d54dd8f085e59e49e7348b2f840c8076b4c730803`.
+- Private unchanged environment/key copy: `/root/store-inventory-secrets/20261229T022600Z-pr39/production.env`.
+
+All table fingerprints matched before activation, after startup and after public
+health: 489 products (465 active/24 deleted), 1029 history rows, 9 users/passwords, 10 sessions, 5 settings, 68 media and 33 existing backup files. There are 16 backup records,
+36 Bale outbox rows and 64 Staff change events.
+The root-owned mode-0600 `.env` preserves inode, ownership, permissions and bytes;
+both backend/control runtime-secret fingerprints match. No key was regenerated.
+Later deliberate unauthorized verification requests append expected security
+audit events; they are not inventory/account mutations.
+
+All three existing HTTPS/Developer Compose files were used with verified
+prebuilt images. Current=head=`0010_super_admin`; no migration, helper upgrade,
+role/password change or session revocation was needed. Backend/control/db are
+healthy, nginx config passes and the unchanged helper is active. Only this
+release's maintenance marker was removed. Retain this snapshot and every earlier
+hold/environment copy until explicit owner stability confirmation. Only
+nonsecret verification reports were downloaded; production DB/media/backup
+archives and environment copies remain on the server.
+
+### Live verification and boundaries
+
+- Trusted apex/www health: 200, database connected. HTTP redirects, HSTS, CSP,
+  noncached HTML and Guest catalog/Developer concealment checks pass.
+- All 40 public web files and 68 media files match SHA-256 on each domain.
+- Real DB read-only route checks match independent SQL/pagination for recent and
+  Persian-name sorting across 465 active products. Search returns the same IDs
+  in both modes. Incomplete counts: price/default/KPI 411, Code 413,
+  Supplier 418, missing-image 405. Existing display-name activity,
+  Staff hidden fields and the single original dollar column remain intact.
+- All 54 controlled probes load the actual deployed HTTPS assets with synthetic
+  API replies: role-aware compact layouts at 320/390px and complete workflows at
+  320/390/1280px, both themes. They verify exact form labels/order, existing dollar
+  field, native keyboard sort/focus, fourth image filter/empty state/upload return,
+  badge-free rows, Super Admin-only identity controls, conflict/success feedback,
+  grouped trailing actions, accessibility and unchanged nav/FAB clearance.
+
+No production account, password, session, product or image was created/changed
+for QA. Account edit/collision/403 protection and session survival are validated
+by real isolated API tests plus controlled browser cases; they are not genuine
+signed-in production writes. Owner-session checks, physical QR/camera/voice/safe
+areas and real S3/Bale/recovery exercises remain manual. Documentation PR #36
+is a separate draft handoff; do not redeploy a docs-only revision.
+
+## Historical production release: PR #38 (D263–D265)
 
 Owner-approved PR #38 had all latest-head checks green, then was squash-merged
 as exact application commit `98f21f7f7868e31d712012b6a3e5bfd57deac51e`.

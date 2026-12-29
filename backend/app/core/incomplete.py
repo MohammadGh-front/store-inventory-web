@@ -7,7 +7,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.models import Product
 
-IncompleteReason = Literal["price", "code", "supplier"]
+IncompleteReason = Literal["price", "code", "supplier", "image"]
 
 
 def incomplete_condition(reason: IncompleteReason = "price") -> ColumnElement[bool]:
@@ -17,5 +17,5 @@ def incomplete_condition(reason: IncompleteReason = "price") -> ColumnElement[bo
             Product.retail_price.is_(None),
             Product.wholesale_price.is_(None),
         )
-    column = Product.code if reason == "code" else Product.supplier
+    column = {"code": Product.code, "supplier": Product.supplier, "image": Product.image}[reason]
     return or_(column.is_(None), func.trim(column) == "")

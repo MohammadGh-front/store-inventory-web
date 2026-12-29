@@ -118,10 +118,10 @@ test('camera capture shares validated preview/upload; free-text Code and purchas
   await page.getByLabel('نام محصول', { exact: true }).fill(name)
   const code = '001-آذین/Ab#%=2+3'
   await page.getByLabel('کد', { exact: true }).fill(code)
-  await page.getByLabel('قیمت خرید – اختیاری', { exact: true }).fill('15')
+  await page.getByLabel('قیمت خرید', { exact: true }).fill('15')
   await page.getByLabel('قیمت تک', { exact: true }).fill('25')
-  await page.getByLabel('قیمت عمده – اختیاری', { exact: true }).fill('20')
-  await expect(page.getByLabel('تاریخ قیمت خرید', { exact: true })).toBeVisible()
+  await page.getByLabel('قیمت عمده', { exact: true }).fill('20')
+  await expect(page.getByLabel('تاریخ', { exact: true })).toBeVisible()
   await expect(page.getByLabel('تاریخ قیمت تک', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('تاریخ قیمت عمده', { exact: true })).toHaveCount(0)
   const image = new PNG({ width: 2160, height: 1080 })

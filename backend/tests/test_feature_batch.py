@@ -318,7 +318,7 @@ def test_text_prices_and_dollar_privacy_every_surface(
         literal = next(cell for row in sheet for cell in row if cell.value == "=SUM(1,2)")
         assert literal.data_type == "s"
         if account == "staff":
-            assert "قیمت دلاری" not in [cell.value for cell in sheet[1]]
+            assert "قیمت دلار" not in [cell.value for cell in sheet[1]]
     assert "dollar_price" not in client.get(f"/api/products/{product['id']}").json()
     assert "dollar_price" not in client.get(f"/api/products/{product['id']}/history").text
     assert client.get("/api/products", params={"q": "changed-dollar"}).json()["items"] == []

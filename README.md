@@ -1,8 +1,10 @@
 # store-inventory-web
 
-> **Current work (D266):** five-change review-only branch from latest main `98f21f7`: existing form labels/order, recent/Persian-name sorting, missing-image filter and audited account identity edits. Owner confirmed other Admin/Staff targets only; Super Admin alone sees edit controls, while Developer retains API access. Preserve sessions, RBAC, default price KPI and existing display-name activity attribution. Implemented without schema migrations; local gates pass 183 backend and 144 frontend tests. Twenty-two focused layout/workflow cases pass across roles and mobile/desktop in both themes; the complete browser matrix is enforced before review. No merge or production deployment is authorized.
+> **Current work (D271):** final mobile Products reference implemented on `feat/products-mobile-reference` from latest main `9d48d2a`: Products-only mobile Menu/title/theme header with Profile in the drawer, integrated search/microphone and square Sort/Excel/Refresh controls, cream currency notice, centered action-free empty card and one pill FAB. Preserve existing sorting/search/export, desktop behavior and role-filtered navigation (four privileged tabs, two Staff tabs). Local gates pass 184 backend and 145 frontend tests, plus 62 focused browser cases and the final desktop/viewport regression. Full browser CI and owner review gate delivery; no merge, production access, deployment or migration is authorized. The existing PR #39 release record remains in separate draft PR #36.
 
-> **Current work (D263):** screenshot feedback on `fix/display-names-product-spacing`: recent activity uses account display names rather than usernames, displayed product names are smaller across inventory/catalog views, Products search/voice/export/refresh share one compact row, and Code badges sit beside product names. Implemented with 177 backend/136 frontend checks passing, 50 mobile/catalog reference cases and three desktop/detail accessibility cases passing; the full browser suite is enforced by PR CI. Deliver on a separate review PR; no merge, deployment, migration, account or production data change is authorized by this feedback. PR #37 is already merged as `4ea0686`; its deployed release and preservation record are in draft [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36), which remains separate.
+> **Previous feature batch (D266):** five-change review-only branch from latest main `98f21f7`: existing form labels/order, recent/Persian-name sorting, missing-image filter and audited account identity edits. Owner confirmed other Admin/Staff targets only; Super Admin alone sees edit controls, while Developer retains API access. Preserve sessions, RBAC, default price KPI and existing display-name activity attribution. Implemented without schema migrations; local gates pass 183 backend and 144 frontend tests. Twenty-two focused layout/workflow cases pass across roles and mobile/desktop in both themes; the complete browser matrix is enforced before review. No merge or production deployment is authorized.
+
+> **Historical PR #38 implementation (D263):** screenshot feedback on `fix/display-names-product-spacing`: recent activity uses account display names rather than usernames, displayed product names are smaller across inventory/catalog views, Products search/voice/export/refresh share one compact row, and Code badges sit beside product names. Implemented with 177 backend/136 frontend checks passing, 50 mobile/catalog reference cases and three desktop/detail accessibility cases passing; the full browser suite is enforced by PR CI. Deliver on a separate review PR; no merge, deployment, migration, account or production data change is authorized by this feedback. PR #37 is already merged as `4ea0686`; its deployed release and preservation record are in draft [PR #36](https://github.com/MohammadGh-front/store-inventory-web/pull/36), which remains separate.
 
 > **Application baseline:** PR #37 is merged as `4ea0686` and recorded as deployed in PR #36. D260 applied to that completed release; it does not authorize deployment of D263. PR #35 (`6cfcaaf`) is an earlier release.
 
@@ -521,6 +523,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 
 ## 11. Implementation phases and checklist
 
+- [x] **D271 implementation:** final Products mobile reference, preserved behavior/RBAC and 44px targets, 320/390px light/dark screenshots and desktop regression. Require latest green CI and owner review; no merge/deployment.
+
 - [x] D266–D268 implemented: existing-field form order/labels, stable recent/name paging, fourth missing-image filter with badge-free rows, protected audited account identity edits and grouped trailing actions. Local backend/frontend CI gates pass 183/144 tests.
 - [ ] Owner review of the draft PR after complete browser/latest-head CI; no merge/deployment.
 
@@ -596,6 +600,8 @@ The backend is merged through [PR #15](https://github.com/MohammadGh-front/store
 Each phase starts with a numbered question batch to the project owner (see [§16](#16-instructions-for-the-next-agent)).
 
 ## 12. Completed tasks
+
+- D271 reference implementation and local verification: 184 backend/145 frontend tests and required lint/format/types/build gates pass; 62 focused role/layout/workflow cases and the final five-case screenshot/desktop check pass. The new empty-card regression failed before implementation. Updated screenshots: [320 light](docs/screenshots/products-reference/320-light.png), [320 dark](docs/screenshots/products-reference/320-dark.png), [390 light](docs/screenshots/products-reference/390-light.png), [390 dark](docs/screenshots/products-reference/390-dark.png). No production action or migration.
 
 - D266–D268 implemented on latest-main feature branch. Local lint/format/types/build and 183 backend/144 frontend tests pass. API regressions verify stable normalized sort/search paging, missing-image/export counts, username conflict/protection/audit and unchanged sessions/passwords. Twenty-two focused role/layout and 320/390/1280px light/dark workflow cases verify form order, image-upload return, Super Admin-only editing, trailing action grouping and native sorting keyboard/focus. The sort control shares the existing compact toolbar with a visible mode caption; the original mobile spacing guard remains unchanged; full browser CI remains a release gate.
 
@@ -782,6 +788,8 @@ Each phase starts with a numbered question batch to the project owner (see [§16
 
 ## 13. Pending tasks
 
+- **D271 delivery:** require latest-head green CI and owner review of the final Products reference. Keep all existing manual/phone/provider checks and protection holds unchanged. Do not merge or deploy this design until explicitly approved.
+
 - D266–D268 require owner review after latest-head green CI; no merge/deployment. Real camera/phone checks remain manual; browser uploads use controlled fixtures.
 
 - **D263 delivery:** require latest-head green CI and owner review for the latest screenshot corrections. Preserve all unchecked manual/provider/phone checks below; do not merge/deploy this feedback without a separate owner instruction.
@@ -836,6 +844,8 @@ Review this checklist before P10. Complete HTTPS-dependent phone testing during 
 - [ ] **Actual-phone QA follow-up:** sign in again after the local HTTP cookie setting is applied; verify repeated actions and token expiry on the reported phone. Browser-engine regression tests supplement this check. HTTP IP voice controls should be hidden; actual speech still requires the P10 HTTPS check.
 
 ## 14. Open questions
+
+D271 supplies the complete Products mobile design and review-only delivery scope. Header changes apply to the Products route; Profile remains in the drawer and desktop header. Existing role permissions remain authoritative: four core tabs for authorized privileged accounts, two authorized tabs for Staff. Native recent/name sorting and secure-context/unsupported-browser voice behavior remain intact. No additional implementation questions are needed.
 
 D266 resolved: account PATCH for Super Admin/Developer may target only other Admin/Staff; only Super Admin receives UI edit controls. Existing hierarchy/self protection remains. D267 removes the per-row missing-image badge too; all incomplete rows remain title/action only, with the filter/count/empty message retained.
 
@@ -1212,6 +1222,8 @@ The owner directly authorized the manual QA corrections (D200–D209), which are
 
 | D268 | Owner screenshot follow-up groups account Edit/Delete controls together at the end of each account item, left-aligned in RTL. Keep the two actions together when wrapping below details on mobile; preserve existing role visibility and action semantics. Add mobile/desktop geometry screenshots in the same review-only PR. |
 
+| D271 | Owner final-reference request (2026-12-29): implement the supplied mobile Products empty-state mockup on a new branch/PR without merge or production deployment. On Products mobile only, remove the direct Profile control while keeping drawer/desktop access; center the bold title between matching rounded-square Menu/theme buttons with 44px targets. Integrate the microphone/divider into a magnifier search control with exact «جستجو», followed by compact native Sort, Excel and Refresh squares in one non-overflowing row. Preserve recent/name URL/query/cache/paging behavior, voice, export and server-side private-field filtering. Remove the visible sort/«آخرین تغییرات» caption and retain only the info/cream «قیمت‌ها به تومان است.» notice. Center the rounded white/appropriate-dark empty card with amber package tile and bold exact empty message, without an inner add action; keep one compact pill FAB above the existing permission-filtered four-core-tab navigation. Preserve Staff restrictions, keyboard/focus, touch/safe areas and desktop behavior. Verify 320/390px light/dark and provide four screenshots; require all CI gates before review. No API/business/schema change is needed; add combined API sort/search/export privacy coverage. D269–D270 production history is reserved in the separate PR #36 handoff and must be retained during integration. |
+
 ## 16. Instructions for the next agent
 
 Follow this process exactly. The project owner (@MohammadGh-front) requires it.
@@ -1236,7 +1248,7 @@ Follow this process exactly. The project owner (@MohammadGh-front) requires it.
 
 
 
-**Current next step:** implement/test D266 and open a green draft PR for review. PR #38 (`98f21f7`) is the application baseline; prior release records remain historical. Do not merge/deploy or alter production data/secrets. Preserve separate draft docs PR #36 and all protected snapshots.
+**Current next step:** review the D271 Products-reference PR and latest CI; await owner approval before any merge or deployment. PR #39 (`9d48d2a`) is the application baseline per separate draft PR #36. Keep all manual/phone/provider checks and protection holds; do not merge unrelated draft docs or alter production data/secrets.
 
 **Mobile release handoff (D248):** #32/#33 are merged and production is verified. Genuine signed-in and physical-phone/provider checklists stay open until separately confirmed; keep the safety snapshot held.
 

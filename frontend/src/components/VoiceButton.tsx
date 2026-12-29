@@ -19,6 +19,8 @@ interface Props {
   /** Called with null when a new attempt starts. */
   onProblem: (problem: VoiceProblem | null) => void
   compact?: boolean
+  /** Draw inside the Products search control, sharing its border. */
+  attached?: boolean
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * this app never records or uploads audio. Renders nothing where the browser has no
  * speech recognition.
  */
-export function VoiceButton({ onText, onProblem, compact = false }: Props) {
+export function VoiceButton({ onText, onProblem, compact = false, attached = false }: Props) {
   const [recognizer, setRecognizer] = useState<Recognizer | null>(null)
   // Stop listening when the recognizer is replaced or the page is left.
   useEffect(() => () => recognizer?.abort(), [recognizer])
@@ -61,13 +63,16 @@ export function VoiceButton({ onText, onProblem, compact = false }: Props) {
   }
 
   const listening = recognizer !== null
+  const frame = attached
+    ? "size-11 rounded-e-lg border-0 before:absolute before:inset-y-3 before:start-0 before:border-s before:border-slate-300 before:content-[''] dark:before:border-text-dark/25"
+    : `${compact ? 'size-11 rounded-[10px]' : 'size-12 rounded-xl'} border`
   return (
     <button
       type="button"
       aria-label={listening ? 'توقف جستجوی صوتی' : 'جستجوی صوتی'}
       aria-pressed={listening}
       onClick={toggle}
-      className={`focus-ring flex ${compact ? 'size-11 rounded-[10px]' : 'size-12 rounded-xl'} shrink-0 items-center justify-center border ${
+      className={`focus-ring relative flex ${frame} shrink-0 items-center justify-center ${
         listening
           ? 'border-accent bg-accent text-on-accent'
           : 'border-slate-300 hover:bg-charcoal/10 dark:border-text-dark/25 dark:hover:bg-text-dark/10'

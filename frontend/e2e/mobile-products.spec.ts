@@ -66,7 +66,8 @@ for (const width of [320, 390]) {
           expect(box.width).toBeGreaterThanOrEqual(44)
           expect(box.height).toBeGreaterThanOrEqual(44)
         }
-        expect(searchBox.width).toBeGreaterThanOrEqual(100)
+        expect(searchBox.width).toBeGreaterThanOrEqual(44)
+        expect((await page.getByRole('search').boundingBox())!.width).toBeGreaterThanOrEqual(130)
         await expect(page.getByText('001-m36/آ', { exact: true })).toHaveCount(privileged ? 1 : 0)
         const rows = page.getByRole('main').getByRole('listitem')
         expect((await rows.first().boundingBox())!.y - searchBox.y).toBeLessThanOrEqual(88)
@@ -93,14 +94,13 @@ for (const width of [320, 390]) {
         const menu = (await header
           .getByRole('button', { name: 'باز کردن منوی کاربری' })
           .boundingBox())!
-        const profile = (await header.getByRole('link', { name: /پروفایل کاربر/ }).boundingBox())!
+        await expect(header.getByRole('link', { name: /پروفایل کاربر/ })).toHaveCount(0)
         const toggle = (await header.getByRole('button', { name: 'حالت تاریک' }).boundingBox())!
         const title = (await header.getByText('محصولات', { exact: true }).boundingBox())!
-        expect(menu.x).toBeGreaterThan(profile.x)
-        expect(profile.x).toBeGreaterThan(title.x)
+        expect(menu.x).toBeGreaterThan(title.x)
         expect(title.x).toBeGreaterThan(toggle.x)
         expect(Math.abs(title.x + title.width / 2 - width / 2)).toBeLessThanOrEqual(1)
-        for (const control of [menu, profile, toggle]) {
+        for (const control of [menu, toggle]) {
           expect(control.width).toBeGreaterThanOrEqual(44)
           expect(control.height).toBeGreaterThanOrEqual(44)
         }

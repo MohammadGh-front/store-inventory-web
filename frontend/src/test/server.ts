@@ -21,6 +21,7 @@ export const defaultBackupSettings: BackupSettings = {
 const backupDefaults: Record<string, Reply> = {
   'GET /backups/settings': { status: 200, data: defaultBackupSettings },
   'GET /backups': { status: 200, data: { items: [], next_offset: null } },
+  'GET /settings/staff': { status: 200, data: { items: [] } },
   'GET /developer/system': { status: 200, data: { available: false } },
   'GET /developer/s3-backups': { status: 200, data: { available: false, items: [] } },
   'GET /developer/safety-backups': { status: 200, data: [] },
@@ -104,7 +105,23 @@ export function serve(routes: Record<string, Route>): string[] {
     }
     const route =
       routes[key] ??
-      (key === 'GET /dashboard' ? { status: 200, data: dashboard } : backupDefaults[key])
+      (key === 'GET /products/access'
+        ? {
+            status: 200,
+            data: {
+              locked: false,
+              limit: 30,
+              used: 0,
+              remaining: 30,
+              hidden_fields:
+                typeof accountRoute !== 'function'
+                  ? ((accountRoute?.data as User | undefined)?.hidden_fields ?? [])
+                  : [],
+            },
+          }
+        : key === 'GET /dashboard'
+          ? { status: 200, data: dashboard }
+          : backupDefaults[key])
     if (!route) throw new AxiosError(`No fake route for ${key}`, 'ERR_NETWORK', config)
     const reply = typeof route === 'function' ? route(config) : route
     const response = {

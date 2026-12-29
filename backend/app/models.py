@@ -107,11 +107,11 @@ class Product(Base):
     # Admin-only fields (README §3.1 item 4). NULL until an Admin fills them in.
     code: Mapped[str | None] = mapped_column(Text)
     supplier: Mapped[str | None] = mapped_column(String(200))
-    # Prices preserve trimmed text (D237). Only retail is required.
+    # Prices preserve trimmed text (D237); only the product name is required.
     purchase_price: Mapped[str | None] = mapped_column(Text)
     purchase_price_date: Mapped[date | None] = mapped_column(Date)
     dollar_price: Mapped[str | None] = mapped_column(Text)
-    retail_price: Mapped[str] = mapped_column(Text)
+    retail_price: Mapped[str | None] = mapped_column(Text)
     # Legacy sale dates are retained for old data, but no longer read or updated by the API.
     retail_price_date: Mapped[date | None] = mapped_column(Date)
     wholesale_price: Mapped[str | None] = mapped_column(Text)
@@ -125,6 +125,17 @@ class Product(Base):
         DateTime(timezone=True), default=now_utc, index=True
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class StaffDailyUsage(Base):
+    __tablename__ = "staff_daily_usage"
+    __table_args__ = (CheckConstraint("change_count >= 0", name="count_nonnegative"),)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    usage_date: Mapped[date] = mapped_column(Date)
+    change_count: Mapped[int] = mapped_column(default=0)
 
 
 class StaffProductChangeEvent(Base):

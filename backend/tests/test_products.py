@@ -152,7 +152,6 @@ def test_only_purchase_price_has_an_active_date(client: TestClient, db: Database
         ({"purchase_price": 20, "purchase_price_date": "yesterday"}, "invalid_date"),
         ({"purchase_price": 20, "purchase_price_date": tomorrow}, "future_date"),
         ({"purchase_price_date": "1402/01/15"}, "date_without_price"),
-        ({"retail_price": None}, "retail_price_required"),
         ({"name": None}, "name_required"),
     ]
     for fields, code in rejected:
@@ -167,7 +166,7 @@ def test_only_purchase_price_has_an_active_date(client: TestClient, db: Database
     assert purchased["purchase_price_date"] == today()
     assert purchased["version"] == 5
     invalid: dict[str, Any]
-    for invalid in ({"retail_price": {}}, {"retail_price": None}, {"name": " "}, {"stock": 3}):
+    for invalid in ({"retail_price": {}}, {"name": " "}, {"stock": 3}):
         body: dict[str, Any] = {"name": "x", "retail_price": 5, **invalid}
         assert client.post(PRODUCTS, json=body).status_code == 422, invalid
 

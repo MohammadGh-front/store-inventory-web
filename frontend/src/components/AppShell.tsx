@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth, useUser } from '../auth-context'
 import { addProductPage, desktopSecondaryNavigation, primaryNavigation } from '../navigation'
+import { staffNotice } from '../staff-access'
 import { MobileDrawer } from './MobileDrawer'
 import { NavigationLinks } from './NavigationLinks'
 import { ThemeToggle } from './ThemeToggle'
@@ -18,7 +19,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
   const location = useLocation()
   const incompleteMobile = location.pathname === '/incomplete-products'
   const productsMobile = location.pathname === '/products'
-  const { can, logout } = useAuth()
+  const { can, logout, writeBlocked, staffAccess } = useAuth()
   const user = useUser()
   const [drawerRoute, setDrawerRoute] = useState<string | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -124,7 +125,14 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
               </span>
               <div className="flex items-center justify-end">
                 {canAddProduct ? (
-                  <Link to={addProductPage.path} className="add-product me-3 hidden lg:inline-flex">
+                  <Link
+                    to={addProductPage.path}
+                    aria-disabled={writeBlocked}
+                    onClick={(event) => {
+                      if (writeBlocked) event.preventDefault()
+                    }}
+                    className="add-product me-3 hidden aria-disabled:opacity-50 lg:inline-flex"
+                  >
                     <Plus size={20} aria-hidden="true" />
                     افزودن محصول
                   </Link>
@@ -143,12 +151,27 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                 : `mx-auto max-w-7xl pb-[calc(10rem+var(--app-safe-bottom))] focus:outline-none sm:px-6 lg:px-8 lg:pb-10 lg:pt-8 ${productsMobile ? 'products-page-main px-5 pt-5' : 'px-4 pt-4'}`
             }
           >
+            {!immersive &&
+            !productsMobile &&
+            user.role === 'staff' &&
+            (location.pathname === '/' || location.pathname.startsWith('/products')) ? (
+              <p
+                role="status"
+                className="mb-3 rounded-lg bg-slate-100 px-3 py-2 text-xs leading-5 text-slate-600 dark:bg-text-dark/10 dark:text-text-dark"
+              >
+                {staffNotice(staffAccess)}
+              </p>
+            ) : null}
             {children}
           </div>
         </div>
         {canAddProduct && !immersive ? (
           <Link
             to={addProductPage.path}
+            aria-disabled={writeBlocked}
+            onClick={(event) => {
+              if (writeBlocked) event.preventDefault()
+            }}
             aria-label="افزودن محصول"
             className={`add-product fixed bottom-[calc(5.5rem+var(--app-safe-bottom))] right-[calc(1rem+var(--app-safe-right))] z-30 min-h-11 gap-1.5 ${productsMobile ? 'rounded-full' : 'rounded-2xl'} px-3 text-xs shadow-lg sm:right-[calc(1.5rem+var(--app-safe-right))] lg:hidden`}
           >

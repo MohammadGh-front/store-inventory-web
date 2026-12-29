@@ -81,15 +81,19 @@ def hidden_fields(role: Role) -> frozenset[str]:
     return HIDDEN_FIELDS[role]
 
 
-def strip_hidden(role: Role, data: Mapping[str, Any]) -> dict[str, Any]:
+def strip_hidden(
+    role: Role, data: Mapping[str, Any], *, hidden: frozenset[str] | None = None
+) -> dict[str, Any]:
     """Drop hidden fields from outgoing data (responses, export rows, history, messages)."""
-    hidden = HIDDEN_FIELDS[role]
+    hidden = HIDDEN_FIELDS[role] | (hidden or frozenset())
     return {key: value for key, value in data.items() if key not in hidden}
 
 
-def reject_hidden_writes(role: Role, fields: Iterable[str]) -> None:
+def reject_hidden_writes(
+    role: Role, fields: Iterable[str], *, hidden: frozenset[str] | None = None
+) -> None:
     """Refuse a whole write that names any hidden field (D126)."""
-    blocked = HIDDEN_FIELDS[role].intersection(fields)
+    blocked = (HIDDEN_FIELDS[role] | (hidden or frozenset())).intersection(fields)
     if blocked:
         raise HiddenFieldWriteError(blocked)
 

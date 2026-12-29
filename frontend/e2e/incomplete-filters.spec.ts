@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { PNG } from 'pngjs'
 import { headers, login } from './helpers'
 
 for (const scenario of [
-  { reason: 'price', field: 'wholesale_price', label: 'قیمت عمده – اختیاری' },
+  { reason: 'price', field: 'wholesale_price', label: 'قیمت عمده' },
   { reason: 'code', field: 'code', label: 'کد' },
   { reason: 'supplier', field: 'supplier', label: 'تأمین‌کننده' },
+  { reason: 'image', field: 'image', label: 'بدون عکس' },
 ]) {
   test(`real API ${scenario.reason} filter keeps selection and removes completed product`, async ({
     page,
@@ -21,7 +23,7 @@ for (const scenario of [
         purchase_price: '1000',
         retail_price: '2000',
         wholesale_price: '1500',
-        [scenario.field]: null,
+        ...(scenario.reason === 'image' ? {} : { [scenario.field]: null }),
       },
     })
     expect(response.status()).toBe(201)
@@ -44,7 +46,13 @@ for (const scenario of [
       await page.getByRole('link', { name: 'بستن', exact: true }).click()
       await expect(page.getByRole('combobox', { name: 'نمایش' })).toHaveValue(scenario.reason)
       await page.getByRole('link', { name: `تکمیل ${name}`, exact: true }).click()
-      await page.getByLabel(scenario.label, { exact: true }).fill('1234')
+      if (scenario.reason === 'image') {
+        await page.locator('#image').setInputFiles({
+          name: 'image.png',
+          mimeType: 'image/png',
+          buffer: PNG.sync.write(new PNG({ width: 10, height: 10 })),
+        })
+      } else await page.getByLabel(scenario.label, { exact: true }).fill('1234')
       await page.getByRole('button', { name: 'ذخیره', exact: true }).click()
       await expect(page.getByRole('combobox', { name: 'نمایش' })).toHaveValue(scenario.reason)
       await expect(page.getByRole('link', { name: `تکمیل ${name}`, exact: true })).toHaveCount(0)

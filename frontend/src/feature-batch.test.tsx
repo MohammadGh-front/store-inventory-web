@@ -43,10 +43,10 @@ describe('free-text prices and Staff budget feedback', () => {
       },
     })
     renderApp('/products/1/edit')
-    expect(await screen.findByLabelText('قیمت خرید – اختیاری')).toHaveValue('قیمت توافقی')
-    const dollar = screen.getByLabelText('قیمت دلاری – اختیاری')
+    expect(await screen.findByLabelText('قیمت خرید')).toHaveValue('قیمت توافقی')
+    const dollar = screen.getByLabelText('قیمت دلار')
     expect(
-      screen.getByLabelText('تاریخ قیمت خرید').compareDocumentPosition(dollar) &
+      screen.getByLabelText('تاریخ').compareDocumentPosition(dollar) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     fireEvent.change(screen.getByLabelText('قیمت تک'), {
@@ -67,7 +67,7 @@ describe('free-text prices and Staff budget feedback', () => {
     })
     renderApp('/products/new')
     fireEvent.change(await screen.findByLabelText('نام محصول'), { target: { value: 'نام جدید' } })
-    expect(screen.queryByLabelText(/قیمت دلاری/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/قیمت دلار/)).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('قیمت تک'), { target: { value: 'متن قیمت' } })
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }))
     expect(await screen.findByText(message)).toBeVisible()

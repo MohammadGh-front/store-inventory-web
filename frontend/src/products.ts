@@ -56,13 +56,13 @@ export type ProductChanges = Partial<
 export const PRODUCTS_KEY = ['products'] as const
 
 /** `search` is the text of the search box; empty lists every product. */
-export function useProducts(search = '') {
+export function useProducts(search = '', sort: 'recent' | 'name' = 'recent') {
   return useInfiniteQuery({
-    queryKey: [...PRODUCTS_KEY, 'list', search],
+    queryKey: [...PRODUCTS_KEY, 'list', search, sort],
     queryFn: async ({ pageParam }) =>
       (
         await api.get<ProductPage>('/products', {
-          params: { q: search || undefined, cursor: pageParam ?? undefined },
+          params: { q: search || undefined, sort, cursor: pageParam ?? undefined },
         })
       ).data,
     initialPageParam: null as string | null,
@@ -77,11 +77,11 @@ interface IncompletePage extends ProductPage {
   total: number
 }
 
-export const INCOMPLETE_REASONS = ['price', 'code', 'supplier'] as const
+export const INCOMPLETE_REASONS = ['price', 'code', 'supplier', 'image'] as const
 export type IncompleteReason = (typeof INCOMPLETE_REASONS)[number]
 
 export function incompleteReason(value: unknown): IncompleteReason {
-  return value === 'code' || value === 'supplier' ? value : 'price'
+  return value === 'code' || value === 'supplier' || value === 'image' ? value : 'price'
 }
 
 /** Privileged only: the selected reason owns its own count and pagination. */

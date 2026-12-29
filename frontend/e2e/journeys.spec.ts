@@ -26,7 +26,7 @@ test('Jalali calendar supports keyboard selection, cancel, and focus restoration
   await page.setViewportSize({ width: 320, height: 800 })
   await login(page)
   await page.goto('/products/1/edit')
-  const field = page.getByLabel('تاریخ قیمت خرید', { exact: true })
+  const field = page.getByLabel('تاریخ', { exact: true })
   const initial = await field.inputValue()
   await field.focus()
   await page.keyboard.press('Enter')
@@ -109,8 +109,8 @@ test('Staff cannot receive, search, write, or export protected fields', async ({
   await page.goto('/products/1/edit')
   await expect(page.getByLabel('کد', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('تأمین‌کننده', { exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('قیمت دلاری – اختیاری', { exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('قیمت خرید – اختیاری')).toBeVisible()
+  await expect(page.getByLabel('قیمت دلار', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('قیمت خرید')).toBeVisible()
   const denied = await page.request.patch('/api/products/1', {
     headers: { ...headers, Origin: new URL(page.url()).origin },
     data: { version: product.version, code: 9 },

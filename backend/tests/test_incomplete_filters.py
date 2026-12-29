@@ -65,7 +65,7 @@ def test_default_price_definition_matches_dashboard_and_excludes_deleted(
     assert {
         row["id"] for row in client.get(endpoint, params={"reason": "supplier"}).json()["items"]
     } == {supplier, blank}
-    for reason in ["price", "code", "supplier"]:
+    for reason in ["price", "code", "supplier", "image"]:
         listing = client.get(endpoint, params={"reason": reason}).json()
         rows = workbook_rows(client.get(endpoint + "/export", params={"reason": reason}))
         assert [row[1] for row in rows[1:]] == [row["name"] for row in listing["items"]]
@@ -103,7 +103,7 @@ def test_filter_and_export_are_not_available_to_staff_or_guest(
     for signed_in, status in [(False, 401), (True, 403)]:
         if signed_in:
             login(client, "staff")
-        for reason in ["price", "code", "supplier"]:
+        for reason in ["price", "code", "supplier", "image"]:
             for path in ["/incomplete", "/incomplete/export"]:
                 response = client.get(PRODUCTS + path, params={"reason": reason})
                 assert response.status_code == status

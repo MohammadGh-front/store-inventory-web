@@ -29,7 +29,7 @@ _COLUMNS: tuple[tuple[str, str, bool], ...] = (
     ("supplier", "تأمین‌کننده", False),
     ("purchase_price", "قیمت خرید", True),
     ("purchase_price_date", "تاریخ خرید", False),
-    ("dollar_price", "قیمت دلاری", True),
+    ("dollar_price", "قیمت دلار", True),
     ("retail_price", "قیمت تک", True),
     ("wholesale_price", "قیمت عمده", True),
 )

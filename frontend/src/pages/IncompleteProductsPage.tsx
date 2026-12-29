@@ -24,13 +24,16 @@ const filters: Record<IncompleteReason, { label: string; summary: string; empty:
     summary: 'محصول بدون تأمین‌کننده',
     empty: 'همه محصولات تأمین‌کننده دارند.',
   },
+  image: { label: 'بدون عکس', summary: 'محصول بدون عکس', empty: 'همه محصولات عکس دارند.' },
 }
 const mobileLabels: Record<IncompleteReason, string> = {
+  image: 'بدون عکس',
   price: 'قیمت',
   code: 'کد',
   supplier: 'تأمین‌کننده',
 }
 const mobileEmpty: Record<IncompleteReason, string> = {
+  image: 'همه محصولات عکس دارند',
   price: 'همه قیمت‌ها کامل هستند',
   code: 'همه محصولات کد دارند',
   supplier: 'همه محصولات تأمین‌کننده دارند',
@@ -58,7 +61,7 @@ export function IncompleteProductsPage() {
       <div
         role="group"
         aria-label="نمایش محصولات ناقص"
-        className="flex min-h-[54px] items-center gap-1 border-b border-slate-200 bg-white px-4 py-1 dark:border-text-dark/15 dark:bg-charcoal sm:px-6 lg:hidden"
+        className="flex min-h-[54px] items-center gap-0.5 border-b border-slate-200 bg-white px-3 py-1 dark:border-text-dark/15 dark:bg-charcoal sm:px-6 lg:hidden"
       >
         <span className="text-[11px] text-slate-600 dark:text-text-dark">نمایش:</span>
         {(Object.keys(filters) as IncompleteReason[]).map((value) => (
@@ -70,7 +73,7 @@ export function IncompleteProductsPage() {
             className="focus-ring group inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] text-[11px] font-medium"
           >
             <span
-              className={`inline-flex h-8 min-w-8 items-center justify-center rounded-[10px] border px-2.5 ${reason === value ? 'border-amber-400 bg-amber-400 text-on-accent' : 'border-slate-300 bg-white text-charcoal group-hover:bg-slate-50 dark:border-text-dark/25 dark:bg-charcoal dark:text-text-dark dark:group-hover:bg-text-dark/10'}`}
+              className={`inline-flex h-8 min-w-8 items-center justify-center rounded-[10px] border px-2 ${reason === value ? 'border-amber-400 bg-amber-400 text-on-accent' : 'border-slate-300 bg-white text-charcoal group-hover:bg-slate-50 dark:border-text-dark/25 dark:bg-charcoal dark:text-text-dark dark:group-hover:bg-text-dark/10'}`}
             >
               {mobileLabels[value]}
             </span>
@@ -154,8 +157,10 @@ export function IncompleteProductsPage() {
                   key={product.id}
                   className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-1 dark:border-text-dark/15 dark:bg-charcoal"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-bold leading-5">{product.name}</p>
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <p className="min-w-0 flex-1 truncate text-[13px] font-bold leading-5">
+                      {product.name}
+                    </p>
                   </div>
                   {/* The existing edit form completes the product, then returns here (D160). */}
                   <Link

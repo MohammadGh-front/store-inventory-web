@@ -133,7 +133,8 @@ for (const width of [320, 390, 1280])
       await sorting.focus()
       await sorting.press('ArrowDown')
       await expect(sorting).toHaveValue('name')
-      await expect(page.locator('#products-sort-caption')).toHaveText('الفبا')
+      await expect(sorting).toHaveAttribute('title', 'مرتب‌سازی: الفبا')
+      await expect(page.locator('#products-sort-caption')).toHaveCount(0)
       await sorting.focus()
       expect(await sorting.locator('..').evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe(
         'none',

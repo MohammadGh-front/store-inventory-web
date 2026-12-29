@@ -71,6 +71,47 @@
   .toolbar-icon:hover::before {
     @apply bg-charcoal/5 dark:bg-text-dark/5;
   }
+
+  .products-search-control {
+    @apply relative flex h-11 min-w-0 flex-1 items-center rounded-xl focus-within:ring-2 focus-within:ring-charcoal dark:focus-within:ring-accent;
+  }
+
+  .products-search-control::before {
+    @apply pointer-events-none absolute inset-x-0 inset-y-1 rounded-lg border border-slate-300 bg-slate-50 shadow-sm content-[''] dark:border-text-dark/25 dark:bg-charcoal-deep;
+  }
+
+  .products-reference-page {
+    @apply flex flex-col;
+  }
+
+  .products-empty-layout {
+    @apply flex flex-1 items-center justify-center lg:min-h-80;
+  }
+
+  @media (max-width: 1023px) {
+    .products-reference-appbar .appbar-face {
+      @apply size-9 rounded-xl border-slate-300/80 dark:border-text-dark/20;
+    }
+
+    .products-reference-appbar .appbar-face > svg {
+      @apply size-5;
+    }
+
+    .products-reference-page {
+      /* Header, top padding and existing FAB/bottom-navigation clearance. */
+      min-height: calc(
+        100dvh - 65px - 1.25rem - 10rem - env(safe-area-inset-top) - var(--app-safe-bottom)
+      );
+    }
+
+    .products-empty-card {
+      @apply translate-y-6;
+    }
+
+    .products-reference-page .toolbar-icon::before {
+      @apply inset-1 rounded-lg;
+    }
+  }
   @media (max-width: 1023px) {
     .incomplete-mobile {
       background-color: #fcfcfc;

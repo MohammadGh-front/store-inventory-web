@@ -3,9 +3,10 @@ import {
   ArrowDownUp,
   ChevronLeft,
   FileSpreadsheet,
+  Info,
   PackageOpen,
-  Plus,
   RefreshCw,
+  Search,
   SearchX,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -14,7 +15,6 @@ import { useAuth } from '../auth-context'
 import { VoiceButton, type VoiceProblem } from '../components/VoiceButton'
 import { PullToRefresh } from '../components/PullToRefresh'
 import { faPrice } from '../format'
-import { addProductPage } from '../navigation'
 import { exportProducts, PRICES, priceShortLabels, useProducts } from '../products'
 import { searchTerm } from '../search'
 
@@ -86,31 +86,40 @@ export function ProductsPage() {
 
   return (
     <PullToRefresh refresh={() => query.refetch()} busy={query.isFetching}>
-      <section>
+      <section className="products-reference-page">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-0 gap-y-1 lg:gap-x-3">
           <h1 className="sr-only font-bold lg:not-sr-only lg:col-span-2 lg:row-start-1 lg:text-3xl">
             محصولات
           </h1>
           <div
             role="search"
-            className="col-start-1 row-start-1 flex min-w-0 gap-0 lg:row-start-2 lg:gap-1.5"
+            className="products-search-control col-start-1 row-start-1 lg:row-start-2"
           >
-            <label htmlFor="product-search" className="sr-only">
-              جستجوی محصول
+            <label
+              htmlFor="product-search"
+              className="relative flex min-w-0 flex-1 items-center gap-1 pe-1 ps-2"
+            >
+              <Search
+                size={20}
+                aria-hidden="true"
+                className="shrink-0 text-slate-500 dark:text-text-dark"
+              />
+              <span className="sr-only">جستجوی محصول</span>
+              <input
+                id="product-search"
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                maxLength={SEARCH_MAX}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="جستجو"
+                className="h-11 min-w-0 flex-1 bg-transparent py-2 text-base text-charcoal outline-none placeholder:text-slate-500 dark:text-text-dark dark:placeholder:text-text-dark/60"
+              />
             </label>
-            <input
-              id="product-search"
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              maxLength={SEARCH_MAX}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="جستجو"
-              className="field-input min-h-11 min-w-0 flex-1 rounded-[10px] px-3 py-1.5"
-            />
             <VoiceButton
               compact
+              attached
               onProblem={setVoiceProblem}
               onText={(spoken) => {
                 // Voice search runs at once, without the typing delay (D154).
@@ -128,8 +137,7 @@ export function ProductsPage() {
               <select
                 id="products-sort"
                 value={sort}
-                aria-describedby="products-sort-caption"
-                title={`مرتب‌سازی: ${sort === 'name' ? 'الفبا' : 'آخرین تغییرات'}`}
+                title={`مرتب‌سازی: ${sort === 'name' ? 'الفبا' : 'آخرین ویرایش'}`}
                 className="absolute inset-0 z-10 size-11 cursor-pointer appearance-none rounded-[10px] bg-transparent text-transparent outline-none [&>option]:bg-white [&>option]:text-charcoal dark:[&>option]:bg-charcoal dark:[&>option]:text-text-dark"
                 onChange={(event) => {
                   const next = event.target.value === 'name' ? 'name' : 'recent'
@@ -140,7 +148,7 @@ export function ProductsPage() {
                   setParams(address(searchTerm(text), next))
                 }}
               >
-                <option value="recent">آخرین تغییرات</option>
+                <option value="recent">آخرین ویرایش</option>
                 <option value="name">الفبا</option>
               </select>
               <ArrowDownUp size={18} aria-hidden="true" className="pointer-events-none" />
@@ -170,10 +178,12 @@ export function ProductsPage() {
               />
             </button>
           </div>
-          <p className="col-span-2 row-start-2 flex items-center justify-between gap-2 text-[11px] leading-4 text-slate-600 dark:text-text-dark lg:row-start-3 lg:text-xs">
-            <span>قیمت‌ها به تومان است.</span>
-            <span id="products-sort-caption">{sort === 'name' ? 'الفبا' : 'آخرین تغییرات'}</span>
-          </p>
+          <div className="col-span-2 row-start-2 flex justify-start lg:row-start-3">
+            <p className="inline-flex items-center gap-1 rounded-md bg-cream/40 px-2 py-0.5 text-[11px] leading-4 text-slate-600 dark:bg-accent/10 dark:text-text-dark">
+              <Info size={12} aria-hidden="true" />
+              قیمت‌ها به تومان است.
+            </p>
+          </div>
         </div>
         {exportMutation.isError ? (
           <p role="alert" className="form-error mt-3">
@@ -217,21 +227,18 @@ export function ProductsPage() {
             </p>
           </div>
         ) : products.length === 0 ? (
-          <div className={`${panel} flex min-h-64 flex-col items-center justify-center px-6 py-10`}>
-            <PackageOpen
-              size={36}
-              className="mb-4 text-accent-strong dark:text-accent"
-              aria-hidden="true"
-            />
-            <p className="text-sm leading-7 text-slate-600 dark:text-text-dark">
-              هنوز محصولی ثبت نشده است.
-            </p>
-            {can(addProductPage.permission) ? (
-              <Link to={addProductPage.path} className="add-product mt-5">
-                <Plus size={20} aria-hidden="true" />
-                افزودن محصول
-              </Link>
-            ) : null}
+          <div className="products-empty-layout">
+            <section
+              aria-labelledby="products-empty-title"
+              className="products-empty-card flex w-full flex-col items-center gap-4 rounded-xl border border-slate-200 bg-white px-6 py-6 text-center dark:border-text-dark/15 dark:bg-charcoal"
+            >
+              <div className="flex size-16 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-accent/15 dark:text-accent">
+                <PackageOpen size={36} aria-hidden="true" />
+              </div>
+              <h2 id="products-empty-title" className="text-base font-bold leading-7">
+                هنوز محصولی ثبت نشده است.
+              </h2>
+            </section>
           </div>
         ) : (
           <>

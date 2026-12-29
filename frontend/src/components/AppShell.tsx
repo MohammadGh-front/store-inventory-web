@@ -17,6 +17,7 @@ interface AppShellProps {
 export function AppShell({ title, children, immersive = false }: AppShellProps) {
   const location = useLocation()
   const incompleteMobile = location.pathname === '/incomplete-products'
+  const productsMobile = location.pathname === '/products'
   const { can, logout } = useAuth()
   const user = useUser()
   const [drawerRoute, setDrawerRoute] = useState<string | null>(null)
@@ -86,7 +87,9 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
             className={`${immersive ? 'hidden lg:block' : ''} sticky top-0 z-20 border-b border-slate-200 bg-surface-light pt-[env(safe-area-inset-top)] dark:border-text-dark/15 dark:bg-charcoal lg:bg-cream lg:dark:bg-charcoal`}
           >
             <OfflineBanner />
-            <div className="grid min-h-[50px] grid-cols-[1fr_minmax(0,1fr)_1fr] items-center gap-1 px-3 sm:px-4 lg:px-6">
+            <div
+              className={`${productsMobile ? 'products-reference-appbar min-h-16 lg:min-h-[50px]' : 'min-h-[50px]'} grid grid-cols-[1fr_minmax(0,1fr)_1fr] items-center gap-1 px-3 sm:px-4 lg:px-6`}
+            >
               <div className="flex items-center">
                 <button
                   ref={triggerRef}
@@ -97,14 +100,14 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                   onClick={() => setDrawerRoute(location.key)}
                   className="appbar-control group lg:hidden"
                 >
-                  <span className="appbar-face -translate-x-[3px]">
+                  <span className={`appbar-face ${productsMobile ? '' : '-translate-x-[3px]'}`}>
                     <Menu size={18} aria-hidden="true" />
                   </span>
                 </button>
                 <Link
                   to="/profile"
                   aria-label={`پروفایل کاربر، ${user.display_name}`}
-                  className="appbar-control group lg:w-auto"
+                  className={`appbar-control group lg:w-auto ${productsMobile ? 'hidden lg:inline-flex' : ''}`}
                 >
                   <span className="appbar-face translate-x-[3px] gap-2 lg:w-auto lg:translate-x-0 lg:px-2">
                     <UserRound size={18} aria-hidden="true" />
@@ -114,7 +117,9 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
                   </span>
                 </Link>
               </div>
-              <span className="min-w-0 truncate text-center text-xs font-bold leading-5 min-[360px]:text-[13px] lg:text-sm">
+              <span
+                className={`min-w-0 truncate text-center font-bold leading-5 ${productsMobile ? 'text-base' : 'text-xs min-[360px]:text-[13px]'} lg:text-sm`}
+              >
                 {title}
               </span>
               <div className="flex items-center justify-end">
@@ -135,7 +140,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
             className={
               immersive
                 ? 'focus:outline-none'
-                : 'mx-auto max-w-7xl px-4 pb-[calc(10rem+var(--app-safe-bottom))] pt-4 focus:outline-none sm:px-6 lg:px-8 lg:pb-10 lg:pt-8'
+                : `mx-auto max-w-7xl pb-[calc(10rem+var(--app-safe-bottom))] focus:outline-none sm:px-6 lg:px-8 lg:pb-10 lg:pt-8 ${productsMobile ? 'products-page-main px-5 pt-5' : 'px-4 pt-4'}`
             }
           >
             {children}
@@ -145,7 +150,7 @@ export function AppShell({ title, children, immersive = false }: AppShellProps) 
           <Link
             to={addProductPage.path}
             aria-label="افزودن محصول"
-            className="add-product fixed bottom-[calc(5.5rem+var(--app-safe-bottom))] right-[calc(1rem+var(--app-safe-right))] z-30 min-h-11 gap-1.5 rounded-2xl px-3 text-xs shadow-lg sm:right-[calc(1.5rem+var(--app-safe-right))] lg:hidden"
+            className={`add-product fixed bottom-[calc(5.5rem+var(--app-safe-bottom))] right-[calc(1rem+var(--app-safe-right))] z-30 min-h-11 gap-1.5 ${productsMobile ? 'rounded-full' : 'rounded-2xl'} px-3 text-xs shadow-lg sm:right-[calc(1.5rem+var(--app-safe-right))] lg:hidden`}
           >
             <Plus size={20} aria-hidden="true" />
             افزودن محصول
